@@ -1,0 +1,35 @@
+package com.draconicimpulse.mixin.compat.iafce;
+
+import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.entity.HippocampusSubmersion;
+import com.iafenvoy.iceandfire.entity.EntityHippocampus;
+import com.iafenvoy.iceandfire.entity.ai.AquaticAIFindWaterTarget;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Mob;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Mixin(AquaticAIFindWaterTarget.class)
+public abstract class CeAquaticAIFindWaterTargetMixin {
+    @Shadow(remap = false)
+    @Final
+    private Mob mob;
+
+    @Inject(method = "findWaterTarget", at = @At("RETURN"), cancellable = true, remap = false)
+    private void draconicimpulse$preferSubmergedTarget(CallbackInfoReturnable<BlockPos> cir) {
+        if (!(this.mob instanceof EntityHippocampus hippo) || !DraconicImpulseConfig.isHippocampusSubmergedBehaviorEnabled()) {
+            return;
+        }
+        BlockPos pos = cir.getReturnValue();
+        if (pos != null) {
+            BlockPos adjusted = HippocampusSubmersion.adjustWaterTarget(hippo, pos);
+            if (!adjusted.equals(pos)) {
+                cir.setReturnValue(adjusted);
+            }
+        }
+    }
+}

@@ -1,0 +1,74 @@
+package com.draconicimpulse.mixin.client;
+
+import com.draconicimpulse.compat.iaf.IafCompat;
+import net.minecraft.world.entity.TamableAnimal;
+import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.entity.DragonFlightOrientationAccess;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(Entity.class)
+public abstract class EntityMixin {
+    @Inject(method = "turn(DD)V", at = @At("HEAD"), cancellable = true)
+    private void draconicimpulse$freeFlightMouseTurn(double yRotDelta, double xRotDelta, CallbackInfo ci) {
+        Minecraft mc = Minecraft.getInstance();
+        Entity self = (Entity) (Object) this;
+        if (self != mc.player || mc.isPaused() || !DraconicImpulseConfig.isFree360FlightEnabled()) {
+            return;
+        }
+        if (!(IafCompat.asDragonObj(self.getVehicle()) instanceof TamableAnimal dragon)) {
+            return;
+        }
+        if (!(dragon instanceof DragonFlightOrientationAccess orientation)) {
+            return;
+        }
+        if (dragon.getControllingPassenger() != self) {
+            return;
+        }
+
+        boolean airborne = (IafCompat.dragon(dragon).iaf$isFlying() || IafCompat.dragon(dragon).iaf$isHovering())
+                && !dragon.onGround()
+                && !dragon.isInWater()
+                && !dragon.isInLava()
+                && !IafCompat.dragon(dragon).iaf$isModelDead();
+        if (!airborne) {
+            return;
+        }
+
+        float deltaPitchDeg = (float) xRotDelta * 0.15F;
+        float deltaYawDeg = (float) yRotDelta * 0.15F;
+
+        orientation.draconicimpulse$applyMouseTurn(deltaYawDeg, deltaPitchDeg);
+
+        // Keep vanilla yaw/pitch fields synchronized with the quaternion's forward vector
+        // so server packets, audio orientation, compasses, and Ice and Fire stay coherent.
+        Vec3 fwd = orientation.draconicimpulse$getFlightForward(1.0F);
+        double horiz = Math.sqrt(fwd.x * fwd.x + fwd.z * fwd.z);
+        if (horiz > 0.08D) {
+            float targetYaw = (float) (Mth.atan2(-fwd.x, fwd.z) * Mth.RAD_TO_DEG);
+            float yawDiff = Mth.wrapDegrees(targetYaw - self.getYRot());
+            self.setYRot(self.getYRot() + yawDiff);
+            self.yRotO += yawDiff;
+        }
+
+        float targetPitch = Mth.clamp(
+                (float) (-Math.asin(Mth.clamp(fwd.y, -1.0D, 1.0D)) * Mth.RAD_TO_DEG),
+                -89.9F,
+                89.9F
+        );
+        float pitchDiff = targetPitch - self.getXRot();
+        self.setXRot(targetPitch);
+        self.xRotO = Mth.clamp(self.xRotO + pitchDiff, -89.9F, 89.9F);
+
+        if (self.getVehicle() != null) {
+            self.getVehicle().onPassengerTurned(self);
+        }
+        ci.cancel();
+    }
+}

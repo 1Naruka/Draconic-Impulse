@@ -1,0 +1,166 @@
+package com.draconicimpulse.mixin.client;
+
+import com.draconicimpulse.compat.iaf.IafCompat;
+import net.minecraft.world.entity.TamableAnimal;
+import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.client.DragonCameraAccess;
+import com.draconicimpulse.client.DragonCameraDynamics;
+import com.draconicimpulse.entity.DragonMath;
+import com.draconicimpulse.entity.DragonSeats;
+import com.draconicimpulse.entity.LightMounts;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(Camera.class)
+public abstract class CameraMixin implements DragonCameraAccess {
+    @Shadow
+    @Final
+    private Quaternionf rotation;
+
+    @Shadow
+    @Final
+    private Vector3f forwards;
+
+    @Shadow
+    @Final
+    private Vector3f up;
+
+    @Shadow
+    @Final
+    private Vector3f left;
+
+    @Shadow
+    protected abstract void setPosition(double x, double y, double z);
+
+    @Unique
+    private boolean draconicimpulse$usingQuaternionCamera = false;
+
+    @Override
+    public void draconicimpulse$applyQuaternion(Quaternionf quat) {
+        if (quat == null
+                || !Float.isFinite(quat.x) || !Float.isFinite(quat.y)
+                || !Float.isFinite(quat.z) || !Float.isFinite(quat.w)
+                || quat.lengthSquared() <= 1.0E-8F) {
+            return;
+        }
+        this.rotation.set(quat).normalize();
+        this.forwards.set(0.0F, 0.0F, 1.0F).rotate(this.rotation);
+        this.up.set(0.0F, 1.0F, 0.0F).rotate(this.rotation);
+        this.left.set(1.0F, 0.0F, 0.0F).rotate(this.rotation);
+    }
+
+    @Override
+    public boolean draconicimpulse$isUsingQuaternionCamera() {
+        return this.draconicimpulse$usingQuaternionCamera;
+    }
+
+    @Override
+    public void draconicimpulse$setUsingQuaternionCamera(boolean active) {
+        this.draconicimpulse$usingQuaternionCamera = active;
+    }
+
+    @Inject(
+            method = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V",
+            at = @At("TAIL")
+    )
+    private void draconicimpulse$setupDragonCamera(
+            BlockGetter level,
+            Entity entity,
+            boolean detached,
+            boolean thirdPersonReverse,
+            float partialTick,
+            CallbackInfo ci
+    ) {
+        this.draconicimpulse$usingQuaternionCamera = false;
+
+        if (entity == null || !entity.isAlive() || (entity instanceof LivingEntity living && living.isDeadOrDying())) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (entity != mc.player) {
+            return;
+        }
+        if (!(IafCompat.asDragonObj(entity.getVehicle()) instanceof TamableAnimal dragon) || IafCompat.dragon(dragon).iaf$isModelDead()) {
+            if (detached
+                    && DraconicImpulseConfig.isLightMountFlightEffectsEnabled()
+                    && LightMounts.isControlledLightMount(entity.getVehicle())) {
+                float safePt = mc.getPartialTick();
+                double distOff = DragonCameraDynamics.getInterpolatedLightDistanceOffset(safePt);
+                double latOff = DragonCameraDynamics.getInterpolatedLightLateralOffset(safePt);
+                double vertOff = DragonCameraDynamics.getInterpolatedLightVerticalOffset(safePt);
+                if (thirdPersonReverse) {
+                    latOff = -latOff * 0.35D;
+                }
+                if (Math.abs(distOff) > 1.0E-4D || Math.abs(latOff) > 1.0E-4D || Math.abs(vertOff) > 1.0E-4D) {
+                    Vec3 basePos = ((Camera) (Object) this).getPosition();
+                    Vec3 desiredPos = basePos.add(
+                            -this.forwards.x() * distOff + this.left.x() * latOff + this.up.x() * vertOff,
+                            -this.forwards.y() * distOff + this.left.y() * latOff + this.up.y() * vertOff,
+                            -this.forwards.z() * distOff + this.left.z() * latOff + this.up.z() * vertOff
+                    );
+                    Vec3 safePos = DragonCameraDynamics.clipCameraPosition(level, entity, basePos, desiredPos);
+                    this.setPosition(safePos.x, safePos.y, safePos.z);
+                }
+            }
+            return;
+        }
+
+        float safePartialTick = mc.getPartialTick();
+        boolean firstPerson = !detached && mc.options.getCameraType().isFirstPerson();
+
+        DragonCameraDynamics.alignOnPerspectiveSwitch(dragon, entity, firstPerson);
+
+        Quaternionf camQuat = new Quaternionf();
+        DragonCameraDynamics.computeDragonCameraOrientation(
+                dragon,
+                entity,
+                firstPerson,
+                thirdPersonReverse,
+                safePartialTick,
+                camQuat
+        );
+        this.draconicimpulse$applyQuaternion(camQuat);
+        this.draconicimpulse$usingQuaternionCamera = true;
+
+        if (firstPerson) {
+            int seatIndex = Math.max(0, DragonSeats.getSeatIndex(dragon, entity));
+            Vec3 basePos = DragonMath.computeFirstPersonCameraPos(dragon, seatIndex, safePartialTick);
+            Vec3 localSway = DragonCameraDynamics.computeFirstPersonLocalSway(dragon, seatIndex, safePartialTick);
+
+            Quaternionf bodyQuat = DragonMath.computeDragonBodyQuaternion(dragon, safePartialTick, 0.92F, 1.0F);
+            Vector3f fwdV = new Vector3f(0.0F, 0.0F, 1.0F).rotate(bodyQuat);
+            Vector3f upV = new Vector3f(0.0F, 1.0F, 0.0F).rotate(bodyQuat);
+            Vector3f leftV = new Vector3f(1.0F, 0.0F, 0.0F).rotate(bodyQuat);
+
+            Vec3 desiredPos = new Vec3(
+                    basePos.x - leftV.x() * localSway.x + upV.x() * localSway.y + fwdV.x() * localSway.z,
+                    basePos.y - leftV.y() * localSway.x + upV.y() * localSway.y + fwdV.y() * localSway.z,
+                    basePos.z - leftV.z() * localSway.x + upV.z() * localSway.y + fwdV.z() * localSway.z
+            );
+
+            Vec3 safeAnchor = DragonMath.computeSpinePivotPos(dragon, safePartialTick);
+            Vec3 safePos = DragonCameraDynamics.clipCameraPosition(level, entity, safeAnchor, desiredPos);
+            this.setPosition(safePos.x, safePos.y, safePos.z);
+        } else if (detached && !thirdPersonReverse && DragonSeats.isPlayerSeatPassenger(dragon, entity)) {
+            double backLift = DragonCameraDynamics.getInterpolatedBackLift(safePartialTick);
+            if (backLift > 1.0E-4D) {
+                Vec3 basePos = ((Camera) (Object) this).getPosition();
+                Vec3 safePos = DragonCameraDynamics.clipCameraPosition(level, entity, basePos, basePos.add(0.0D, backLift, 0.0D));
+                this.setPosition(safePos.x, safePos.y, safePos.z);
+            }
+        }
+    }
+}

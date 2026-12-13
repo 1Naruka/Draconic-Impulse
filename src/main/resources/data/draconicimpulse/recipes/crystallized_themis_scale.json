@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    {
+      "item": "draconicimpulse:themis_scale"
+    },
+    {
+      "item": "iceandfire:hydra_heart"
+    },
+    {
+      "item": "draconicimpulse:crystallized_dragon_heart"
+    }
+  ],
+  "result": {
+    "item": "draconicimpulse:crystallized_themis_scale",
+    "count": 1
+  }
+}
