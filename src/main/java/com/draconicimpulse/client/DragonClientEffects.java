@@ -6,6 +6,7 @@ import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.entity.DragonMomentumAccess;
+import com.draconicimpulse.entity.DragonPlatform;
 import com.draconicimpulse.entity.DragonSeats;
 import com.draconicimpulse.entity.DragonRescueAccess;
 import com.draconicimpulse.entity.DragonRollAccess;
@@ -24,9 +25,20 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.resources.sounds.Sound;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.resources.sounds.TickableSoundInstance;
+import net.minecraft.client.sounds.AudioStream;
+import net.minecraft.client.sounds.SoundBufferLibrary;
+import net.minecraft.client.sounds.SoundManager;
+import net.minecraft.client.sounds.WeighedSoundEvents;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import javax.annotation.Nullable;
+import java.util.concurrent.CompletableFuture;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.ComputeFovModifierEvent;
@@ -76,10 +88,112 @@ public final class DragonClientEffects {
 
     private static TamableAnimal getRiddenDragon() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && IafCompat.asDragonObj(mc.player.getVehicle()) instanceof TamableAnimal dragon) {
+        if (mc.player != null
+                && IafCompat.asDragonObj(mc.player.getVehicle()) instanceof TamableAnimal dragon
+                && DragonSeats.isPlayerSeatPassenger(dragon, mc.player)) {
             return dragon;
         }
         return null;
+    }
+
+    public static SoundInstance adjustOccupiedDragonSound(SoundInstance sound) {
+        if (sound == null
+                || sound.isRelative()
+                || sound.getAttenuation() != SoundInstance.Attenuation.LINEAR
+                || sound instanceof TickableSoundInstance) {
+            return sound;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.gameRenderer == null) {
+            return sound;
+        }
+        TamableAnimal dragon = IafCompat.asDragon(mc.player.getVehicle());
+        if (dragon == null && !mc.player.isPassenger()) {
+            dragon = DragonPlatform.findSupportingDragon(mc.player);
+        }
+        if (dragon == null || !isDragonAudio(sound.getLocation())) {
+            return sound;
+        }
+        double sx = sound.getX();
+        double sy = sound.getY();
+        double sz = sound.getZ();
+        float scale = Math.max(0.5F, IafCompat.dragon(dragon).iaf$getRenderSize() / 3.0F);
+        double pad = Mth.clamp(scale * 1.4D, 2.5D, 8.0D);
+        boolean nearDragon = dragon.getBoundingBox().inflate(pad).contains(sx, sy, sz);
+        if (!nearDragon) {
+            Vec3 head = IafCompat.dragon(dragon).iaf$getHeadPosition();
+            double headReach = pad + 2.5D;
+            nearDragon = head != null && head.distanceToSqr(sx, sy, sz) <= headReach * headReach;
+        }
+        if (!nearDragon) {
+            return sound;
+        }
+        Vec3 camPos = mc.gameRenderer.getMainCamera().getPosition();
+        Vec3 playerEye = mc.player.getEyePosition();
+        Vec3 rel = new Vec3(sx - playerEye.x, sy - playerEye.y, sz - playerEye.z);
+        double relLen = rel.length();
+        if (relLen > 3.0D) {
+            rel = rel.scale(3.0D / relLen);
+        }
+        Vec3 adjusted = camPos.add(rel);
+        if (camPos.distanceToSqr(sx, sy, sz) <= camPos.distanceToSqr(adjusted) + 0.25D) {
+            return sound;
+        }
+        return new LocalDragonSound(sound, adjusted.x, adjusted.y, adjusted.z);
+    }
+
+    private static boolean isDragonAudio(ResourceLocation id) {
+        String ns = id.getNamespace();
+        if ("iceandfire".equals(ns)) {
+            return true;
+        }
+        if (!"minecraft".equals(ns)) {
+            return false;
+        }
+        String path = id.getPath();
+        return path.equals("entity.ravager.step")
+                || path.equals("entity.warden.step")
+                || path.equals("entity.ender_dragon.flap")
+                || path.equals("entity.ender_dragon.growl")
+                || path.equals("entity.generic.big_fall")
+                || path.equals("entity.generic.explode")
+                || path.equals("entity.iron_golem.hurt")
+                || path.equals("entity.generic.eat")
+                || path.equals("entity.generic.splash")
+                || (path.startsWith("block.") && path.endsWith(".step"));
+    }
+
+    private static final class LocalDragonSound implements SoundInstance {
+        private final SoundInstance delegate;
+        private final double x;
+        private final double y;
+        private final double z;
+
+        private LocalDragonSound(SoundInstance delegate, double x, double y, double z) {
+            this.delegate = delegate;
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+
+        @Override public ResourceLocation getLocation() { return this.delegate.getLocation(); }
+        @Override @Nullable public WeighedSoundEvents resolve(SoundManager manager) { return this.delegate.resolve(manager); }
+        @Override public Sound getSound() { return this.delegate.getSound(); }
+        @Override public SoundSource getSource() { return this.delegate.getSource(); }
+        @Override public boolean isLooping() { return this.delegate.isLooping(); }
+        @Override public boolean isRelative() { return this.delegate.isRelative(); }
+        @Override public int getDelay() { return this.delegate.getDelay(); }
+        @Override public float getVolume() { return this.delegate.getVolume(); }
+        @Override public float getPitch() { return this.delegate.getPitch(); }
+        @Override public double getX() { return this.x; }
+        @Override public double getY() { return this.y; }
+        @Override public double getZ() { return this.z; }
+        @Override public Attenuation getAttenuation() { return this.delegate.getAttenuation(); }
+        @Override public boolean canStartSilent() { return this.delegate.canStartSilent(); }
+        @Override public boolean canPlaySound() { return this.delegate.canPlaySound(); }
+        @Override public CompletableFuture<AudioStream> getStream(SoundBufferLibrary buffers, Sound sound, boolean looping) {
+            return this.delegate.getStream(buffers, sound, looping);
+        }
     }
 
     private static LivingEntity getRiddenLightMount() {
@@ -157,6 +271,16 @@ public final class DragonClientEffects {
             }
             roll.draconicimpulse$tryStartBarrelRoll(dir);
         }
+    }
+
+    public static boolean isRidingAirborneDragon() {
+        TamableAnimal dragon = getRiddenDragon();
+        if (dragon == null || !dragon.isAlive() || dragon.isRemoved() || dragon.onGround()
+                || dragon.isInWater() || dragon.isInLava() || dragon.isOrderedToSit()) {
+            return false;
+        }
+        var iaf = IafCompat.dragon(dragon);
+        return !iaf.iaf$isModelDead() && !iaf.iaf$isSleeping() && (iaf.iaf$isFlying() || iaf.iaf$isHovering());
     }
 
     public static float getCurrentIntensity(float partialTicks) {
@@ -289,6 +413,8 @@ public final class DragonClientEffects {
     public static final class ForgeBusEvents {
         @SubscribeEvent
         public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
+            stopWindSound();
+            stopWaterWakeSounds();
             DragonCameraDynamics.reset();
             wasHoldingForward = false;
             wasRidingDragon = false;
@@ -310,6 +436,8 @@ public final class DragonClientEffects {
 
         @SubscribeEvent
         public static void onPlayerClone(ClientPlayerNetworkEvent.Clone event) {
+            stopWindSound();
+            stopWaterWakeSounds();
             DragonCameraDynamics.reset();
             wasHoldingForward = false;
             wasRidingDragon = false;
@@ -333,6 +461,7 @@ public final class DragonClientEffects {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null
                     && IafCompat.asDragonObj(mc.player.getVehicle()) instanceof TamableAnimal dragon
+                    && DragonSeats.isPlayerSeatPassenger(dragon, mc.player)
                     && !IafCompat.dragon(dragon).iaf$isModelDead()
                     && IafCompat.dragon(dragon).iaf$getDragonKind() == DragonKind.FIRE) {
                 event.setCanceled(true);
@@ -536,7 +665,7 @@ public final class DragonClientEffects {
             DragonCameraDynamics.tick(dragon);
             DragonCameraDynamics.tickLightMount(getRiddenLightMount());
 
-            float intensity = dragon != null ? getCurrentIntensity(1.0F) : 0.0F;
+            float intensity = isRidingAirborneDragon() ? getCurrentIntensity(1.0F) : 0.0F;
 
             if (intensity >= 0.08F && (windSound == null || windSound.isStopped())) {
                 windSound = new DragonWindSoundInstance();

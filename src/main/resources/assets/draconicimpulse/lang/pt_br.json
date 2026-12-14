@@ -168,6 +168,8 @@
   "config.draconicimpulse.showDragonSpeedHalo.tooltip": "Cone de vento em volta do dragão em voos rápidos e mergulhos.",
   "config.draconicimpulse.wingFlapSpeedMultiplier": "Velocidade das Asas",
   "config.draconicimpulse.wingFlapSpeedMultiplier.tooltip": "Velocidade da batida de asas dos dragões (padrão 0.6).",
+  "config.draconicimpulse.enableDragonWalkAnimationOverhaul": "Caminhada Customizada do Dragão",
+  "config.draconicimpulse.enableDragonWalkAnimationOverhaul.tooltip": "Animação customizada de caminhada dos dragões. Desligado mantém o padrão do Ice and Fire.",
   "config.draconicimpulse.walkAnimationSpeedMultiplier": "Velocidade da Caminhada",
   "config.draconicimpulse.walkAnimationSpeedMultiplier.tooltip": "Velocidade da caminhada dos dragões no chão (padrão 0.6).",
   "config.draconicimpulse.enableCyclopsAnimationOverhaul": "Animações do Ciclope",

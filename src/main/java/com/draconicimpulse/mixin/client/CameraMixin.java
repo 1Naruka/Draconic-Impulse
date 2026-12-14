@@ -93,7 +93,9 @@ public abstract class CameraMixin implements DragonCameraAccess {
         if (entity != mc.player) {
             return;
         }
-        if (!(IafCompat.asDragonObj(entity.getVehicle()) instanceof TamableAnimal dragon) || IafCompat.dragon(dragon).iaf$isModelDead()) {
+        if (!(IafCompat.asDragonObj(entity.getVehicle()) instanceof TamableAnimal dragon)
+                || IafCompat.dragon(dragon).iaf$isModelDead()
+                || !DragonSeats.isPlayerSeatPassenger(dragon, entity)) {
             if (detached
                     && DraconicImpulseConfig.isLightMountFlightEffectsEnabled()
                     && LightMounts.isControlledLightMount(entity.getVehicle())) {

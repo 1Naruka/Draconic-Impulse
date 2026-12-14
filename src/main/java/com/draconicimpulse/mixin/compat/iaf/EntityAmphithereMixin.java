@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
@@ -18,6 +19,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -42,6 +44,9 @@ public abstract class EntityAmphithereMixin extends TamableAnimal implements Lig
     @Unique private final AerialKinematics draconicimpulse$kinematics =
             new AerialKinematics(AerialKinematics.Spec.AMPHITHERE);
     @Unique private AmphithereFlightGoal draconicimpulse$flightGoal;
+    @Unique private int draconicimpulse$takeoffGraceTicks;
+    @Unique private double draconicimpulse$travelEndY;
+    @Unique private boolean draconicimpulse$travelTracked;
 
     protected EntityAmphithereMixin(EntityType<? extends TamableAnimal> type, Level level) {
         super(type, level);
@@ -85,6 +90,7 @@ public abstract class EntityAmphithereMixin extends TamableAnimal implements Lig
         if (!self.level().isClientSide
                 && !(self.getControllingPassenger() instanceof Player)
                 && !self.onGround()
+                && !LightMounts.isTouchingSolidGround(self)
                 && !self.isFallen
                 && !self.isOrderedToSit()
                 && !self.isInLove()
@@ -94,6 +100,29 @@ public abstract class EntityAmphithereMixin extends TamableAnimal implements Lig
                 && this.draconicimpulse$flightGoal != null
                 && this.draconicimpulse$flightGoal.shouldHoldFlight()) {
             ci.cancel();
+        }
+    }
+
+    @Inject(method = "travel", at = @At("TAIL"))
+    private void draconicimpulse$recordTravelEndY(Vec3 travelVector, CallbackInfo ci) {
+        EntityAmphithere self = (EntityAmphithere) (Object) this;
+        this.draconicimpulse$travelEndY = self.getDeltaMovement().y;
+        this.draconicimpulse$travelTracked = true;
+    }
+
+    @Inject(method = "aiStep", at = @At("HEAD"))
+    private void draconicimpulse$preAiStepLanding(CallbackInfo ci) {
+        this.draconicimpulse$travelTracked = false;
+        EntityAmphithere self = (EntityAmphithere) (Object) this;
+        if (!(self.getControllingPassenger() instanceof Player)) {
+            this.draconicimpulse$takeoffGraceTicks = 0;
+            return;
+        }
+        this.draconicimpulse$takeoffGraceTicks = LightMounts.updateTakeoffGrace(
+                this.draconicimpulse$takeoffGraceTicks, self.isGoingUp(), self.isGoingDown()
+        );
+        if (LightMounts.shouldSettleMountedOnGround(self, self.isGoingUp(), this.draconicimpulse$takeoffGraceTicks)) {
+            draconicimpulse$settleOnGround(self);
         }
     }
 
@@ -118,8 +147,24 @@ public abstract class EntityAmphithereMixin extends TamableAnimal implements Lig
             if (self.maxUpStep() < LightMounts.RIDDEN_STEP_HEIGHT) {
                 self.setMaxUpStep(LightMounts.RIDDEN_STEP_HEIGHT);
             }
-            if (!self.level().isClientSide && !self.getNavigation().isDone()) {
-                self.getNavigation().stop();
+            if (!self.level().isClientSide) {
+                if (!self.getNavigation().isDone()) {
+                    self.getNavigation().stop();
+                }
+                if (this.draconicimpulse$flightGoal != null) {
+                    this.draconicimpulse$flightGoal.deferTakeoff();
+                }
+            }
+            if (self.isFlying() && !self.onGround() && !self.isGoingUp() && !self.isGoingDown()
+                    && self.getControllingPassenger() instanceof Player rider) {
+                if (this.draconicimpulse$travelTracked && rider.getXRot() > LightMounts.MOUNTED_PITCH_DESCENT_DEG) {
+                    Vec3 vel = self.getDeltaMovement();
+                    self.setDeltaMovement(vel.x, this.draconicimpulse$travelEndY, vel.z);
+                }
+                LightMounts.applyMountedPitchDescent(self, self.isGoingUp(), self.isGoingDown());
+            }
+            if (LightMounts.shouldSettleMountedOnGround(self, self.isGoingUp(), this.draconicimpulse$takeoffGraceTicks)) {
+                draconicimpulse$settleOnGround(self);
             }
         } else if (self.maxUpStep() > 1.0F) {
             self.setMaxUpStep(1.0F);
@@ -129,11 +174,13 @@ public abstract class EntityAmphithereMixin extends TamableAnimal implements Lig
 
         if (!self.level().isClientSide) {
             this.draconicimpulse$kinematics.trackLandingState(self, airborne);
-            if (!airborne && self.onGround() && this.draconicimpulse$kinematics.postLandingTicks() == 6 && !ridden) {
+            if (!airborne && (self.onGround() || LightMounts.isTouchingSolidGround(self))
+                    && this.draconicimpulse$kinematics.postLandingTicks() == 6 && !ridden) {
                 this.flightCooldown = Math.max(this.flightCooldown, 240);
             }
 
-            if (!self.isFallen && this.flightBehavior == EntityAmphithere.FlightBehavior.NONE) {
+            if (!self.isFallen && !ridden && !self.isOrderedToSit()
+                    && this.flightBehavior == EntityAmphithere.FlightBehavior.NONE) {
                 this.flightBehavior = EntityAmphithere.FlightBehavior.WANDER;
             }
 
@@ -152,8 +199,6 @@ public abstract class EntityAmphithereMixin extends TamableAnimal implements Lig
             return;
         }
 
-        LightMounts.applyAgileLandingPhysics(self, self.isGoingUp(), self.isGoingDown(), this.draconicimpulse$kinematics.postLandingTicks());
-
         byte mode = (ridden && self.isControlledByLocalInstance())
                 ? this.draconicimpulse$kinematics.resolveServerMode(
                         self, airborne, true, self.isGoingUp(), self.isGoingDown(), self.isFallen, false, AerialKinematics.MODE_GROUND)
@@ -163,6 +208,25 @@ public abstract class EntityAmphithereMixin extends TamableAnimal implements Lig
         this.draconicimpulse$kinematics.tickClient(
                 self, airborne, ridden, self.isOrderedToSit(), false, wingBlast, self.isFlapping(), mode
         );
+        LightMounts.applyAgileLandingPhysics(self, self.isGoingUp(), self.isGoingDown(), this.draconicimpulse$kinematics.postLandingTicks());
+    }
+
+    @Unique
+    private void draconicimpulse$settleOnGround(EntityAmphithere self) {
+        boolean wasFlying = self.isFlying();
+        if (!self.level().isClientSide) {
+            self.setOnGround(true);
+            this.flightCooldown = Math.max(this.flightCooldown, 240);
+        }
+        if (wasFlying) {
+            self.setFlying(false);
+            Vec3 vel = self.getDeltaMovement();
+            double settledY = Mth.clamp(vel.y, -0.08D, 0.0D);
+            if (vel.y != settledY) {
+                self.setDeltaMovement(vel.x, settledY, vel.z);
+            }
+        }
+        self.fallDistance = 0.0F;
     }
 
     @Override public float draconicimpulse$getAirBlend(float partialTick) { return this.draconicimpulse$kinematics.getAirBlend(partialTick); }

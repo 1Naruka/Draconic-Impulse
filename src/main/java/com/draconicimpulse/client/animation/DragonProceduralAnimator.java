@@ -550,24 +550,27 @@ public final class DragonProceduralAnimator {
                 }
             }
 
-            float walkBlend = smoothstep(walkWeight) * easedGroundBody;
+            boolean customWalkEnabled = DraconicImpulseConfig.isDragonWalkAnimationOverhaulEnabled();
+            float walkBlend = customWalkEnabled ? smoothstep(walkWeight) * easedGroundBody : 0.0F;
             float walkEff = walkBlend * Mth.clamp(1.0F - Math.max(0.0F, crouchEnvelope) * 0.65F, 0.25F, 1.0F);
 
-            blendBoneList(model, groundPose, LEG_BONES, easedGroundBody);
-            blendBoneList(model, groundPose, FORELIMB_BONES, easedGroundBody);
+            if (customWalkEnabled) {
+                blendBoneList(model, groundPose, LEG_BONES, easedGroundBody);
+                blendBoneList(model, groundPose, FORELIMB_BONES, easedGroundBody);
 
-            if (walkEff > 0.004F) {
-                applyHeavyGroundWalk(
-                        model,
-                        groundPose,
-                        IafCompat.dragon(entity).iaf$getRenderSize(),
-                        walkPhase,
-                        walkEff,
-                        isPlayerMounted,
-                        lookYawDeg,
-                        lookPitchDeg,
-                        easedBreath
-                );
+                if (walkEff > 0.004F) {
+                    applyHeavyGroundWalk(
+                            model,
+                            groundPose,
+                            IafCompat.dragon(entity).iaf$getRenderSize(),
+                            walkPhase,
+                            walkEff,
+                            isPlayerMounted,
+                            lookYawDeg,
+                            lookPitchDeg,
+                            easedBreath
+                    );
+                }
             }
 
             float idleNeckWeight = easedGroundBody * (1.0F - walkEff) * (1.0F - easedBreath) * 0.65F;

@@ -1,6 +1,7 @@
 package com.draconicimpulse.entity;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
+import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.DraconicImpulseConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -157,7 +158,9 @@ public final class DragonFlightAnimator {
             this.heavyLandingCooldown--;
         }
 
-        boolean syncedAirborne = isSyncedAirborne(self);
+        boolean syncedAirborne = self.level().isClientSide
+                ? isSyncedAirborne(self)
+                : (hoverRecall.isHoverPlatformMode() || hoverRecall.isOrbitMode());
         boolean stableGround = self.onGround()
                 && !syncedAirborne
                 && !self.isInWater()
@@ -433,10 +436,20 @@ public final class DragonFlightAnimator {
         Level level = self.level();
         BlockPos below = BlockPos.containing(x, y - 0.25D, z);
         BlockState state = level.getBlockState(below);
-        boolean riddenGrounded = self.getControllingPassenger() instanceof Player
-                && stepDy < 0.15D
-                && !state.isAir();
-        if (!groundEligible || (!self.onGround() && !riddenGrounded)) {
+        if (state.isAir()) {
+            BlockPos lower = below.below();
+            BlockState lowerState = level.getBlockState(lower);
+            if (!lowerState.isAir()) {
+                below = lower;
+                state = lowerState;
+            }
+        }
+        double groundDist = self.onGround() ? 0.0D : DragonPlatform.findSolidGroundDistance(self, 2);
+        boolean nearGround = self.onGround()
+                || this.offGroundGroundTicks <= GROUND_OFF_GRACE_TICKS
+                || (groundDist >= 0.0D && groundDist <= 1.25D)
+                || (self.getControllingPassenger() instanceof Player && stepDy < 0.65D && !state.isAir());
+        if (!groundEligible || !nearGround) {
             this.stepDistAccum = 0.0D;
             return;
         }
@@ -459,29 +472,30 @@ public final class DragonFlightAnimator {
 
         float sizeNorm = Mth.clamp((stage - 1) / 4.0F * 0.65F + Mth.clamp((renderSize - 0.8F) / 5.5F, 0.0F, 1.0F) * 0.35F, 0.0F, 1.0F);
         float jitter = (self.getRandom().nextFloat() - 0.5F) * 0.08F;
+        double soundY = y + Mth.clamp(renderSize * 0.12D, 0.35D, 2.20D);
 
         if (stage <= 2) {
-            float vol = 0.26F + sizeNorm * 0.34F;
+            float vol = 0.45F + sizeNorm * 0.40F;
             float pitch = Mth.clamp(0.96F - sizeNorm * 0.24F + jitter, 0.68F, 1.05F);
-            level.playSound(null, x, y, z, SoundEvents.RAVAGER_STEP, SoundSource.NEUTRAL, vol, pitch);
+            level.playSound(null, x, soundY, z, SoundEvents.RAVAGER_STEP, SoundSource.NEUTRAL, vol, pitch);
         } else if (stage == 3) {
-            level.playSound(null, x, y, z, SoundEvents.RAVAGER_STEP, SoundSource.NEUTRAL, 0.62F, 0.68F + jitter);
-            level.playSound(null, x, y, z, SoundEvents.WARDEN_STEP, SoundSource.NEUTRAL, 0.34F, 0.62F + jitter);
+            level.playSound(null, x, soundY, z, SoundEvents.RAVAGER_STEP, SoundSource.NEUTRAL, 0.95F, 0.68F + jitter);
+            level.playSound(null, x, soundY, z, SoundEvents.WARDEN_STEP, SoundSource.NEUTRAL, 0.62F, 0.62F + jitter);
         } else {
             float heavyNorm = Mth.clamp((sizeNorm - 0.60F) / 0.40F, 0.0F, 1.0F);
-            float wardenVol = 0.72F + heavyNorm * 0.48F;
+            float wardenVol = 1.10F + heavyNorm * 0.55F;
             float wardenPitch = Mth.clamp(0.56F - heavyNorm * 0.16F + jitter, 0.36F, 0.64F);
-            float ravagerVol = 0.56F + heavyNorm * 0.34F;
+            float ravagerVol = 0.95F + heavyNorm * 0.45F;
             float ravagerPitch = Mth.clamp(0.52F - heavyNorm * 0.12F + jitter, 0.36F, 0.58F);
-            level.playSound(null, x, y, z, SoundEvents.WARDEN_STEP, SoundSource.NEUTRAL, wardenVol, wardenPitch);
-            level.playSound(null, x, y, z, SoundEvents.RAVAGER_STEP, SoundSource.NEUTRAL, ravagerVol, ravagerPitch);
+            level.playSound(null, x, soundY, z, SoundEvents.WARDEN_STEP, SoundSource.NEUTRAL, wardenVol, wardenPitch);
+            level.playSound(null, x, soundY, z, SoundEvents.RAVAGER_STEP, SoundSource.NEUTRAL, ravagerVol, ravagerPitch);
         }
 
         if (!state.isAir()) {
             SoundType st = state.getSoundType(level, below, self);
-            float blockVol = Mth.clamp(0.18F + sizeNorm * 0.28F, 0.18F, 0.48F);
+            float blockVol = Mth.clamp(0.32F + sizeNorm * 0.45F, 0.32F, 0.80F);
             float blockPitch = Mth.clamp(st.getPitch() * (0.88F - sizeNorm * 0.28F) + jitter * 0.5F, 0.42F, 0.95F);
-            level.playSound(null, x, y, z, st.getStepSound(), SoundSource.NEUTRAL, blockVol, blockPitch);
+            level.playSound(null, x, soundY, z, st.getStepSound(), SoundSource.NEUTRAL, blockVol, blockPitch);
         }
     }
 
@@ -1012,6 +1026,118 @@ public final class DragonFlightAnimator {
         if (Math.abs(targetHeadRoll) < 0.02F && Math.abs(this.smoothHeadRoll) < 0.02F) {
             this.smoothHeadRoll = 0.0F;
         }
+    }
+
+    public boolean shouldPlayWingFlapSound(
+            TamableAnimal self,
+            DragonFlightPhysics physics,
+            DragonHoverRecallHandler hoverRecall,
+            DragonRescueHandler rescueHandler,
+            DragonDeathCrashHandler deathCrash
+    ) {
+        if (self.isSilent()
+                || !self.isAlive()
+                || self.isRemoved()
+                || self.isPassenger()
+                || self.onGround()
+                || self.isOrderedToSit()
+                || self.isInWater()
+                || self.isInLava()) {
+            return false;
+        }
+        IafDragon dragon = IafCompat.dragon(self);
+        if (dragon.iaf$isModelDead() || dragon.iaf$isSleeping()) {
+            return false;
+        }
+        if (!dragon.iaf$isFlying() && !dragon.iaf$isHovering()) {
+            return false;
+        }
+        if (deathCrash.isFallingCrash() || rescueHandler.isAerialRescueDiving() || physics.isDiving()) {
+            return false;
+        }
+
+        double dy = physics.getRealVerticalSpeed();
+        double velY = self.getDeltaMovement().y;
+        boolean takingOff = dragon.iaf$isGoingUp()
+                || hoverRecall.isHoverPlatformMode()
+                || hoverRecall.isOrbitMode()
+                || hoverRecall.isWhistleRecallActive()
+                || dy > 0.04D
+                || velY > 0.04D;
+        if (!takingOff) {
+            double groundDist = DragonPlatform.findSolidGroundDistance(self, 2);
+            if (groundDist >= 0.0D && groundDist <= 0.65D) {
+                return false;
+            }
+        }
+
+        if (self.level().isClientSide) {
+            if (physics.isBarrelRolling()
+                    || physics.getInversionFactor(1.0F) > 0.35F
+                    || this.wingFold > 0.35F
+                    || this.glideFactor > 0.65F
+                    || this.flareFactor > 0.55F
+                    || this.flapAmplitude < 0.25F) {
+                return false;
+            }
+        }
+
+        double speed = physics.getRealSpeed();
+        double horiz = physics.getRealHorizSpeed();
+        LivingEntity controller = self.getControllingPassenger();
+        if (controller instanceof Player rider) {
+            float pitch = physics.getEffectivePitchDegrees(rider);
+            double ascent = Math.max(dy, velY);
+            boolean climbing = dragon.iaf$isGoingUp()
+                    || ascent > 0.06D
+                    || (pitch < -12.0F && ascent > 0.025D);
+            if (!climbing) {
+                if (pitch > 14.0F && (dy < -0.05D || velY < -0.05D || dragon.iaf$isGoingDown())) {
+                    return false;
+                }
+                if (physics.isAerialSprinting()
+                        || physics.getBoostFactor() > 0.40F
+                        || physics.getDiveMomentum() > 0.30F
+                        || speed > 1.05D
+                        || horiz > 0.98D) {
+                    return false;
+                }
+                if (dragon.iaf$isGoingDown() && horiz > 0.35D) {
+                    return false;
+                }
+            }
+        } else {
+            if (dragon.iaf$getDragonPitch() > 14.0F && dy < -0.10D) {
+                return false;
+            }
+            if (!dragon.iaf$isHovering()
+                    && !hoverRecall.isHoverPlatformMode()
+                    && dy <= 0.04D
+                    && speed > 0.52D) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static double wingSoundY(TamableAnimal self) {
+        return self.getY() + Mth.clamp(IafCompat.dragon(self).iaf$getRenderSize() * 0.16D, 0.50D, 2.80D);
+    }
+
+    public static float clampWingFlapVolume(TamableAnimal self, float volume) {
+        if (volume <= 0.0F) {
+            return 0.0F;
+        }
+        int stage = Mth.clamp(IafCompat.dragon(self).iaf$getDragonStage(), 1, 5);
+        return Math.min(volume, 1.10F + (stage - 1) * 0.35F);
+    }
+
+    public static float clampRoarVolume(TamableAnimal self, float volume) {
+        if (volume <= 0.0F) {
+            return 0.0F;
+        }
+        int stage = Mth.clamp(IafCompat.dragon(self).iaf$getDragonStage(), 1, 5);
+        return Math.min(volume, 1.40F + (stage - 1) * 0.45F);
     }
 
     private static double findSolidGroundDistance(TamableAnimal self, int maxBlocks) {

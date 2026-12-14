@@ -1,9 +1,10 @@
 package com.draconicimpulse.entity.ai;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.entity.AerialKinematics;
+import com.draconicimpulse.entity.LightMounts;
 import com.draconicimpulse.entity.WildAirspaceGuard;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -36,6 +37,7 @@ public final class HippogryphFlightGoal extends Goal {
     private int borderRetargetCooldown;
     private boolean gliding;
     private boolean forceLand;
+    private boolean landed;
     private boolean active;
     private byte modeHint = AerialKinematics.MODE_GROUND;
     @Nullable
@@ -48,6 +50,18 @@ public final class HippogryphFlightGoal extends Goal {
 
     public boolean isControllingFlight() {
         return active;
+    }
+
+    public boolean shouldHoldFlight() {
+        return active && phase != Phase.LANDING;
+    }
+
+    public boolean isLanding() {
+        return active && phase == Phase.LANDING;
+    }
+
+    public boolean isRestingOnGround() {
+        return !active && (nextTakeoffTick < 0 || hippo.tickCount < nextTakeoffTick);
     }
 
     public byte getModeHint() {
@@ -65,16 +79,21 @@ public final class HippogryphFlightGoal extends Goal {
         forceLand = true;
     }
 
+    public void deferTakeoff() {
+        nextTakeoffTick = hippo.tickCount + 260 + hippo.getRandom().nextInt(200);
+    }
+
     @Override
     public boolean canUse() {
         if (!canAutonomouslyFly()) {
             return false;
         }
-        if (IafCompat.hippogryph(hippo).iaf$isFlying() || IafCompat.hippogryph(hippo).iaf$isHovering()) {
+        if ((IafCompat.hippogryph(hippo).iaf$isFlying() || IafCompat.hippogryph(hippo).iaf$isHovering())
+                && !hippo.onGround() && !LightMounts.isTouchingSolidGround(hippo)) {
             return true;
         }
         if (nextTakeoffTick < 0) {
-            nextTakeoffTick = hippo.tickCount + 80 + hippo.getRandom().nextInt(180);
+            nextTakeoffTick = hippo.tickCount + 140 + hippo.getRandom().nextInt(240);
             return false;
         }
         if (hippo.tickCount < nextTakeoffTick) {
@@ -89,10 +108,10 @@ public final class HippogryphFlightGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        if (!canAutonomouslyFly()) {
+        if (!canAutonomouslyFly() || landed) {
             return false;
         }
-        if (phase == Phase.LANDING && hippo.onGround() && phaseTicks > 8) {
+        if (phase == Phase.LANDING && (hippo.onGround() || LightMounts.isTouchingSolidGround(hippo)) && phaseTicks > 6) {
             return false;
         }
         return true;
@@ -106,6 +125,7 @@ public final class HippogryphFlightGoal extends Goal {
     @Override
     public void start() {
         active = true;
+        landed = false;
         phaseTicks = 0;
         waypointTicks = 0;
         stallTicks = 0;
@@ -116,12 +136,12 @@ public final class HippogryphFlightGoal extends Goal {
         cruiseHeading = hippo.getYRot();
 
         RandomSource rand = hippo.getRandom();
-        flightEndTick = hippo.tickCount + 460 + rand.nextInt(440);
+        boolean alreadyHigh = (IafCompat.hippogryph(hippo).iaf$isFlying() || IafCompat.hippogryph(hippo).iaf$isHovering()) && !hippo.onGround()
+                && hippo.getY() > AerialKinematics.surfaceY(hippo.level(), hippo.getBlockX(), hippo.getBlockZ()) + 6;
+        flightEndTick = hippo.tickCount + (alreadyHigh ? 320 + rand.nextInt(400) : 520 + rand.nextInt(360));
         gliding = false;
         glideSwitchTick = hippo.tickCount + 50 + rand.nextInt(45);
 
-        boolean alreadyHigh = (IafCompat.hippogryph(hippo).iaf$isFlying() || IafCompat.hippogryph(hippo).iaf$isHovering()) && !hippo.onGround()
-                && hippo.getY() > AerialKinematics.surfaceY(hippo.level(), hippo.getBlockX(), hippo.getBlockZ()) + 6;
         IafCompat.hippogryph(hippo).iaf$setHovering(false);
         IafCompat.hippogryph(hippo).iaf$setFlying(true);
 
@@ -139,20 +159,23 @@ public final class HippogryphFlightGoal extends Goal {
 
     @Override
     public void stop() {
+        boolean finishedLanding = landed || phase == Phase.LANDING;
         active = false;
+        landed = false;
         lastVelocity = null;
         modeHint = AerialKinematics.MODE_GROUND;
         forceLand = false;
         landingPos = null;
         stallTicks = 0;
         borderRetargetCooldown = 0;
-        if (!hippo.isVehicle() && hippo.onGround()) {
+        if (!hippo.isVehicle() && (finishedLanding || hippo.onGround() || LightMounts.isTouchingSolidGround(hippo))) {
             IafCompat.hippogryph(hippo).iaf$setFlying(false);
             IafCompat.hippogryph(hippo).iaf$setHovering(false);
+            hippo.setNoGravity(false);
             Vec3 vel = hippo.getDeltaMovement();
             hippo.setDeltaMovement(vel.x * 0.25D, Math.min(vel.y, 0.0D), vel.z * 0.25D);
         }
-        nextTakeoffTick = hippo.tickCount + 240 + hippo.getRandom().nextInt(320);
+        nextTakeoffTick = hippo.tickCount + 260 + hippo.getRandom().nextInt(200);
     }
 
     @Override
@@ -164,11 +187,13 @@ public final class HippogryphFlightGoal extends Goal {
         }
         hippo.setNoActionTime(0);
         hippo.getNavigation().stop();
-        if (IafCompat.hippogryph(hippo).iaf$isHovering()) {
-            IafCompat.hippogryph(hippo).iaf$setHovering(false);
-        }
-        if (!IafCompat.hippogryph(hippo).iaf$isFlying()) {
-            IafCompat.hippogryph(hippo).iaf$setFlying(true);
+        if (phase != Phase.LANDING) {
+            if (IafCompat.hippogryph(hippo).iaf$isHovering()) {
+                IafCompat.hippogryph(hippo).iaf$setHovering(false);
+            }
+            if (!IafCompat.hippogryph(hippo).iaf$isFlying()) {
+                IafCompat.hippogryph(hippo).iaf$setFlying(true);
+            }
         }
 
         switch (phase) {
@@ -302,7 +327,7 @@ public final class HippogryphFlightGoal extends Goal {
 
     private void tickLanding() {
         if (landingPos == null) {
-            landingPos = AerialKinematics.findLandingPos(hippo, anchorPos(), 10, 34, true, true);
+            landingPos = findLandingSpot();
             if (landingPos == null) {
                 if (forceLand) {
                     modeHint = AerialKinematics.MODE_LANDING;
@@ -312,7 +337,7 @@ public final class HippogryphFlightGoal extends Goal {
                 phase = Phase.CRUISE;
                 phaseTicks = 0;
                 stallTicks = 0;
-                flightEndTick = hippo.tickCount + 140;
+                flightEndTick = hippo.tickCount + 120;
                 pickCruiseWaypoint(false, WildAirspaceGuard.isHeadingIntoBorder(hippo, WildAirspaceGuard.HIPPO_LOOKAHEAD));
                 return;
             }
@@ -324,13 +349,15 @@ public final class HippogryphFlightGoal extends Goal {
         double horizDist = Math.hypot(lx - hippo.getX(), lz - hippo.getZ());
         double heightAbove = hippo.getY() - ly;
 
-        if (hippo.onGround() || (horizDist < 1.8D && heightAbove <= 0.65D)) {
+        if (hippo.onGround() || LightMounts.isTouchingSolidGround(hippo) || (horizDist < 1.8D && heightAbove <= 0.65D)) {
             IafCompat.hippogryph(hippo).iaf$setFlying(false);
             IafCompat.hippogryph(hippo).iaf$setHovering(false);
-            hippo.setDeltaMovement(0.0D, -0.05D, 0.0D);
-            lastVelocity = hippo.getDeltaMovement();
+            hippo.setNoGravity(false);
+            Vec3 vel = hippo.getDeltaMovement();
+            hippo.setDeltaMovement(vel.x * 0.25D, Math.min(vel.y, -0.15D), vel.z * 0.25D);
+            lastVelocity = null;
             modeHint = AerialKinematics.MODE_GROUND;
-            phaseTicks = 100;
+            landed = true;
             return;
         }
 
@@ -341,16 +368,25 @@ public final class HippogryphFlightGoal extends Goal {
             stallTicks = Math.max(0, stallTicks - 2);
         }
 
+        if (stallTicks >= 24 && phaseTicks < 180) {
+            BlockPos retry = findLandingSpot();
+            if (retry != null) {
+                landingPos = retry;
+                stallTicks = 0;
+                return;
+            }
+        }
+
         boolean landingInvalid = !forceLand && (!WildAirspaceGuard.isTicking(hippo.level(), lx, lz)
                 || stallTicks >= 24
-                || phaseTicks > 150);
-        if (landingInvalid || phaseTicks > 220) {
+                || phaseTicks > 240);
+        if (landingInvalid || phaseTicks > 280) {
             landingPos = null;
             phaseTicks = 0;
             stallTicks = 0;
             if (!forceLand) {
                 phase = Phase.CRUISE;
-                flightEndTick = hippo.tickCount + 160;
+                flightEndTick = hippo.tickCount + 120;
                 pickCruiseWaypoint(true, !WildAirspaceGuard.hasSafeMargin(hippo.level(), hippo.getX(), hippo.getZ()));
             }
             return;
@@ -359,7 +395,7 @@ public final class HippogryphFlightGoal extends Goal {
         boolean flaring = horizDist < 11.0D && heightAbove < 7.0D;
         modeHint = flaring ? AerialKinematics.MODE_LANDING : AerialKinematics.MODE_GLIDE;
 
-        double targetY = horizDist > 8.0D ? ly + Math.min(8.0D, 2.5D + horizDist * 0.25D) : ly + 0.15D;
+        double targetY = horizDist > 8.0D ? ly + Math.min(8.0D, 2.5D + horizDist * 0.25D) : ly;
         Vec3 approach = new Vec3(lx, targetY, lz);
         if (!flaring) {
             approach = AerialKinematics.avoidForwardObstacle(hippo, approach, 8.0D);
@@ -375,8 +411,17 @@ public final class HippogryphFlightGoal extends Goal {
         phaseTicks = 0;
         stallTicks = 0;
         gliding = false;
-        landingPos = AerialKinematics.findLandingPos(hippo, anchorPos(), 10, 34, true, true);
+        landingPos = findLandingSpot();
         modeHint = AerialKinematics.MODE_GLIDE;
+    }
+
+    @Nullable
+    private BlockPos findLandingSpot() {
+        BlockPos pos = AerialKinematics.findLandingPos(hippo, anchorPos(), 6, 28, false, true);
+        if (pos != null) {
+            return pos;
+        }
+        return AerialKinematics.findLandingPos(hippo, hippo.blockPosition(), 4, 24, false, false);
     }
 
     private void pickTakeoffWaypoint() {

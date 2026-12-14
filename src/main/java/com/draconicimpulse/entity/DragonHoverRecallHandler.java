@@ -467,6 +467,8 @@ public final class DragonHoverRecallHandler {
 
     public Vec3 computeDismountOntoBackInAir(TamableAnimal self, LivingEntity passenger) {
         if (passenger instanceof Player player
+                && self.isTame()
+                && DragonSeats.isPlayerSeatPassenger(self, player)
                 && DragonPlatform.hasWalkablePlatform(self)
                 && (this.hoverPlatformMode || this.orbitMode || DragonPlatform.isAirborneForHoverPlatform(self))) {
             boolean ownerStillPiloting = DragonSeats.isOwnerPiloting(self)
@@ -509,7 +511,7 @@ public final class DragonHoverRecallHandler {
     }
 
     public boolean tryActivateHoverPlatformOnDismount(TamableAnimal self, Player dismountingPlayer) {
-        if (this.orbitMode) {
+        if (this.orbitMode || !self.isTame() || !DragonSeats.isPlayerSeatPassenger(self, dismountingPlayer)) {
             return false;
         }
         if (DragonSeats.isOwnerPiloting(self) && self.getControllingPassenger() != dismountingPlayer) {
@@ -554,6 +556,22 @@ public final class DragonHoverRecallHandler {
     public void preTickGuard(TamableAnimal self, DragonRescueHandler rescueHandler) {
         if (this.hoverExplicitReleaseTicks > 0) {
             this.hoverExplicitReleaseTicks--;
+        }
+
+        if (!self.isAlive()
+                || IafCompat.dragon(self).iaf$isModelDead()
+                || self.isOrderedToSit()
+                || IafCompat.dragon(self).iaf$isSleeping()
+                || self.onGround()
+                || self.isInWater()
+                || self.isInLava()
+                || self.isPassenger()) {
+            if (this.hoverPlatformMode) {
+                this.clearHoverPlatformState();
+            }
+            if (this.orbitMode) {
+                this.cancelOrbitMode(self);
+            }
         }
 
         this.detectAndEngageStandingHoverLock(self, rescueHandler);
@@ -636,7 +654,8 @@ public final class DragonHoverRecallHandler {
     }
 
     private boolean canMaintainAirbornePlatform(TamableAnimal self, DragonRescueHandler rescueHandler) {
-        if (self.getControllingPassenger() != null
+        if (!self.isTame()
+                || self.getControllingPassenger() != null
                 || !self.isAlive()
                 || IafCompat.dragon(self).iaf$isModelDead()
                 || self.isOrderedToSit()

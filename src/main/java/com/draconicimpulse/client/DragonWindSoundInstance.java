@@ -1,5 +1,6 @@
 package com.draconicimpulse.client;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -19,11 +20,18 @@ public class DragonWindSoundInstance extends AbstractTickableSoundInstance {
 
     @Override
     public void tick() {
-        if (net.minecraft.client.Minecraft.getInstance().isPaused()) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || !DragonClientEffects.isRidingAirborneDragon()) {
+            this.volume = 0.0F;
+            this.stop();
+            return;
+        }
+        if (mc.isPaused()) {
             return;
         }
         float intensity = DragonClientEffects.getCurrentIntensity(1.0F);
         if (intensity < 0.05F) {
+            this.volume = 0.0F;
             this.stop();
             return;
         }
@@ -32,6 +40,7 @@ public class DragonWindSoundInstance extends AbstractTickableSoundInstance {
     }
 
     public void forceStop() {
+        this.volume = 0.0F;
         this.stop();
     }
 }

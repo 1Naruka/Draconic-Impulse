@@ -1,5 +1,6 @@
 package com.draconicimpulse.mixin.client;
 
+import com.draconicimpulse.client.DragonClientEffects;
 import com.draconicimpulse.client.SirenAtmosphereClient;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.ChannelAccess;
@@ -10,6 +11,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -27,6 +29,11 @@ public abstract class SoundEngineMixin {
     @Shadow
     private float calculateVolume(SoundInstance sound) {
         return 0.0F;
+    }
+
+    @ModifyVariable(method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)V", at = @At("HEAD"), argsOnly = true)
+    private SoundInstance draconicimpulse$bringOccupiedDragonSoundCloser(SoundInstance sound) {
+        return DragonClientEffects.adjustOccupiedDragonSound(sound);
     }
 
     @Inject(method = "calculateVolume(Lnet/minecraft/client/resources/sounds/SoundInstance;)F", at = @At("RETURN"), cancellable = true)

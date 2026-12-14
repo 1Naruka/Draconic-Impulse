@@ -4,6 +4,7 @@ import com.draconicimpulse.compat.iaf.IafAmphithere;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafHippogryph;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,12 +13,15 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nullable;
 import java.util.List;
 
 public final class LightMounts {
     public static final float RIDDEN_STEP_HEIGHT = 1.25F;
+    public static final float MOUNTED_PITCH_DESCENT_DEG = 25.0F;
+    public static final float MOUNTED_FORWARD_THRESHOLD = 0.05F;
 
     private LightMounts() {
     }
@@ -34,16 +38,66 @@ public final class LightMounts {
         return entity != null && entity.isPassenger() && isLightMount(entity.getRootVehicle());
     }
 
+    public static boolean isTouchingSolidGround(LivingEntity mount) {
+        if (mount.onGround()) {
+            return true;
+        }
+        AABB box = mount.getBoundingBox();
+        double insetX = Math.min(0.05D, box.getXsize() * 0.2D);
+        double insetZ = Math.min(0.05D, box.getZsize() * 0.2D);
+        AABB probe = new AABB(
+                box.minX + insetX,
+                box.minY - 0.10D,
+                box.minZ + insetZ,
+                box.maxX - insetX,
+                box.minY,
+                box.maxZ - insetZ
+        );
+        return mount.level().getBlockCollisions(mount, probe).iterator().hasNext();
+    }
+
+    public static int updateTakeoffGrace(int currentGrace, boolean goingUp, boolean goingDown) {
+        if (goingDown) {
+            return 0;
+        }
+        if (goingUp) {
+            return 12;
+        }
+        return currentGrace > 0 ? currentGrace - 1 : 0;
+    }
+
+    public static boolean shouldSettleMountedOnGround(LivingEntity mount, boolean goingUp, int takeoffGraceTicks) {
+        if (goingUp || takeoffGraceTicks > 0 || mount.isInWater() || mount.isInLava()) {
+            return false;
+        }
+        if (mount.getY() - mount.yo > 0.08D) {
+            return false;
+        }
+        return isTouchingSolidGround(mount);
+    }
+
     public static boolean isLightMountAirborne(@Nullable LivingEntity mount) {
         if (mount == null || !mount.isAlive() || mount.onGround() || mount.isInWater() || mount.isInLava()) {
             return false;
         }
+        boolean touchingGround = isTouchingSolidGround(mount);
         if (mount instanceof IafAmphithere amp) {
-            return amp.iaf$isFlying() || amp.iaf$getGroundProgress() < 10.0F;
+            if (touchingGround && !amp.iaf$isGoingUp()) {
+                return false;
+            }
+            if (amp.iaf$isFlying()) {
+                return true;
+            }
+            return !touchingGround && amp.iaf$getGroundProgress() < 10.0F && findSolidGroundDistance(mount, 2) < 0.0D;
         }
         if (mount instanceof IafHippogryph hippo) {
-            return hippo.iaf$isFlying() || hippo.iaf$isHovering() || hippo.iaf$getAirBorneCounter() > 10
-                    || Math.max(hippo.iaf$getFlyProgress(), hippo.iaf$getHoverProgress()) > 4.0F;
+            if (touchingGround && !hippo.iaf$isGoingUp()) {
+                return false;
+            }
+            if (hippo.iaf$isFlying() || hippo.iaf$isHovering()) {
+                return true;
+            }
+            return !touchingGround && hippo.iaf$getAirBorneCounter() > 10 && findSolidGroundDistance(mount, 2) < 0.0D;
         }
         return false;
     }
@@ -154,11 +208,45 @@ public final class LightMounts {
         for (int dy = 0; dy <= maxBlocks; dy++) {
             pos.set(bx, startY - dy, bz);
             BlockState state = level.getBlockState(pos);
-            if (!state.isAir() && state.getFluidState().isEmpty() && !state.getCollisionShape(level, pos).isEmpty()) {
-                return mount.getY() - (pos.getY() + 1.0D);
+            if (!state.isAir() && state.getFluidState().isEmpty()) {
+                VoxelShape shape = state.getCollisionShape(level, pos);
+                if (!shape.isEmpty()) {
+                    double topY = pos.getY() + shape.max(Direction.Axis.Y);
+                    if (topY <= mount.getY() + 0.05D) {
+                        return Math.max(0.0D, mount.getY() - topY);
+                    }
+                }
             }
         }
         return -1.0D;
+    }
+
+    public static boolean isMountedPitchDescending(LivingEntity mount, boolean goingUp) {
+        if (goingUp || mount.isInWater() || mount.isInLava()) {
+            return false;
+        }
+        if (!(mount.getControllingPassenger() instanceof Player rider)) {
+            return false;
+        }
+        return rider.zza > MOUNTED_FORWARD_THRESHOLD && rider.getXRot() > MOUNTED_PITCH_DESCENT_DEG;
+    }
+
+    public static void applyMountedPitchDescent(LivingEntity mount, boolean goingUp, boolean goingDown) {
+        if (goingUp || goingDown || mount.isInWater() || mount.isInLava() || mount.onGround() || isTouchingSolidGround(mount)) {
+            return;
+        }
+        if (!(mount.getControllingPassenger() instanceof Player rider) || !mount.isControlledByLocalInstance()) {
+            return;
+        }
+        if (!isLightMountAirborne(mount) || rider.zza <= MOUNTED_FORWARD_THRESHOLD || rider.getXRot() <= MOUNTED_PITCH_DESCENT_DEG) {
+            return;
+        }
+        Vec3 vel = mount.getDeltaMovement();
+        if (vel.y > -1.0D) {
+            double pitchFactor = Mth.clamp((rider.getXRot() - MOUNTED_PITCH_DESCENT_DEG) / 35.0F, 0.35F, 1.0F);
+            double nextY = Math.max(-1.0D, vel.y - 0.1D * pitchFactor);
+            mount.setDeltaMovement(vel.x, nextY, vel.z);
+        }
     }
 
     public static void applyAgileLandingPhysics(
@@ -174,7 +262,7 @@ public final class LightMounts {
             return;
         }
 
-        if (mount.onGround()) {
+        if (mount.onGround() || isTouchingSolidGround(mount)) {
             if (recentAirborneTicks > 0 && rider.zza <= 0.08F) {
                 Vec3 vel = mount.getDeltaMovement();
                 double nx = vel.x * 0.35D;
@@ -217,10 +305,10 @@ public final class LightMounts {
         }
 
         double vy = vel.y;
-        if (groundDist <= 2.4D && vy < -0.14D) {
-            double cushion = Mth.clamp(1.0D - (groundDist / 2.4D), 0.0D, 1.0D);
-            double maxDescent = Mth.lerp(cushion, -0.22D, -0.10D);
-            vy = Mth.lerp(0.45D, vy, Math.max(vy, maxDescent));
+        if (!goingDown && groundDist > 0.35D && groundDist <= 2.4D && vy < -0.18D) {
+            double cushion = Mth.clamp(1.0D - ((groundDist - 0.35D) / 2.05D), 0.0D, 1.0D);
+            double maxDescent = Mth.lerp(cushion, -0.24D, -0.14D);
+            vy = Mth.lerp(0.40D, vy, Math.max(vy, maxDescent));
         }
 
         mount.fallDistance = 0.0F;

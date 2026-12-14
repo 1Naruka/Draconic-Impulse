@@ -26,7 +26,9 @@ public final class DragonCameraOverride {
             return false;
         }
         TamableAnimal dragon = IafCompat.asDragon(mc.player.getVehicle());
-        if (dragon == null || IafCompat.dragon(dragon).iaf$isModelDead()) {
+        if (dragon == null
+                || IafCompat.dragon(dragon).iaf$isModelDead()
+                || !DragonSeats.isPlayerSeatPassenger(dragon, mc.player)) {
             return false;
         }
         if (camera.getEntity() != mc.player) {

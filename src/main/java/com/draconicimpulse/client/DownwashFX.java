@@ -161,15 +161,20 @@ public final class DownwashFX {
                 continue;
             }
 
-            boolean flyingFlag = iaf.iaf$isFlying() || iaf.iaf$isHovering();
-            boolean syncedAirborne = dragon instanceof DragonPlatformAccess platform && platform.draconicimpulse$isAirborneHovering();
+            boolean groundedOrResting = dragon.onGround()
+                    || dragon.isOrderedToSit()
+                    || dragon.isPassenger();
+            boolean flyingFlag = !groundedOrResting && (iaf.iaf$isFlying() || iaf.iaf$isHovering());
+            boolean syncedAirborne = !groundedOrResting
+                    && dragon instanceof DragonPlatformAccess platform
+                    && platform.draconicimpulse$isAirborneHovering();
             float airBlend = dragon instanceof DragonFlightAnimAccess anim
                     ? anim.draconicimpulse$getInterpolatedAirBlend(1.0F)
                     : 0.0F;
-            boolean animAirborne = !dragon.onGround()
+            boolean animAirborne = !groundedOrResting
                     && (iaf.iaf$getFlyProgress() > 0.25F || iaf.iaf$getHoverProgress() > 0.25F || airBlend > 0.25F);
             boolean submerged = (dragon.isInWater() || dragon.isInLava()) && !flyingFlag && !syncedAirborne && !animAirborne;
-            boolean airborne = !submerged && (syncedAirborne || flyingFlag || animAirborne);
+            boolean airborne = !groundedOrResting && !submerged && (syncedAirborne || flyingFlag || animAirborne);
             if (!airborne) {
                 continue;
             }

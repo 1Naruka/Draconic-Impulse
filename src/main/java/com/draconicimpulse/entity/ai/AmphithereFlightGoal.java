@@ -1,8 +1,9 @@
 package com.draconicimpulse.entity.ai;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.entity.AerialKinematics;
+import com.draconicimpulse.entity.LightMounts;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -63,12 +64,17 @@ public final class AmphithereFlightGoal extends Goal {
         forceLand = true;
     }
 
+    public void deferTakeoff() {
+        nextTakeoffTick = amp.tickCount + 220 + amp.getRandom().nextInt(300);
+    }
+
     @Override
     public boolean canUse() {
         if (!canAutonomouslyFly()) {
             return false;
         }
-        if (IafCompat.amphithere(amp).iaf$isFlying() || isUntamedRodeo()) {
+        if ((IafCompat.amphithere(amp).iaf$isFlying() && !amp.onGround() && !LightMounts.isTouchingSolidGround(amp))
+                || isUntamedRodeo()) {
             return true;
         }
         if (isEscortingOwner()) {
@@ -96,7 +102,7 @@ public final class AmphithereFlightGoal extends Goal {
         if (!canAutonomouslyFly()) {
             return false;
         }
-        if (phase == Phase.LANDING && amp.onGround() && phaseTicks > 8) {
+        if (phase == Phase.LANDING && (amp.onGround() || LightMounts.isTouchingSolidGround(amp)) && phaseTicks > 8) {
             return false;
         }
         return true;
@@ -149,7 +155,7 @@ public final class AmphithereFlightGoal extends Goal {
         forceLand = false;
         landingPos = null;
         escapeTicks = 0;
-        if (!(amp.getControllingPassenger() instanceof Player) && amp.onGround()) {
+        if (!(amp.getControllingPassenger() instanceof Player) && (amp.onGround() || LightMounts.isTouchingSolidGround(amp))) {
             IafCompat.amphithere(amp).iaf$setFlying(false);
             Vec3 vel = amp.getDeltaMovement();
             amp.setDeltaMovement(vel.x * 0.25D, Math.min(vel.y, 0.0D), vel.z * 0.25D);
@@ -341,9 +347,10 @@ public final class AmphithereFlightGoal extends Goal {
         double horizDist = Math.hypot(lx - amp.getX(), lz - amp.getZ());
         double heightAbove = amp.getY() - ly;
 
-        if (amp.onGround() || (horizDist < 1.8D && heightAbove <= 0.65D)) {
+        if (amp.onGround() || LightMounts.isTouchingSolidGround(amp) || (horizDist < 1.8D && heightAbove <= 0.65D)) {
             IafCompat.amphithere(amp).iaf$setFlying(false);
-            amp.setDeltaMovement(0.0D, -0.05D, 0.0D);
+            Vec3 vel = amp.getDeltaMovement();
+            amp.setDeltaMovement(vel.x * 0.25D, Math.min(vel.y, -0.15D), vel.z * 0.25D);
             modeHint = AerialKinematics.MODE_GROUND;
             phaseTicks = 100;
             return;
@@ -363,7 +370,7 @@ public final class AmphithereFlightGoal extends Goal {
         boolean flaring = horizDist < 10.5D && heightAbove < 6.5D;
         modeHint = flaring ? AerialKinematics.MODE_LANDING : AerialKinematics.MODE_GLIDE;
 
-        double targetY = horizDist > 7.5D ? ly + Math.min(8.0D, 2.5D + horizDist * 0.25D) : ly + 0.15D;
+        double targetY = horizDist > 7.5D ? ly + Math.min(8.0D, 2.5D + horizDist * 0.25D) : ly;
         Vec3 approach = new Vec3(lx, targetY, lz);
         if (!flaring) {
             approach = AerialKinematics.avoidForwardObstacle(amp, approach, 7.5D);

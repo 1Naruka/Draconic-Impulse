@@ -13,9 +13,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomFlyingGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -24,6 +28,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -45,6 +50,7 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
     @Unique private HippogryphFlightGoal draconicimpulse$flightGoal;
     @Unique private HippogryphHuntDiveGoal draconicimpulse$huntGoal;
     @Unique private int draconicimpulse$wildAirStallTicks;
+    @Unique private int draconicimpulse$takeoffGraceTicks;
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
     private void draconicimpulse$defineFlightMode(CallbackInfo ci) {
@@ -70,12 +76,23 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
         this.draconicimpulse$flightGoal = new HippogryphFlightGoal(self);
         self.goalSelector.addGoal(2, this.draconicimpulse$huntGoal);
         self.goalSelector.addGoal(6, this.draconicimpulse$flightGoal);
+        self.goalSelector.addGoal(8, new WaterAvoidingRandomStrollGoal(self, 1.0D) {
+            @Override
+            public boolean canUse() {
+                return !self.isFlying() && !self.isHovering() && self.canMove() && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return !self.isFlying() && !self.isHovering() && self.canMove() && super.canContinueToUse();
+            }
+        });
     }
 
     @Inject(method = "doesWantToLand", at = @At("HEAD"), cancellable = true, remap = false)
     private void draconicimpulse$suppressVanillaDrop(CallbackInfoReturnable<Boolean> cir) {
         EntityHippogryph self = (EntityHippogryph) (Object) this;
-        if (draconicimpulse$isAiControllingFlight() || draconicimpulse$isWildFreeAirborne(self)) {
+        if (draconicimpulse$isAiHoldingFlight() || draconicimpulse$isWildFreeAirborne(self)) {
             cir.setReturnValue(false);
         }
     }
@@ -83,14 +100,54 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
     @Inject(method = "setHovering(Z)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void draconicimpulse$preventWildAirHoverLock(boolean hovering, CallbackInfo ci) {
         EntityHippogryph self = (EntityHippogryph) (Object) this;
-        if (hovering && !((Entity) self).level().isClientSide && self.isFlying() && draconicimpulse$isWildFreeAirborne(self)) {
+        if (!hovering || ((Entity) self).level().isClientSide) {
+            return;
+        }
+        if (self.isFlying() && draconicimpulse$isWildFreeAirborne(self)) {
+            ci.cancel();
+            return;
+        }
+        if (!self.isVehicle()
+                && self.getTarget() == null
+                && this.draconicimpulse$flightGoal != null
+                && this.draconicimpulse$flightGoal.isRestingOnGround()) {
             ci.cancel();
         }
+    }
+
+    @Redirect(
+            method = "aiStep",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/iafenvoy/iceandfire/entity/EntityHippogryph;playSound(Lnet/minecraft/sounds/SoundEvent;FF)V"
+            )
+    )
+    private void draconicimpulse$guardWingFlapSound(EntityHippogryph self, SoundEvent sound, float volume, float pitch) {
+        if (sound == SoundEvents.ENDER_DRAGON_FLAP) {
+            boolean airborne = LightMounts.isLightMountAirborne(self);
+            byte mode = self.getEntityData().get(DRACONICIMPULSE_FLIGHT_MODE);
+            boolean landingAi = this.draconicimpulse$flightGoal != null && this.draconicimpulse$flightGoal.isLanding();
+            if (!this.draconicimpulse$kinematics.shouldPlayWingFlap(
+                    self, airborne, mode, self.isGoingUp(), self.isGoingDown(), landingAi)) {
+                return;
+            }
+        }
+        self.playSound(sound, volume, pitch);
     }
 
     @Inject(method = "aiStep", at = @At("HEAD"))
     private void draconicimpulse$preAiStepWildAirGuard(CallbackInfo ci) {
         EntityHippogryph self = (EntityHippogryph) (Object) this;
+        if (self.getControllingPassenger() instanceof Player) {
+            this.draconicimpulse$takeoffGraceTicks = LightMounts.updateTakeoffGrace(
+                    this.draconicimpulse$takeoffGraceTicks, self.isGoingUp(), self.isGoingDown()
+            );
+            if (LightMounts.shouldSettleMountedOnGround(self, self.isGoingUp(), this.draconicimpulse$takeoffGraceTicks)) {
+                draconicimpulse$settleOnGround(self);
+            }
+            return;
+        }
+        this.draconicimpulse$takeoffGraceTicks = 0;
         if (((Entity) self).level().isClientSide || !draconicimpulse$isWildFreeAirborne(self)) {
             return;
         }
@@ -123,8 +180,17 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
             if (self.maxUpStep() < LightMounts.RIDDEN_STEP_HEIGHT) {
                 self.setMaxUpStep(LightMounts.RIDDEN_STEP_HEIGHT);
             }
-            if (!((Entity) self).level().isClientSide && !self.getNavigation().isDone()) {
-                self.getNavigation().stop();
+            if (!((Entity) self).level().isClientSide) {
+                if (!self.getNavigation().isDone()) {
+                    self.getNavigation().stop();
+                }
+                if (this.draconicimpulse$flightGoal != null) {
+                    this.draconicimpulse$flightGoal.deferTakeoff();
+                }
+            }
+            LightMounts.applyMountedPitchDescent(self, self.isGoingUp(), self.isGoingDown());
+            if (LightMounts.shouldSettleMountedOnGround(self, self.isGoingUp(), this.draconicimpulse$takeoffGraceTicks)) {
+                draconicimpulse$settleOnGround(self);
             }
         } else if (self.maxUpStep() > 1.0F) {
             self.setMaxUpStep(1.0F);
@@ -148,8 +214,10 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
 
             if (aiVel != null) {
                 self.setDeltaMovement(aiVel);
-                this.flyTicks = Math.min(this.flyTicks, 160);
-                this.hoverTicks = 0;
+                if (draconicimpulse$isAiHoldingFlight()) {
+                    this.flyTicks = Math.min(this.flyTicks, 160);
+                    this.hoverTicks = 0;
+                }
                 this.draconicimpulse$wildAirStallTicks = 0;
             } else if (draconicimpulse$isWildFreeAirborne(self)) {
                 self.setNoActionTime(0);
@@ -189,8 +257,6 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
             return;
         }
 
-        LightMounts.applyAgileLandingPhysics(self, self.isGoingUp(), self.isGoingDown(), this.draconicimpulse$kinematics.postLandingTicks());
-
         byte mode = (ridden && self.isControlledByLocalInstance())
                 ? this.draconicimpulse$kinematics.resolveServerMode(
                         self, airborne, true, self.isGoingUp(), self.isGoingDown(), false, dodo, AerialKinematics.MODE_GROUND)
@@ -199,6 +265,30 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
         this.draconicimpulse$kinematics.tickClient(
                 self, airborne, ridden, self.isOrderedToSit(), dodo, false, self.isHovering(), mode
         );
+        LightMounts.applyAgileLandingPhysics(self, self.isGoingUp(), self.isGoingDown(), this.draconicimpulse$kinematics.postLandingTicks());
+    }
+
+    @Unique
+    private void draconicimpulse$settleOnGround(EntityHippogryph self) {
+        boolean wasFlying = self.isFlying() || self.isHovering();
+        if (!((Entity) self).level().isClientSide) {
+            self.setOnGround(true);
+        }
+        self.airBorneCounter = 0;
+        self.spacebarTicks = 0;
+        this.flyTicks = 0;
+        this.hoverTicks = 0;
+        self.setNoGravity(false);
+        if (wasFlying) {
+            self.setFlying(false);
+            self.setHovering(false);
+            Vec3 vel = self.getDeltaMovement();
+            double settledY = Mth.clamp(vel.y, -0.08D, 0.0D);
+            if (vel.y != settledY) {
+                self.setDeltaMovement(vel.x, settledY, vel.z);
+            }
+        }
+        self.fallDistance = 0.0F;
     }
 
     @Unique
@@ -212,12 +302,14 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
                 && !self.isInWater()
                 && !self.isInLava()
                 && !self.onGround()
+                && !LightMounts.isTouchingSolidGround(self)
+                && (this.draconicimpulse$flightGoal == null || !this.draconicimpulse$flightGoal.isLanding())
                 && (self.isFlying() || self.isHovering());
     }
 
     @Unique
-    private boolean draconicimpulse$isAiControllingFlight() {
-        return (this.draconicimpulse$flightGoal != null && this.draconicimpulse$flightGoal.isControllingFlight())
+    private boolean draconicimpulse$isAiHoldingFlight() {
+        return (this.draconicimpulse$flightGoal != null && this.draconicimpulse$flightGoal.shouldHoldFlight())
                 || (this.draconicimpulse$huntGoal != null && this.draconicimpulse$huntGoal.isControllingFlight());
     }
 

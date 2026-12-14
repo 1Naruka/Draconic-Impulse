@@ -105,6 +105,13 @@ public final class AerialKinematics {
     private int postLandingTicks;
     private int serverAirTicks;
     private int glideHoldTicks;
+    private int serverIdleTicks;
+    private float serverHoriz;
+    private float serverVert;
+    private double lastServerX;
+    private double lastServerY;
+    private double lastServerZ;
+    private boolean hasServerPos;
     private float lastYaw;
     private boolean initialized;
 
@@ -129,17 +136,50 @@ public final class AerialKinematics {
         if (!airborne) {
             serverAirTicks = 0;
             glideHoldTicks = 0;
+            serverIdleTicks = 0;
+            serverHoriz = 0.0F;
+            serverVert = 0.0F;
+            hasServerPos = false;
             return MODE_GROUND;
         }
         serverAirTicks = Math.min(serverAirTicks + 1, 200);
 
+        float horiz;
+        float vert;
+        if (ridden && !self.isControlledByLocalInstance()) {
+            if (hasServerPos) {
+                double dx = self.getX() - lastServerX;
+                double dy = self.getY() - lastServerY;
+                double dz = self.getZ() - lastServerZ;
+                double distSq = dx * dx + dy * dy + dz * dz;
+                if (distSq > 1.0E-6D && distSq < 100.0D) {
+                    serverHoriz = Mth.lerp(0.5F, serverHoriz, (float) Math.hypot(dx, dz));
+                    serverVert = Mth.lerp(0.5F, serverVert, (float) dy);
+                    serverIdleTicks = 0;
+                } else if (++serverIdleTicks >= 3) {
+                    serverHoriz = Mth.lerp(0.45F, serverHoriz, 0.0F);
+                    serverVert = Mth.lerp(0.45F, serverVert, 0.0F);
+                }
+            }
+            lastServerX = self.getX();
+            lastServerY = self.getY();
+            lastServerZ = self.getZ();
+            hasServerPos = true;
+            horiz = serverHoriz;
+            vert = serverVert;
+        } else {
+            hasServerPos = false;
+            serverIdleTicks = 0;
+            Vec3 vel = self.getDeltaMovement();
+            horiz = (float) Math.hypot(vel.x, vel.z);
+            vert = (float) vel.y;
+            serverHoriz = horiz;
+            serverVert = vert;
+        }
+
         if (!ridden && aiHint != MODE_GROUND) {
             return dodo && aiHint == MODE_GLIDE ? MODE_FLAP : aiHint;
         }
-
-        Vec3 vel = self.getDeltaMovement();
-        float horiz = (float) Math.hypot(vel.x, vel.z);
-        float vert = (float) vel.y;
 
         if (fallen) {
             glideHoldTicks = 0;
@@ -172,11 +212,46 @@ public final class AerialKinematics {
         return MODE_FLAP;
     }
 
+    public boolean shouldPlayWingFlap(
+            LivingEntity self,
+            boolean airborne,
+            byte mode,
+            boolean goingUp,
+            boolean goingDown,
+            boolean landingAi
+    ) {
+        if (!airborne || landingAi || self.onGround() || LightMounts.isTouchingSolidGround(self)
+                || self.isInWater() || self.isInLava()) {
+            return false;
+        }
+        if (mode != MODE_FLAP && mode != MODE_TAKEOFF) {
+            return false;
+        }
+        if (self.level().isClientSide && (flapAmp < 0.35F || glideFactor >= 0.35F || diveFactor >= 0.35F || landingFlare >= 0.25F)) {
+            return false;
+        }
+        if (!goingUp) {
+            if (goingDown || LightMounts.isMountedPitchDescending(self, false)) {
+                return false;
+            }
+            float vert = serverVert;
+            float horiz = serverHoriz;
+            if (vert < spec.diveMinFall) {
+                return false;
+            }
+            double groundDist = LightMounts.findSolidGroundDistance(self, 5);
+            if (groundDist >= 0.0D && groundDist <= 4.5D && (vert < 0.03F || horiz > 0.14F)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public void trackLandingState(LivingEntity self, boolean airborne) {
         if (airborne) {
             airborneTicks = Math.min(airborneTicks + 1, 80);
             postLandingTicks = 0;
-        } else if (self.onGround()) {
+        } else if (self.onGround() || LightMounts.isTouchingSolidGround(self)) {
             if (airborneTicks >= 4) {
                 postLandingTicks = 6;
             } else if (postLandingTicks > 0) {
@@ -199,7 +274,7 @@ public final class AerialKinematics {
             boolean flappingFlag,
             byte syncedMode
     ) {
-        boolean justLanded = !airborne && self.onGround() && airborneTicks >= 4;
+        boolean justLanded = !airborne && (self.onGround() || LightMounts.isTouchingSolidGround(self)) && airborneTicks >= 4;
         trackLandingState(self, airborne);
 
         if (!initialized) {
@@ -272,8 +347,10 @@ public final class AerialKinematics {
 
         if (justLanded) {
             touchdownSettle = 1.0F;
-            self.level().playLocalSound(self.getX(), self.getY(), self.getZ(),
-                    SoundEvents.ENDER_DRAGON_FLAP, SoundSource.NEUTRAL, 0.24F, spec.landingSoundPitch, false);
+            if (spec != Spec.HIPPOGRYPH) {
+                self.level().playLocalSound(self.getX(), self.getY(), self.getZ(),
+                        SoundEvents.ENDER_DRAGON_FLAP, SoundSource.NEUTRAL, 0.24F, spec.landingSoundPitch, false);
+            }
         } else {
             touchdownSettle = Mth.lerp(0.28F, touchdownSettle, 0.0F);
             if (touchdownSettle < 0.01F) {

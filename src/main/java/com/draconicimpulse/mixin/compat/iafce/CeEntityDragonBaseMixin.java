@@ -36,6 +36,7 @@ import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.entity.EntityIceDragon;
 import com.iafenvoy.iceandfire.entity.EntityLightningDragon;
 import com.iafenvoy.iceandfire.entity.util.dragon.IafDragonAttacks;
+import com.iafenvoy.iceandfire.registry.IafSounds;
 import com.iafenvoy.uranus.animation.Animation;
 import com.iafenvoy.uranus.animation.IAnimatedEntity;
 import javax.annotation.Nullable;
@@ -45,6 +46,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -85,6 +87,12 @@ public abstract class CeEntityDragonBaseMixin
     private final DragonFlightPhysics draconicimpulse$flightPhysics = new DragonFlightPhysics();
     @Unique
     private boolean draconicimpulse$clearingStrike;
+    @Unique
+    private boolean draconicimpulse$adjustingSound;
+    @Unique
+    private long draconicimpulse$lastRoarGameTime = -10000L;
+    @Unique
+    private int draconicimpulse$mouthGrabTicks;
 
     @Unique
     private final DragonFlightAnimator draconicimpulse$flightAnimator = new DragonFlightAnimator();
@@ -282,8 +290,12 @@ public abstract class CeEntityDragonBaseMixin
             cancellable = true
     )
     private void draconicimpulse$dismountOntoBackInAir(LivingEntity passenger, CallbackInfoReturnable<Vec3> cir) {
-        Vec3 pos = this.draconicimpulse$hoverRecall.computeDismountOntoBackInAir(
-                (EntityDragonBase) (Object) this, passenger);
+        EntityDragonBase self = (EntityDragonBase) (Object) this;
+        if (DragonSeats.isPreyPassenger(self, passenger)) {
+            cir.setReturnValue(DragonSeats.computePreyMouthReleasePos(self, passenger));
+            return;
+        }
+        Vec3 pos = this.draconicimpulse$hoverRecall.computeDismountOntoBackInAir(self, passenger);
         if (pos != null) {
             cir.setReturnValue(pos);
         }
@@ -435,6 +447,75 @@ public abstract class CeEntityDragonBaseMixin
         this.draconicimpulse$boneDecay.loadData(tag);
     }
 
+    @Inject(method = "playSound(Lnet/minecraft/sounds/SoundEvent;FF)V", at = @At("HEAD"), cancellable = true)
+    private void draconicimpulse$filterAndClampDragonSounds(SoundEvent sound, float volume, float pitch, CallbackInfo ci) {
+        if (this.draconicimpulse$adjustingSound || sound == null) {
+            return;
+        }
+        EntityDragonBase self = (EntityDragonBase) (Object) this;
+        if (sound == IafSounds.DRAGON_FLIGHT.get()) {
+            if (!this.draconicimpulse$flightAnimator.shouldPlayWingFlapSound(
+                    self, this.draconicimpulse$flightPhysics, this.draconicimpulse$hoverRecall,
+                    this.draconicimpulse$rescueHandler, this.draconicimpulse$deathCrash)) {
+                ci.cancel();
+                return;
+            }
+            float clamped = DragonFlightAnimator.clampWingFlapVolume(self, volume);
+            if (!self.isSilent() && !((Entity) self).level().isClientSide) {
+                ((Entity) self).level().playSound(
+                        null,
+                        self.getX(),
+                        DragonFlightAnimator.wingSoundY(self),
+                        self.getZ(),
+                        sound,
+                        self.getSoundSource(),
+                        clamped,
+                        pitch
+                );
+            }
+            ci.cancel();
+            return;
+        }
+        if (sound == self.getRoarSound()) {
+            if (!self.isAlive() || self.isRemoved() || self.isModelDead() || self.isSleeping()) {
+                ci.cancel();
+                return;
+            }
+            float clamped = DragonFlightAnimator.clampRoarVolume(self, volume);
+            if (clamped < volume - 0.001F) {
+                this.draconicimpulse$adjustingSound = true;
+                try {
+                    self.playSound(sound, clamped, pitch);
+                } finally {
+                    this.draconicimpulse$adjustingSound = false;
+                }
+                ci.cancel();
+            }
+        }
+    }
+
+    @Inject(method = "roar()V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void draconicimpulse$limitPassiveRoarSpam(CallbackInfo ci) {
+        EntityDragonBase self = (EntityDragonBase) (Object) this;
+        if (!self.isAlive() || self.isRemoved() || self.isModelDead() || self.isSleeping()) {
+            ci.cancel();
+            return;
+        }
+        boolean combatOrHurt = self.hurtTime > 0 || self.getTarget() != null;
+        if (self.isOrderedToSit() && !combatOrHurt) {
+            ci.cancel();
+            return;
+        }
+        long now = ((Entity) self).level().getGameTime();
+        long minCooldown = combatOrHurt ? 120L : 1200L;
+        if (now >= this.draconicimpulse$lastRoarGameTime
+                && (now - this.draconicimpulse$lastRoarGameTime) < minCooldown) {
+            ci.cancel();
+            return;
+        }
+        this.draconicimpulse$lastRoarGameTime = now;
+    }
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void draconicimpulse$preTickHoverAndRecallGuard(CallbackInfo ci) {
         EntityDragonBase self = (EntityDragonBase) (Object) this;
@@ -448,6 +529,14 @@ public abstract class CeEntityDragonBaseMixin
         this.draconicimpulse$waterPhysics.preTickGuard(self, this.draconicimpulse$flightPhysics);
         this.draconicimpulse$hoverRecall.preTickGuard(self, this.draconicimpulse$rescueHandler);
         if (!((Entity) self).level().isClientSide && !this.draconicimpulse$deathCrash.isFallingCrash()) {
+            if (self.isOrderedToSit() || self.isSleeping() || self.isPassenger()) {
+                if (self.isFlying()) {
+                    self.setFlying(false);
+                }
+                if (self.isHovering()) {
+                    self.setHovering(false);
+                }
+            }
             this.draconicimpulse$skyBehavior.preTickServer(self);
         }
     }
@@ -484,6 +573,7 @@ public abstract class CeEntityDragonBaseMixin
             this.draconicimpulse$hoverRecall.updateWhistleRecall(self);
             DragonFoliageBreaker.tickSprintFoliageBreak(self, this.draconicimpulse$flightPhysics);
             DragonIntimidation.tickTamedDragonIntimidation(self);
+            this.draconicimpulse$mouthGrabTicks = DragonSeats.tickWildMouthPreyDamage(self, this.draconicimpulse$mouthGrabTicks);
             ElementalFlight.tickServerElementalComfort(self);
             if (self.airAttack == IafDragonAttacks.Air.HOVER_BLAST) {
                 self.airAttack = IafDragonAttacks.Air.SCORCH_STREAM;
@@ -958,10 +1048,18 @@ public abstract class CeEntityDragonBaseMixin
 
     @Unique
     private void draconicimpulse$syncAirborneStateData(EntityDragonBase self) {
-        boolean hoverPlatform = this.draconicimpulse$hoverRecall.isHoverPlatformMode();
-        boolean orbit = this.draconicimpulse$hoverRecall.isOrbitMode();
+        boolean groundedOrResting = self.isModelDead()
+                || !self.isAlive()
+                || self.isInWater()
+                || self.isInLava()
+                || self.onGround()
+                || self.isOrderedToSit()
+                || self.isSleeping()
+                || self.isPassenger();
+        boolean hoverPlatform = !groundedOrResting && this.draconicimpulse$hoverRecall.isHoverPlatformMode();
+        boolean orbit = !groundedOrResting && this.draconicimpulse$hoverRecall.isOrbitMode();
         boolean airborneHovering = false;
-        if (!self.isModelDead() && !self.isInWater() && !self.isInLava() && !self.onGround()) {
+        if (!groundedOrResting) {
             if (hoverPlatform || orbit || self.isFlying() || self.isHovering()
                     || self.flyProgress > 1.0F || self.hoverProgress > 1.0F) {
                 airborneHovering = true;

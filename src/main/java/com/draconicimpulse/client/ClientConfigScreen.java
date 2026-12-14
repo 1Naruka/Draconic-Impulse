@@ -67,6 +67,7 @@ public final class ClientConfigScreen extends Screen {
 
         this.optionList.addSection("animations");
         this.optionList.addDoubleSlider("wingFlapSpeedMultiplier", c.wingFlapSpeedMultiplier, 0.3D, 2.0D, 0.05D);
+        this.optionList.addToggle("enableDragonWalkAnimationOverhaul", c.enableDragonWalkAnimationOverhaul);
         this.optionList.addDoubleSlider("walkAnimationSpeedMultiplier", c.walkAnimationSpeedMultiplier, 0.3D, 2.0D, 0.05D);
 
         this.optionList.addSection("creatures");
@@ -117,6 +118,7 @@ public final class ClientConfigScreen extends Screen {
         c.dragonMagicCircleOpacity.set(c.dragonMagicCircleOpacity.getDefault());
         c.showDragonSpeedHalo.set(c.showDragonSpeedHalo.getDefault());
         c.wingFlapSpeedMultiplier.set(c.wingFlapSpeedMultiplier.getDefault());
+        c.enableDragonWalkAnimationOverhaul.set(c.enableDragonWalkAnimationOverhaul.getDefault());
         c.walkAnimationSpeedMultiplier.set(c.walkAnimationSpeedMultiplier.getDefault());
         c.enableCyclopsAnimationOverhaul.set(c.enableCyclopsAnimationOverhaul.getDefault());
         c.enableHippocampusAnimationOverhaul.set(c.enableHippocampusAnimationOverhaul.getDefault());

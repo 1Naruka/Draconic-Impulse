@@ -1,6 +1,7 @@
 package com.draconicimpulse.entity;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
+import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.DraconicImpulseConfig;
 import net.minecraft.resources.ResourceKey;
@@ -35,10 +36,12 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = DraconicImpulse.MODID)
 public final class DragonIntimidation {
     private static final String ROAR_COOLDOWN_TAG = "draconicimpulse_roar_cd";
-    private static final long ROAR_COOLDOWN_TICKS = 200L;
-    private static final int FEAR_DURATION_TICKS = 140;
-    private static final double PLAYER_PROTECT_RADIUS = 16.0D;
-    private static final double MOB_SCAN_RADIUS = 20.0D;
+    private static final long ROAR_COOLDOWN_TICKS = 600L;
+    private static final int FEAR_DURATION_TICKS = 160;
+    private static final double PLAYER_PROTECT_RADIUS_XZ = 14.0D;
+    private static final double PLAYER_PROTECT_RADIUS_Y = 6.0D;
+    private static final double MOB_SCAN_RADIUS_XZ = 16.0D;
+    private static final double MOB_SCAN_RADIUS_Y = 5.0D;
     private static final float MAX_BASIC_MOB_HEALTH = 20.0F;
     private static final double FLEE_SPEED_MODIFIER = 1.35D;
 
@@ -74,20 +77,32 @@ public final class DragonIntimidation {
         if (!DraconicImpulseConfig.isIntimidatingRoarEnabled()) {
             return;
         }
+        IafDragon iaf = IafCompat.dragon(dragon);
         if (!dragon.isTame()
                 || !dragon.isAlive()
-                || IafCompat.dragon(dragon).iaf$isModelDead()
-                || IafCompat.dragon(dragon).iaf$isSleeping()
-                || dragon.isBaby()) {
+                || dragon.isRemoved()
+                || dragon.isSilent()
+                || dragon.isOrderedToSit()
+                || iaf.iaf$getCommand() == 1
+                || iaf.iaf$isModelDead()
+                || iaf.iaf$isSleeping()
+                || dragon.isBaby()
+                || iaf.iaf$getDragonStage() < 3
+                || iaf.iaf$isMajorBodyAnim()) {
             return;
         }
 
         long gameTime = serverLevel.getGameTime();
-        if (gameTime < dragon.getPersistentData().getLong(ROAR_COOLDOWN_TAG)) {
+        long nextRoarTime = dragon.getPersistentData().getLong(ROAR_COOLDOWN_TAG);
+        if (nextRoarTime > gameTime + ROAR_COOLDOWN_TICKS) {
+            dragon.getPersistentData().putLong(ROAR_COOLDOWN_TAG, gameTime + ROAR_COOLDOWN_TICKS);
+            return;
+        }
+        if (gameTime < nextRoarTime) {
             return;
         }
 
-        AABB playerBox = dragon.getBoundingBox().inflate(PLAYER_PROTECT_RADIUS);
+        AABB playerBox = dragon.getBoundingBox().inflate(PLAYER_PROTECT_RADIUS_XZ, PLAYER_PROTECT_RADIUS_Y, PLAYER_PROTECT_RADIUS_XZ);
         boolean anyPlayerNearby = false;
         for (ServerPlayer p : serverLevel.players()) {
             if (p.isAlive() && !p.isSpectator() && playerBox.intersects(p.getBoundingBox())) {
@@ -99,38 +114,48 @@ public final class DragonIntimidation {
             return;
         }
 
-        AABB mobBox = dragon.getBoundingBox().inflate(MOB_SCAN_RADIUS);
+        AABB mobBox = dragon.getBoundingBox().inflate(MOB_SCAN_RADIUS_XZ, MOB_SCAN_RADIUS_Y, MOB_SCAN_RADIUS_XZ);
         List<Mob> threats = serverLevel.getEntitiesOfClass(Mob.class, mobBox, mob -> {
             if (mob == dragon || !mob.isAlive() || mob.getMaxHealth() > MAX_BASIC_MOB_HEALTH) {
+                return false;
+            }
+            if (FEARED_MOBS.containsKey(mob.getUUID())) {
                 return false;
             }
             if (mob instanceof TamableAnimal pet && pet.isTame()) {
                 return false;
             }
+            if (Math.abs(mob.getY() - dragon.getY()) > MOB_SCAN_RADIUS_Y) {
+                return false;
+            }
             LivingEntity target = mob.getTarget();
-            return target instanceof Player p
-                    && p.isAlive()
-                    && !p.isSpectator()
-                    && playerBox.intersects(p.getBoundingBox());
+            if (!(target instanceof Player p)
+                    || !p.isAlive()
+                    || p.isSpectator()
+                    || !playerBox.intersects(p.getBoundingBox())) {
+                return false;
+            }
+            return dragon.hasLineOfSight(mob);
         });
 
         if (threats.isEmpty()) {
             return;
         }
 
-        IafCompat.dragon(dragon).iaf$triggerEpicRoar();
-        dragon.playAmbientSound();
+        iaf.iaf$triggerEpicRoar();
 
-        float scale = Mth.clamp(IafCompat.dragon(dragon).iaf$getRenderSize() / 3.0F, 0.55F, 2.6F);
+        float scale = Mth.clamp(iaf.iaf$getRenderSize() / 3.0F, 0.55F, 2.6F);
         float pitch = Mth.clamp(0.92F - scale * 0.14F, 0.50F, 1.05F);
+        float volume = Mth.clamp(1.15F + scale * 0.25F, 1.15F, 1.85F);
+        double soundY = dragon.getY() + Mth.clamp(iaf.iaf$getRenderSize() * 0.16D, 0.50D, 2.80D);
         serverLevel.playSound(
                 null,
                 dragon.getX(),
-                dragon.getY(),
+                soundY,
                 dragon.getZ(),
                 SoundEvents.ENDER_DRAGON_GROWL,
                 SoundSource.NEUTRAL,
-                1.35F,
+                volume,
                 pitch
         );
 

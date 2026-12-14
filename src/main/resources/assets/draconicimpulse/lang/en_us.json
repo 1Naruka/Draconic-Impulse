@@ -168,6 +168,8 @@
   "config.draconicimpulse.showDragonSpeedHalo.tooltip": "Wind cone around the dragon during fast flight and dives.",
   "config.draconicimpulse.wingFlapSpeedMultiplier": "Wing Flap Speed",
   "config.draconicimpulse.wingFlapSpeedMultiplier.tooltip": "Wing flap animation speed (default 0.6).",
+  "config.draconicimpulse.enableDragonWalkAnimationOverhaul": "Custom Dragon Walk",
+  "config.draconicimpulse.enableDragonWalkAnimationOverhaul.tooltip": "Custom ground walk animation for dragons. Off keeps Ice and Fire default.",
   "config.draconicimpulse.walkAnimationSpeedMultiplier": "Walk Animation Speed",
   "config.draconicimpulse.walkAnimationSpeedMultiplier.tooltip": "Ground walk animation speed (default 0.6).",
   "config.draconicimpulse.enableCyclopsAnimationOverhaul": "Cyclops Animations",

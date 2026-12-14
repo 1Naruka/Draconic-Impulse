@@ -3,6 +3,7 @@ package com.draconicimpulse.entity;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -31,6 +32,22 @@ public final class DragonSeats {
         return controller instanceof Player owner && dragon.isOwnedBy(owner);
     }
 
+    public static boolean isPreyPassenger(@Nullable TamableAnimal dragon, @Nullable Entity passenger) {
+        if (dragon == null || passenger == null) {
+            return false;
+        }
+        if (!dragon.isTame()) {
+            return true;
+        }
+        if (passenger instanceof Player player && dragon.isOwnedBy(player)) {
+            return false;
+        }
+        if (!(passenger instanceof Player)) {
+            return true;
+        }
+        return dragon.getTarget() == passenger || IafCompat.dragon(dragon).iaf$isShakePreyAnim();
+    }
+
     public static boolean isPlayerSeatPassenger(@Nullable TamableAnimal dragon, @Nullable Entity entity) {
         if (dragon == null || !(entity instanceof Player player)) {
             return false;
@@ -38,7 +55,7 @@ public final class DragonSeats {
         if (!dragon.isTame() || IafCompat.dragon(dragon).iaf$isModelDead()) {
             return false;
         }
-        return dragon.getTarget() != player;
+        return !isPreyPassenger(dragon, player);
     }
 
     public static boolean canMountAsExtraPassenger(@Nullable TamableAnimal dragon, @Nullable Player player) {
@@ -164,9 +181,101 @@ public final class DragonSeats {
     }
 
     public static boolean hasUncontrolledPassengers(TamableAnimal self) {
-        return !IafCompat.dragon(self).iaf$isModelDead()
-                && !self.getPassengers().isEmpty()
-                && self.getControllingPassenger() == null;
+        if (!self.isTame() || IafCompat.dragon(self).iaf$isModelDead() || self.getControllingPassenger() != null) {
+            return false;
+        }
+        for (Entity passenger : self.getPassengers()) {
+            if (isPlayerSeatPassenger(self, passenger)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static int tickWildMouthPreyDamage(TamableAnimal dragon, int grabTicks) {
+        if (dragon.level().isClientSide
+                || dragon.isTame()
+                || !dragon.isAlive()
+                || dragon.isRemoved()
+                || IafCompat.dragon(dragon).iaf$isModelDead()) {
+            return 0;
+        }
+        Player grabbed = null;
+        for (Entity passenger : dragon.getPassengers()) {
+            if (passenger instanceof Player player
+                    && player.isAlive()
+                    && !player.isCreative()
+                    && !player.isSpectator()
+                    && isPreyPassenger(dragon, player)) {
+                grabbed = player;
+                break;
+            }
+        }
+        if (grabbed == null) {
+            return 0;
+        }
+        int nextTicks = grabTicks + 1;
+        if (nextTicks >= 15 && grabbed.invulnerableTime <= 10) {
+            grabbed.hurt(dragon.damageSources().mobAttack(dragon), 2.0F);
+            return 0;
+        }
+        return nextTicks;
+    }
+
+    public static Vec3 computePreyMouthReleasePos(TamableAnimal dragon, LivingEntity passenger) {
+        Vec3 base = passenger.position();
+        Vec3 head = IafCompat.dragon(dragon).iaf$getHeadPosition();
+        if (head != null && head.distanceToSqr(base) < 100.0D) {
+            base = new Vec3(
+                    Mth.lerp(0.35D, base.x, head.x),
+                    Math.max(base.y, head.y - passenger.getBbHeight() * 0.35D),
+                    Mth.lerp(0.35D, base.z, head.z)
+            );
+        }
+        Vec3 candidate = base.add(0.0D, 0.25D, 0.0D);
+        if (dragon.level().noCollision(passenger, passenger.getDimensions(passenger.getPose()).makeBoundingBox(candidate))) {
+            return candidate;
+        }
+        Vec3 raised = candidate.add(0.0D, 0.85D, 0.0D);
+        if (dragon.level().noCollision(passenger, passenger.getDimensions(passenger.getPose()).makeBoundingBox(raised))) {
+            return raised;
+        }
+        float yawRad = dragon.yBodyRot * Mth.DEG_TO_RAD;
+        Vec3 forward = candidate.add(-Mth.sin(yawRad) * 1.2D, 0.5D, Mth.cos(yawRad) * 1.2D);
+        if (dragon.level().noCollision(passenger, passenger.getDimensions(passenger.getPose()).makeBoundingBox(forward))) {
+            return forward;
+        }
+        return candidate;
+    }
+
+    public static void launchReleasedPrey(TamableAnimal dragon, Player player) {
+        if (dragon.level().isClientSide
+                || !player.isAlive()
+                || player.isSpectator()
+                || player.getAbilities().flying
+                || !dragon.isAlive()
+                || IafCompat.dragon(dragon).iaf$isModelDead()) {
+            return;
+        }
+        float yawRad = dragon.yBodyRot * Mth.DEG_TO_RAD;
+        double fwdX = -Mth.sin(yawRad);
+        double fwdZ = Mth.cos(yawRad);
+        double sideX = Mth.cos(yawRad);
+        double sideZ = Mth.sin(yawRad);
+        double sideSign = dragon.getRandom().nextBoolean() ? 1.0D : -1.0D;
+        double dirX = sideX * sideSign * 0.85D + fwdX * 0.45D;
+        double dirZ = sideZ * sideSign * 0.85D + fwdZ * 0.45D;
+        double len = Math.hypot(dirX, dirZ);
+        dirX /= len;
+        dirZ /= len;
+
+        int stage = Mth.clamp(IafCompat.dragon(dragon).iaf$getDragonStage(), 1, 5);
+        double horizSpeed = 0.75D + stage * 0.16D;
+        double upSpeed = 0.50D + stage * 0.08D;
+
+        player.setOnGround(false);
+        player.setDeltaMovement(dirX * horizSpeed, upSpeed, dirZ * horizSpeed);
+        player.hurtMarked = true;
     }
 
     public static Player getPlayerRider(TamableAnimal self) {

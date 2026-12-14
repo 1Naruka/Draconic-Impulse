@@ -182,6 +182,10 @@ public abstract class EntityCollisionMixin {
         if (!(IafCompat.asDragonObj(self) instanceof TamableAnimal dragon)) {
             return;
         }
+        if (DragonSeats.isPreyPassenger(dragon, player)) {
+            DragonSeats.launchReleasedPrey(dragon, player);
+            return;
+        }
         boolean activatedHover = dragon instanceof DragonPlatformAccess platform
                 && platform.draconicimpulse$tryActivateHoverPlatformOnDismount(player);
         boolean orbitAirborneDismount = !activatedHover

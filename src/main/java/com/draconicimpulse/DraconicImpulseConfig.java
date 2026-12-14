@@ -54,6 +54,7 @@ public final class DraconicImpulseConfig {
         public final ForgeConfigSpec.DoubleValue dragonMagicCircleOpacity;
         public final ForgeConfigSpec.BooleanValue showDragonSpeedHalo;
         public final ForgeConfigSpec.DoubleValue wingFlapSpeedMultiplier;
+        public final ForgeConfigSpec.BooleanValue enableDragonWalkAnimationOverhaul;
         public final ForgeConfigSpec.DoubleValue walkAnimationSpeedMultiplier;
         public final ForgeConfigSpec.BooleanValue enableCyclopsAnimationOverhaul;
         public final ForgeConfigSpec.BooleanValue enableHippocampusAnimationOverhaul;
@@ -125,6 +126,10 @@ public final class DraconicImpulseConfig {
             wingFlapSpeedMultiplier = builder
                     .comment("Dragon wing flap animation speed multiplier (default 0.6).")
                     .defineInRange("wingFlapSpeedMultiplier", 0.6D, 0.3D, 2.0D);
+
+            enableDragonWalkAnimationOverhaul = builder
+                    .comment("Use custom ground walk animation for dragons (false keeps Ice and Fire default).")
+                    .define("enableDragonWalkAnimationOverhaul", true);
 
             walkAnimationSpeedMultiplier = builder
                     .comment("Dragon ground walk animation speed multiplier (default 0.6).")
@@ -465,6 +470,10 @@ public final class DraconicImpulseConfig {
             return 0.6F;
         }
         return CLIENT.wingFlapSpeedMultiplier.get().floatValue();
+    }
+
+    public static boolean isDragonWalkAnimationOverhaulEnabled() {
+        return !CLIENT_SPEC.isLoaded() || CLIENT.enableDragonWalkAnimationOverhaul.get();
     }
 
     public static float getWalkAnimationSpeedMultiplier() {
