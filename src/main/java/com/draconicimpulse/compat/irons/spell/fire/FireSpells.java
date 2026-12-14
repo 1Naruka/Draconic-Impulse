@@ -184,7 +184,6 @@ public final class FireSpells {
             SpellVfx.fireImpact(level, impact, blastRadius, scale, true);
 
             AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) (blastRadius * 0.92D), 14, true);
-            AbstractPrimitiveDragonSpell.spawnGroundSeal(level, impact, DragonMagicCircleEntity.ELEMENT_FIRE, (float) (blastRadius * 0.80D), 100, -1);
 
             add(new MoltenPool(level, dragonId, ownerId, impact, blastRadius * 0.85D, damage * 0.25F, 100));
         }
@@ -828,7 +827,6 @@ public final class FireSpells {
             SoundSource src = ownerId != null ? SoundSource.PLAYERS : SoundSource.HOSTILE;
             level.playSound(null, lastPos.x, lastPos.y, lastPos.z, SoundEvents.GENERIC_EXPLODE, src, 2.2F, 0.82F);
             level.playSound(null, lastPos.x, lastPos.y, lastPos.z, SoundEvents.FIRECHARGE_USE, src, 1.8F, 0.72F);
-            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, lastPos.x, lastPos.y, lastPos.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
             AbstractPrimitiveDragonSpell.spawnSphereDome(level, lastPos, DragonWaveEntity.ELEMENT_FIRE, (float) (blastRadius * 0.92D), 13, false);
             AbstractPrimitiveDragonSpell.spawnExpandingRing(level, lastPos, DragonMagicCircleEntity.ELEMENT_FIRE, (float) (blastRadius * 1.10D), 12, -1);
             SpellVfx.fireImpact(level, lastPos, blastRadius, scale, true);
@@ -1109,7 +1107,6 @@ public final class FireSpells {
 
             AbstractPrimitiveDragonSpell.spawnSphereDome(level, center, DragonWaveEntity.ELEMENT_FIRE, (float) (blastRadius * 1.05D), 16, false);
             AbstractPrimitiveDragonSpell.spawnExpandingRing(level, center, DragonMagicCircleEntity.ELEMENT_FIRE, (float) (blastRadius * 1.25D), 14, -1);
-            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, center.x, center.y, center.z, 2, 0.25D, 0.25D, 0.25D, 0.0D);
             SpellVfx.fireImpact(level, center, blastRadius, scale, true);
         }
 

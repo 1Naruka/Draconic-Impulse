@@ -62,7 +62,7 @@ public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntit
         return switch (element) {
             case DragonMagicBeamEntity.ELEMENT_ICE -> new float[]{0.94F, 0.99F, 1.00F};
             case DragonMagicBeamEntity.ELEMENT_LIGHTNING -> new float[]{0.96F, 0.94F, 1.00F};
-            default -> new float[]{1.00F, 0.98F, 0.86F};
+            default -> new float[]{1.00F, 0.86F, 0.46F};
         };
     }
 
@@ -70,7 +70,7 @@ public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntit
         return switch (element) {
             case DragonMagicBeamEntity.ELEMENT_ICE -> new float[]{0.34F, 0.86F, 1.00F};
             case DragonMagicBeamEntity.ELEMENT_LIGHTNING -> new float[]{0.56F, 0.36F, 1.00F};
-            default -> new float[]{1.00F, 0.46F, 0.08F};
+            default -> new float[]{1.00F, 0.46F, 0.09F};
         };
     }
 
@@ -78,7 +78,7 @@ public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntit
         return switch (element) {
             case DragonMagicBeamEntity.ELEMENT_ICE -> new float[]{0.74F, 0.96F, 1.00F};
             case DragonMagicBeamEntity.ELEMENT_LIGHTNING -> new float[]{0.36F, 0.90F, 1.00F};
-            default -> new float[]{1.00F, 0.84F, 0.24F};
+            default -> new float[]{1.00F, 0.70F, 0.20F};
         };
     }
 
@@ -168,19 +168,23 @@ public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntit
             float coreScroll = -age * 0.38F;
             float outerScroll = -age * 0.22F;
 
+            boolean fire = element == DragonMagicBeamEntity.ELEMENT_FIRE;
             VertexConsumer beamBuf = bufferSource.getBuffer(DraconicRenderTypes.magicEmissive(TEX_MAGIC_BEAM));
-            emitSquareHull(poseStack, beamBuf, r * 0.46F, length, coreScroll, coreScroll + vSpan,
-                    age * 5.0F, coreRgb[0], coreRgb[1], coreRgb[2], alpha * 0.98F);
+            emitSquareHull(poseStack, beamBuf, r * (fire ? 0.44F : 0.46F), length, coreScroll, coreScroll + vSpan,
+                    age * 5.0F, coreRgb[0], coreRgb[1], coreRgb[2], alpha * (fire ? 0.90F : 0.98F));
             emitCrossedPlanes(poseStack, beamBuf, r * 1.15F, length, coreScroll * 0.85F, coreScroll * 0.85F + vSpan * 0.9F,
-                    age * 8.0F, primaryRgb[0], primaryRgb[1], primaryRgb[2], alpha * 0.86F);
+                    age * 8.0F, primaryRgb[0], primaryRgb[1], primaryRgb[2], alpha * (fire ? 0.80F : 0.86F));
 
             VertexConsumer ribbonBuf = bufferSource.getBuffer(DraconicRenderTypes.magicEmissive(getElementRibbonTex(element, age)));
+            float ribR = fire ? 1.00F : outerRgb[0];
+            float ribG = fire ? 0.82F : outerRgb[1];
+            float ribB = fire ? 0.48F : outerRgb[2];
             emitCrossedPlanes(poseStack, ribbonBuf, r * 1.55F, length, outerScroll, outerScroll + vSpan * 0.72F,
-                    45.0F - age * 6.5F, outerRgb[0], outerRgb[1], outerRgb[2], alpha * 0.72F);
+                    45.0F - age * 6.5F, ribR, ribG, ribB, alpha * (fire ? 0.70F : 0.72F));
 
             VertexConsumer ringBuf = bufferSource.getBuffer(DraconicRenderTypes.magicEmissive(TEX_RING_SHOCKWAVE));
             emitDoubleSidedXYRing(poseStack, ringBuf, r * 1.50F, 0.08F, age * 9.0F,
-                    coreRgb[0], coreRgb[1], coreRgb[2], alpha * 0.88F);
+                    coreRgb[0], coreRgb[1], coreRgb[2], alpha * (fire ? 0.82F : 0.88F));
 
             if (style == DragonMagicBeamEntity.STYLE_BEAM || style == DragonMagicBeamEntity.STYLE_PILLAR) {
                 int count = style == DragonMagicBeamEntity.STYLE_PILLAR ? 4 : 3;
@@ -191,7 +195,7 @@ public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntit
                     if (zPos < length - 0.5F) {
                         float[] rgb = (i % 2 == 0) ? primaryRgb : outerRgb;
                         emitDoubleSidedXYRing(poseStack, ringBuf, r * (1.75F - i * 0.14F), zPos,
-                                age * (i % 2 == 0 ? 8.5F : -10.5F), rgb[0], rgb[1], rgb[2], alpha * 0.82F);
+                                age * (i % 2 == 0 ? 8.5F : -10.5F), rgb[0], rgb[1], rgb[2], alpha * (fire ? 0.76F : 0.82F));
                     }
                 }
             }
@@ -200,9 +204,9 @@ public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntit
                 float impAlpha = alpha * smoothstep((extendT - 0.75F) / 0.25F);
                 float impSize = r * (style == DragonMagicBeamEntity.STYLE_PILLAR ? 2.5F : 2.1F);
                 emitDoubleSidedXYRing(poseStack, ringBuf, impSize, length - 0.06F, -age * 11.0F,
-                        primaryRgb[0], primaryRgb[1], primaryRgb[2], impAlpha * 0.94F);
+                        primaryRgb[0], primaryRgb[1], primaryRgb[2], impAlpha * (fire ? 0.86F : 0.94F));
                 emitDoubleSidedXYRing(poseStack, ringBuf, impSize * 0.55F, length - 0.12F, age * 14.0F,
-                        coreRgb[0], coreRgb[1], coreRgb[2], impAlpha * 0.98F);
+                        coreRgb[0], coreRgb[1], coreRgb[2], impAlpha * (fire ? 0.90F : 0.98F));
             }
         } finally {
             poseStack.popPose();

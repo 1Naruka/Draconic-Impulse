@@ -28,6 +28,7 @@ public abstract class CeDragonTabulaModelAnimatorMixin {
                     target = "Lnet/minecraft/client/Minecraft;getFrameTime()F",
                     remap = true
             ),
+            require = 0,
             remap = false
     )
     private float draconicimpulse$fixPauseJitterInSetRotationAngles(Minecraft mc) {
@@ -41,6 +42,7 @@ public abstract class CeDragonTabulaModelAnimatorMixin {
                     target = "Lnet/minecraft/client/Minecraft;getFrameTime()F",
                     remap = true
             ),
+            require = 0,
             remap = false
     )
     private float draconicimpulse$fixPauseJitterInDeathLoop(Minecraft mc) {

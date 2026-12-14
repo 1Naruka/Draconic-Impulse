@@ -27,6 +27,7 @@ public interface IafDragon {
     boolean iaf$isGoingUp();
     boolean iaf$isGoingDown();
     boolean iaf$isStriking();
+    void iaf$strike(boolean strike);
     void iaf$dismount(boolean dismount);
 
     int iaf$getDragonStage();

@@ -92,14 +92,12 @@ public final class DraconicRenderTypes extends RenderType {
         float ca = Mth.clamp(a, 0.0F, 1.0F);
 
         if (ShaderCompat.isShaderPackActive()) {
-            // Premultiply RGB by alpha and lift curve slightly so gbuffers_spidereyes gamma-to-linear
-            // conversion in deferred shaderpacks (Eclipse/BSL/Luminara) does not crush mid-alpha VFX below discard.
             float liftedAlpha = ca > 0.001F ? Mth.sqrt(ca) * 0.45F + ca * 0.55F : 0.0F;
             float scale = liftedAlpha * shaderBloomScale;
-            float coolAtten = (cb > 0.55F && cb > cr) ? 0.88F : 1.0F;
+            boolean cool = cb > 0.55F && cb > cr;
             cr = Mth.clamp(cr * scale, 0.0F, 0.92F);
-            cg = Mth.clamp(cg * scale * (coolAtten < 1.0F ? 0.94F : 1.0F), 0.0F, 0.92F);
-            cb = Mth.clamp(cb * scale * coolAtten, 0.0F, 0.88F);
+            cg = Mth.clamp(cg * scale * (cool ? 0.94F : 1.0F), 0.0F, 0.92F);
+            cb = Mth.clamp(cb * scale * (cool ? 0.88F : 1.0F), 0.0F, 0.88F);
             ca = 1.0F;
         }
 

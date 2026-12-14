@@ -97,6 +97,10 @@ public final class DragonSacrificeClientHandler {
         return new DissolveVertexConsumer(parent, progress, entitySeed);
     }
 
+    public static VertexConsumer wrapTintFadeConsumer(VertexConsumer parent, float r, float g, float b, float a) {
+        return new TintFadeVertexConsumer(parent, r, g, b, a);
+    }
+
     public static void tickSacrificeParticles(Minecraft mc) {
         ClientLevel level = mc.level;
         if (level == null || mc.player == null || mc.isPaused()) {
@@ -221,6 +225,38 @@ public final class DragonSacrificeClientHandler {
         if (r < 0.80F) return FIRE_ASH;
         if (r < 0.92F) return (idx % 2 == 0) ? ParticleTypes.FLAME : ParticleTypes.ASH;
         return ParticleTypes.END_ROD;
+    }
+
+    private static final class TintFadeVertexConsumer extends VertexConsumerWrapper {
+        private final float tintR;
+        private final float tintG;
+        private final float tintB;
+        private final float tintA;
+
+        TintFadeVertexConsumer(VertexConsumer parent, float r, float g, float b, float a) {
+            super(parent);
+            this.tintR = r;
+            this.tintG = g;
+            this.tintB = b;
+            this.tintA = a;
+        }
+
+        @Override
+        public VertexConsumer color(int r, int g, int b, int a) {
+            parent.color(
+                    Mth.clamp((int) (r * tintR), 0, 255),
+                    Mth.clamp((int) (g * tintG), 0, 255),
+                    Mth.clamp((int) (b * tintB), 0, 255),
+                    Mth.clamp((int) (a * tintA), 0, 255)
+            );
+            return this;
+        }
+
+        @Override
+        public void vertex(float x, float y, float z, float r, float g, float b, float a,
+                           float u, float v, int overlay, int light, float nx, float ny, float nz) {
+            parent.vertex(x, y, z, r * tintR, g * tintG, b * tintB, a * tintA, u, v, overlay, light, nx, ny, nz);
+        }
     }
 
     private static final class FadeEyesVertexConsumer extends VertexConsumerWrapper {

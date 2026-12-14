@@ -35,7 +35,8 @@ public abstract class CeEntityPixieMixin implements PixieMotionAccess, IafPixie 
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/world/level/Level;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"
-            )
+            ),
+            require = 0
     )
     private void draconicimpulse$suppressPixieParticleSpam(
             Level level,

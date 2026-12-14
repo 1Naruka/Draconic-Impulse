@@ -1,5 +1,6 @@
 package com.draconicimpulse.mixin.compat.iafce;
 
+import com.draconicimpulse.compat.irons.IronsCompat;
 import com.draconicimpulse.entity.DragonBreathMath;
 import com.draconicimpulse.entity.DragonBreathServerHandler;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
@@ -8,6 +9,7 @@ import com.iafenvoy.iceandfire.entity.EntityIceDragon;
 import com.iafenvoy.iceandfire.entity.EntityLightningDragon;
 import com.iafenvoy.iceandfire.registry.IafSounds;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.HitResult;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,6 +22,14 @@ public abstract class CeDragonBreathMixin {
     @Inject(method = "riderShootFire(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void draconicimpulse$forceContinuousLongRangeRiderBreath(Entity controller, CallbackInfo ci) {
         EntityDragonBase self = (EntityDragonBase) (Object) this;
+        if (controller instanceof Player rider && IronsCompat.shouldBlockNonBreathDragonFire(rider)) {
+            if (self.isBreathingFire()) {
+                self.setBreathingFire(false);
+            }
+            self.fireStopTicks = 0;
+            ci.cancel();
+            return;
+        }
         if (self.isBreathingFire()) {
             if (self.isActuallyBreathingFire()) {
                 self.setYRot(self.yBodyRot);

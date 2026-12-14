@@ -148,7 +148,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
                     poseStack.mulPose(Axis.YP.rotationDegrees(age * 16.0F + i * 55.0F));
                     poseStack.mulPose(Axis.XP.rotationDegrees(age * 12.0F));
                     MagicMesh.emitUvBox(poseStack, fireBuf, sz, sz * 1.35F, sz,
-                            true, 1.0F, 0.94F, 0.80F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
+                            true, 1.00F, 0.84F, 0.54F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
                     poseStack.popPose();
                 }
             } else if (style == DragonVortexEntity.STYLE_FLAME_CYCLONE) {
@@ -170,7 +170,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
                     poseStack.mulPose(Axis.YP.rotationDegrees(age * 20.0F + i * 53.0F));
                     poseStack.mulPose(Axis.XP.rotationDegrees(age * 15.0F + i * 29.0F));
                     MagicMesh.emitUvBox(poseStack, (i & 1) == 0 ? magmaBuf : fireBuf, sz, sz, sz,
-                            false, 1.0F, 0.94F, 0.82F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
+                            false, 1.00F, 0.86F, 0.58F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
                     poseStack.popPose();
                 }
             } else {
@@ -190,7 +190,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
                     poseStack.mulPose(Axis.YP.rotationDegrees(age * 18.0F + i * 47.0F));
                     poseStack.mulPose(Axis.XP.rotationDegrees(age * 13.0F + i * 31.0F));
                     MagicMesh.emitUvBox(poseStack, magmaBuf, sz, sz, sz,
-                            false, 1.0F, 0.92F, 0.80F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
+                            false, 1.00F, 0.86F, 0.62F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
                     poseStack.popPose();
                 }
             }
@@ -247,7 +247,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
 
         VertexConsumer circleBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(ice ? MagicMesh.TEX_CIRCLE_ICE : MagicMesh.TEX_CIRCLE_FIRE));
         MagicMesh.emitFlatXZ(poseStack, circleBuf, baseR * 1.18F, 0.08F, age * 4.5F,
-                primaryRgb[0], primaryRgb[1], primaryRgb[2], alpha * 0.78F);
+                ice ? primaryRgb[0] : 1.00F, ice ? primaryRgb[1] : 0.86F, ice ? primaryRgb[2] : 0.58F, alpha * 0.78F);
 
         VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
         for (int i = 0; i < 2; i++) {
@@ -267,7 +267,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
                 baseR * 0.34F, topR * 0.44F, height * 0.95F,
                 0.78F, swayAmp * 0.55F,
                 age * 16.5F, 2.2F * Mth.TWO_PI, -age * 0.145F, 2.2F,
-                coreRgb[0], coreRgb[1], coreRgb[2], alpha * 0.66F, false
+                ice ? coreRgb[0] : 1.00F, ice ? coreRgb[1] : 0.88F, ice ? coreRgb[2] : 0.54F, alpha * 0.66F, false
         );
 
         emitTwistedFunnel(
@@ -275,7 +275,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
                 baseR * 0.76F, topR * 0.92F, height,
                 0.84F, swayAmp * 0.88F,
                 age * 10.5F, 1.7F * Mth.TWO_PI, -age * 0.105F, 1.9F,
-                primaryRgb[0], primaryRgb[1], primaryRgb[2], alpha * 0.56F, true
+                ice ? primaryRgb[0] : 1.00F, ice ? primaryRgb[1] : 0.74F, ice ? primaryRgb[2] : 0.38F, alpha * (ice ? 0.56F : 0.58F), true
         );
 
         poseStack.pushPose();
@@ -288,7 +288,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
                     baseR * 1.06F, topR * 1.22F,
                     Math.max(0.32F, baseR * 0.24F),
                     1.65F, phase, 14, -age * 0.16F,
-                    accentRgb[0], accentRgb[1], accentRgb[2], alpha * 0.72F
+                    ice ? accentRgb[0] : 1.00F, ice ? accentRgb[1] : 0.82F, ice ? accentRgb[2] : 0.48F, alpha * 0.72F
             );
         }
         poseStack.popPose();
@@ -300,16 +300,16 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
     ) {
         VertexConsumer circleBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_CIRCLE_FIRE));
         MagicMesh.emitFlatXZ(poseStack, circleBuf, baseR * 1.22F, 0.08F, age * 8.0F,
-                1.00F, 0.62F, 0.16F, alpha * 0.62F);
+                1.00F, 0.84F, 0.54F, alpha * 0.76F);
 
         VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
         for (int i = 0; i < 2; i++) {
             float cyc = ((age * 0.075F) + i * 0.5F) % 1.0F;
             float rRing = Mth.lerp(cyc, baseR * 0.85F, topR * 1.08F);
             float yRing = 0.22F + cyc * height * 0.86F;
-            float ra = Mth.sin(cyc * Mth.PI) * alpha * 0.56F;
+            float ra = Mth.sin(cyc * Mth.PI) * alpha * 0.70F;
             MagicMesh.emitFlatXZ(poseStack, ringBuf, rRing, yRing, age * (i == 0 ? 11.0F : -12.0F),
-                    1.00F, i == 0 ? 0.86F : 0.54F, i == 0 ? 0.34F : 0.12F, ra);
+                    1.00F, i == 0 ? 0.68F : 0.44F, i == 0 ? 0.18F : 0.08F, ra);
         }
 
         VertexConsumer ribbonBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_VORTEX_FIRE));
@@ -326,7 +326,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
                     poseStack, ribbonBuf,
                     0.15F, height * (inner ? 0.96F : 1.04F),
                     r0, r1, hw, turns, phase, 14, -age * 0.22F,
-                    1.00F, inner ? 0.90F : 0.56F, inner ? 0.46F : 0.12F, alpha * (inner ? 0.72F : 0.64F)
+                    1.00F, inner ? 0.88F : 0.74F, inner ? 0.54F : 0.36F, alpha * (inner ? 0.76F : 0.66F)
             );
         }
         poseStack.popPose();
@@ -398,15 +398,15 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
         poseStack.translate(0.0D, yShift, 0.0D);
 
         MagicMesh.emitFlatXZ(poseStack, circleBuf, baseR * 1.25F, 0.12F, age * 6.0F,
-                1.00F, 0.62F, 0.16F, alpha * 0.85F);
+                1.00F, 0.84F, 0.54F, alpha * 0.76F);
 
         for (int i = 0; i < 4; i++) {
             float cyc = ((age * 0.085F) + i * 0.25F) % 1.0F;
             float ry = cyc * height;
             float rr = Mth.lerp(cyc, baseR * 1.18F, topR * 0.88F);
-            float ra = Mth.sin(cyc * Mth.PI) * alpha * 0.86F;
+            float ra = Mth.sin(cyc * Mth.PI) * alpha * 0.72F;
             MagicMesh.emitFlatXZ(poseStack, ringBuf, rr, ry, age * (i % 2 == 0 ? 11.0F : -12.0F),
-                    1.00F, i % 2 == 0 ? 0.90F : 0.56F, i % 2 == 0 ? 0.36F : 0.10F, ra);
+                    1.00F, i % 2 == 0 ? 0.68F : 0.44F, i % 2 == 0 ? 0.18F : 0.08F, ra);
         }
 
         emitTwistedFunnel(
@@ -414,7 +414,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
                 baseR * 0.56F, topR * 0.40F, height,
                 0.70F, 0.16F,
                 age * 18.0F, 2.0F * Mth.TWO_PI, -age * 0.20F, 2.4F,
-                1.00F, 0.95F, 0.72F, alpha * 0.82F, false
+                1.00F, 0.88F, 0.54F, alpha * 0.68F, false
         );
 
         emitTwistedFunnel(
@@ -422,7 +422,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
                 baseR * 1.04F, topR * 0.80F, height * 1.04F,
                 0.65F, 0.20F,
                 age * 12.0F, 1.6F * Mth.TWO_PI, -age * 0.15F, 1.9F,
-                1.00F, 0.50F, 0.08F, alpha * 0.72F, true
+                1.00F, 0.74F, 0.38F, alpha * 0.58F, true
         );
 
         poseStack.pushPose();
@@ -435,7 +435,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
                     baseR * 1.16F, topR * 0.92F,
                     Math.max(0.32F, baseR * 0.18F),
                     1.75F, phase, 14, -age * 0.22F,
-                    1.00F, 0.78F, 0.24F, alpha * 0.68F
+                    1.00F, 0.82F, 0.48F, alpha * 0.70F
             );
         }
         poseStack.popPose();

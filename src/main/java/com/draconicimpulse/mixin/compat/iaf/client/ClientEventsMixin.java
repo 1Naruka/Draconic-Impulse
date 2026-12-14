@@ -76,13 +76,16 @@ public abstract class ClientEventsMixin {
             remap = false
     )
     private boolean draconicimpulse$suppressVanillaDragonBreathKey(boolean pressed) {
-        if (IronsCompat.shouldDisableVanillaDragonBreathKey()) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null && mc.player.getVehicle() instanceof EntityDragonBase) {
-                return false;
-            }
+        if (!pressed) {
+            return false;
         }
-        return pressed;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null
+                && mc.player.getVehicle() instanceof EntityDragonBase
+                && IronsCompat.shouldDisableVanillaDragonBreathKey(mc.player)) {
+            return false;
+        }
+        return true;
     }
 
     @Inject(

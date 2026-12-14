@@ -6,6 +6,7 @@ import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
 
@@ -32,7 +33,7 @@ public final class DragonFireFlareParticle extends TextureSheetParticle {
         this.lifetime = 8 + this.random.nextInt(6);
         this.baseSize = (0.30F + this.random.nextFloat() * 0.22F) * scale;
         this.quadSize = this.baseSize * 0.65F;
-        this.setColor(1.0F, 1.0F, 1.0F);
+        this.setColor(1.00F, 0.90F, 0.68F);
         this.setSpriteFromAge(sprites);
     }
 
@@ -51,12 +52,17 @@ public final class DragonFireFlareParticle extends TextureSheetParticle {
                 ? Mth.lerp(progress / 0.35F, 0.65F, 1.55F)
                 : Mth.lerp((progress - 0.35F) / 0.65F, 1.55F, 0.85F);
         this.quadSize = this.baseSize * sizeCurve;
+        this.setColor(
+                Mth.lerp(progress, 1.00F, 0.98F),
+                Mth.lerp(progress, 0.90F, 0.64F),
+                Mth.lerp(progress, 0.68F, 0.24F)
+        );
         this.setSpriteFromAge(this.sprites);
     }
 
     @Override
     public int getLightColor(float partialTick) {
-        return 0xF000F0;
+        return LightTexture.FULL_BRIGHT;
     }
 
     @Override

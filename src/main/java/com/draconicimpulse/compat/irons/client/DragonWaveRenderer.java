@@ -118,22 +118,24 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
         }
 
         int element = entity.getElement();
+        boolean fire = element == DragonWaveEntity.ELEMENT_FIRE;
         float maxR = entity.getRadius();
         boolean hemisphere = entity.getSecondarySize() > 0.5F;
         float curR = Mth.lerp(expand, maxR * 0.16F, maxR);
         float[] coreRgb = MagicMesh.getCoreRgb(element);
         float[] primaryRgb = MagicMesh.getPrimaryRgb(element);
         float[] accentRgb = MagicMesh.getAccentRgb(element);
+        float[] innerRingRgb = fire ? accentRgb : coreRgb;
 
         poseStack.pushPose();
         try {
             VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
             MagicMesh.emitFlatXZ(poseStack, ringBuf, curR * 1.12F, hemisphere ? 0.12F : 0.0F, age * 9.0F,
-                    primaryRgb[0], primaryRgb[1], primaryRgb[2], alpha * 0.92F);
+                    primaryRgb[0], primaryRgb[1], primaryRgb[2], alpha * (fire ? 0.86F : 0.92F));
             MagicMesh.emitFlatXZ(poseStack, ringBuf, curR * 0.86F, hemisphere ? 0.24F : 0.08F, -age * 13.0F,
-                    coreRgb[0], coreRgb[1], coreRgb[2], alpha * 0.78F);
+                    innerRingRgb[0], innerRingRgb[1], innerRingRgb[2], alpha * (fire ? 0.76F : 0.78F));
 
-            ResourceLocation domeTex = element == DragonWaveEntity.ELEMENT_FIRE
+            ResourceLocation domeTex = fire
                     ? MagicMesh.TEX_VORTEX_FIRE
                     : MagicMesh.TEX_ENERGY_DOME;
             VertexConsumer domeBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(domeTex));
@@ -141,7 +143,7 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
             poseStack.mulPose(Axis.YP.rotationDegrees(age * 4.5F));
             MagicMesh.emitFacetedDome(poseStack, domeBuf, curR, curR * (hemisphere ? 0.88F : 1.0F), curR,
                     hemisphere, age * 0.02F, -age * 0.05F, 2.0F, 1.5F,
-                    primaryRgb[0], primaryRgb[1], primaryRgb[2], alpha * (element == DragonWaveEntity.ELEMENT_FIRE ? 0.58F : 0.52F));
+                    fire ? 1.00F : primaryRgb[0], fire ? 0.78F : primaryRgb[1], fire ? 0.42F : primaryRgb[2], alpha * (fire ? 0.56F : 0.52F));
             poseStack.popPose();
 
             float burstFade = MagicMesh.smoothstep(Mth.clamp((0.68F - t) / 0.42F, 0.0F, 1.0F)) * alpha;
@@ -159,7 +161,7 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
                     poseStack.mulPose(Axis.YP.rotationDegrees(az));
                     poseStack.mulPose(Axis.XP.rotationDegrees(el));
                     MagicMesh.emitCrossedPlanesZ(poseStack, spikeBuf, curR * 0.10F, curR * 1.10F, curR * 0.16F,
-                            0.0F, 1.0F, accentRgb[0], accentRgb[1], accentRgb[2], burstFade * 0.85F, false, 0xF000F0);
+                            0.0F, 1.0F, fire ? 1.00F : accentRgb[0], fire ? 0.84F : accentRgb[1], fire ? 0.52F : accentRgb[2], burstFade * (fire ? 0.78F : 0.85F), false, LightTexture.FULL_BRIGHT);
                     poseStack.popPose();
                 }
             }
@@ -222,7 +224,7 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
                     poseStack.translate(Mth.cos(a) * r * 0.95F, Mth.sin(a) * r * 0.78F, len * 0.12F);
                     poseStack.mulPose(Axis.ZP.rotationDegrees(a * Mth.RAD_TO_DEG));
                     MagicMesh.emitCrossedPlanesZ(poseStack, fireBuf, -len * 0.65F, len * 0.68F, r * 0.26F * env,
-                            0.0F, 1.0F, 1.0F, 0.92F, 0.74F, 1.0F, true, LightTexture.FULL_BRIGHT);
+                            0.0F, 1.0F, 1.00F, 0.84F, 0.54F, 1.0F, true, LightTexture.FULL_BRIGHT);
                     poseStack.popPose();
                 }
             } else {
@@ -276,15 +278,15 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
                 MagicMesh.emitPolygonalPrismZ(poseStack, fireBuf, 8,
                         -len * 0.85F, r * 1.44F * pulse, len * 0.78F, r * 0.14F,
                         vScroll, vScroll + 2.0F, age * 0.10F, age * 0.10F + 1.1F,
-                        1.00F, 0.48F, 0.08F, alpha * 0.66F, true, false, 0xF000F0);
+                        1.00F, 0.78F, 0.42F, alpha * 0.66F, true, false, LightTexture.FULL_BRIGHT);
 
                 for (int i = 0; i < 2; i++) {
                     float cyc = ((age * 0.12F) + i * 0.5F) % 1.0F;
                     float zRing = Mth.lerp(cyc, len * 0.68F, -len * 0.78F);
                     float rRing = Mth.lerp(cyc, r * 0.65F, r * 1.42F);
-                    float ra = Mth.sin(cyc * Mth.PI) * alpha * 0.80F;
+                    float ra = Mth.sin(cyc * Mth.PI) * alpha * 0.72F;
                     MagicMesh.emitFlatXY(poseStack, ringBuf, rRing, rRing, zRing, age * (i == 0 ? 10.0F : -12.0F),
-                            1.00F, 0.80F, 0.28F, ra);
+                            1.00F, 0.66F, 0.16F, ra);
                 }
             } else if (element == DragonWaveEntity.ELEMENT_ICE) {
                 VertexConsumer circleBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_CIRCLE_ICE));
@@ -355,21 +357,22 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
             poseStack.translate(0.0D, 0.0D, curZ);
 
             VertexConsumer slashBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_SLASH_ARC));
+            boolean fire = element == DragonWaveEntity.ELEMENT_FIRE;
 
             MagicMesh.emitCrescentSlash(poseStack, slashBuf, arcR, slashDepth, 0.0F,
-                    primaryRgb[0], primaryRgb[1], primaryRgb[2], alpha * 0.94F);
+                    primaryRgb[0], primaryRgb[1], primaryRgb[2], alpha * (fire ? 0.88F : 0.94F));
 
             poseStack.pushPose();
             poseStack.translate(0.0D, 0.06D, 0.16D);
             MagicMesh.emitCrescentSlash(poseStack, slashBuf, arcR * 0.92F, slashDepth * 0.72F, 0.0F,
-                    coreRgb[0], coreRgb[1], coreRgb[2], alpha * 0.88F);
+                    coreRgb[0], coreRgb[1], coreRgb[2], alpha * (fire ? 0.80F : 0.88F));
             poseStack.popPose();
 
             for (int tilt = -1; tilt <= 1; tilt += 2) {
                 poseStack.pushPose();
                 poseStack.mulPose(Axis.ZP.rotationDegrees(tilt * 24.0F));
                 MagicMesh.emitCrescentSlash(poseStack, slashBuf, arcR * 0.96F, slashDepth * 0.82F, -0.35F,
-                        accentRgb[0], accentRgb[1], accentRgb[2], alpha * 0.56F);
+                        accentRgb[0], accentRgb[1], accentRgb[2], alpha * (fire ? 0.54F : 0.56F));
                 poseStack.popPose();
             }
 
@@ -442,20 +445,24 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
             int steps = Mth.clamp((int) (curLen * 0.95F), 14, 34);
             float ribbonHalfW = Math.max(0.28F, helixR * 0.25F);
 
+            boolean fire = element == DragonWaveEntity.ELEMENT_FIRE;
             for (int i = 0; i < 3; i++) {
                 float phase = -age * 0.34F + i * (Mth.TWO_PI / 3.0F);
                 float[] rgb = (i == 0) ? coreRgb : (i == 1 ? primaryRgb : accentRgb);
+                float rr = fire ? 1.00F : rgb[0];
+                float rg = fire ? (i == 0 ? 0.88F : (i == 1 ? 0.74F : 0.82F)) : rgb[1];
+                float rb = fire ? (i == 0 ? 0.54F : (i == 1 ? 0.36F : 0.46F)) : rgb[2];
                 MagicMesh.emitHelicalRibbonZ(poseStack, ribbonBuf,
                         0.2F, curLen, helixR * 0.92F, helixR * 1.05F,
                         ribbonHalfW, turns, phase, steps, -age * 0.24F,
-                        rgb[0], rgb[1], rgb[2], alpha * 0.86F);
+                        rr, rg, rb, alpha * (fire ? 0.80F : 0.86F));
             }
 
             VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
             for (int i = 0; i < 4; i++) {
                 float cyc = ((age * 0.075F) + i * 0.25F) % 1.0F;
                 float rz = 0.5F + cyc * curLen;
-                float ra = Mth.sin(cyc * Mth.PI) * alpha * 0.72F;
+                float ra = Mth.sin(cyc * Mth.PI) * alpha * (fire ? 0.70F : 0.72F);
                 MagicMesh.emitFlatXY(poseStack, ringBuf, helixR * 1.32F, helixR * 1.32F, rz,
                         age * (i % 2 == 0 ? 9.0F : -11.0F), accentRgb[0], accentRgb[1], accentRgb[2], ra);
             }

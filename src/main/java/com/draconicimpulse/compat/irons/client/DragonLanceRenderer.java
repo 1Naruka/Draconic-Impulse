@@ -111,16 +111,18 @@ public class DragonLanceRenderer extends EntityRenderer<DragonLanceEntity> {
                 }
             } else {
                 VertexConsumer solidBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(lanceTex));
-                MagicMesh.emitCrossedPlanesZ(poseStack, solidBuf, -curLen * 0.52F, curLen * 0.62F, curRad * 2.15F,
-                        0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, true, light);
-
                 if (element == DragonLanceEntity.ELEMENT_FIRE) {
+                    MagicMesh.emitCrossedPlanesZ(poseStack, solidBuf, -curLen * 0.52F, curLen * 0.62F, curRad * 2.15F,
+                            0.0F, 1.0F, 1.00F, 0.88F, 0.66F, 1.0F, true, light);
+
                     VertexConsumer coreBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_LANCE_FIRE_CORE));
-                    MagicMesh.emitSquarePrismZ(poseStack, coreBuf, -curLen * 0.46F, 0.0F, -curLen * 0.04F, curRad * 0.52F,
-                            0.55F, 1.0F, 1.0F, 0.96F, 0.88F, 1.0F, true, LightTexture.FULL_BRIGHT);
-                    MagicMesh.emitSquarePrismZ(poseStack, coreBuf, -curLen * 0.04F, curRad * 0.52F, curLen * 0.62F, 0.0F,
-                            0.0F, 0.55F, 1.0F, 0.99F, 0.94F, 1.0F, true, LightTexture.FULL_BRIGHT);
+                    MagicMesh.emitSquarePrismZ(poseStack, coreBuf, -curLen * 0.46F, 0.0F, -curLen * 0.04F, curRad * 0.40F,
+                            0.55F, 1.0F, 1.00F, 0.88F, 0.52F, 1.0F, true, LightTexture.FULL_BRIGHT);
+                    MagicMesh.emitSquarePrismZ(poseStack, coreBuf, -curLen * 0.04F, curRad * 0.40F, curLen * 0.62F, 0.0F,
+                            0.0F, 0.55F, 1.00F, 0.90F, 0.56F, 1.0F, true, LightTexture.FULL_BRIGHT);
                 } else {
+                    MagicMesh.emitCrossedPlanesZ(poseStack, solidBuf, -curLen * 0.52F, curLen * 0.62F, curRad * 2.15F,
+                            0.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, true, light);
                     MagicMesh.emitSquarePrismZ(poseStack, solidBuf, -curLen * 0.36F, 0.0F, -curLen * 0.06F, curRad * 0.55F,
                             0.60F, 0.90F, 1.0F, 1.0F, 1.0F, 1.0F, true, LightTexture.FULL_BRIGHT);
                     MagicMesh.emitSquarePrismZ(poseStack, solidBuf, -curLen * 0.06F, curRad * 0.55F, curLen * 0.54F, 0.0F,
@@ -242,15 +244,16 @@ public class DragonLanceRenderer extends EntityRenderer<DragonLanceEntity> {
             ResourceLocation lanceTex = getLanceTexture(element, age);
             VertexConsumer glowBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(lanceTex));
             boolean isIce = element == DragonLanceEntity.ELEMENT_ICE;
+            boolean isFire = element == DragonLanceEntity.ELEMENT_FIRE;
             boolean isCryoLance = isIce && entity.getMode() == DragonLanceEntity.MODE_PROJECTILE && length >= 4.5F;
             poseStack.pushPose();
             poseStack.mulPose(Axis.ZP.rotationDegrees((embedded ? impactTick : age) * entity.getSpinSpeed() + 45.0F));
-            float glowRad = isIce ? curRad * (isCryoLance ? 1.24F : 1.02F) : curRad * 2.35F;
-            float glowAlpha = isIce ? alpha * (isCryoLance ? 0.36F : 0.24F) : alpha * 0.55F;
+            float glowRad = isIce ? curRad * (isCryoLance ? 1.24F : 1.02F) : (isFire ? curRad * 2.15F : curRad * 2.35F);
+            float glowAlpha = isIce ? alpha * (isCryoLance ? 0.36F : 0.24F) : (isFire ? alpha * 0.62F : alpha * 0.55F);
             float glowZ0 = isCryoLance ? -curLen * 0.44F : -curLen * 0.46F;
             float glowZ1 = isCryoLance ? curLen * 0.66F : curLen * 0.62F;
             MagicMesh.emitCrossedPlanesZ(poseStack, glowBuf, glowZ0, glowZ1, glowRad,
-                    0.0F, 1.0F, coreRgb[0], coreRgb[1], coreRgb[2], glowAlpha, false, LightTexture.FULL_BRIGHT);
+                    0.0F, 1.0F, isFire ? 1.00F : coreRgb[0], isFire ? 0.84F : coreRgb[1], isFire ? 0.52F : coreRgb[2], glowAlpha, false, LightTexture.FULL_BRIGHT);
             poseStack.popPose();
 
             if (!embedded) {
@@ -263,11 +266,11 @@ public class DragonLanceRenderer extends EntityRenderer<DragonLanceEntity> {
                 float vScroll = age * 0.28F;
                 poseStack.pushPose();
                 poseStack.mulPose(Axis.ZP.rotationDegrees(age * 11.0F));
-                float wakeW = isIce ? curRad * (isCryoLance ? 0.96F : 0.78F) : curRad * 1.45F;
-                float wakeA = isIce ? alpha * (isCryoLance ? 0.40F : 0.30F) : alpha * 0.62F;
+                float wakeW = isIce ? curRad * (isCryoLance ? 0.96F : 0.78F) : (isFire ? curRad * 1.40F : curRad * 1.45F);
+                float wakeA = isIce ? alpha * (isCryoLance ? 0.40F : 0.30F) : (isFire ? alpha * 0.66F : alpha * 0.62F);
                 float wakeTail = isIce ? -curLen * (isCryoLance ? 1.12F : 0.85F) : -curLen * 1.05F;
                 MagicMesh.emitCrossedPlanesZ(poseStack, wakeBuf, wakeTail, -curLen * 0.18F, wakeW,
-                        vScroll, vScroll + 1.6F, accentRgb[0], accentRgb[1], accentRgb[2], wakeA, false, LightTexture.FULL_BRIGHT);
+                        vScroll, vScroll + 1.6F, isFire ? 1.00F : accentRgb[0], isFire ? 0.84F : accentRgb[1], isFire ? 0.52F : accentRgb[2], wakeA, false, LightTexture.FULL_BRIGHT);
                 poseStack.popPose();
             }
 

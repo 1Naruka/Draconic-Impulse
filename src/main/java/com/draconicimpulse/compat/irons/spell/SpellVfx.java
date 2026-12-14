@@ -103,10 +103,9 @@ public final class SpellVfx {
 
     public static void fireImpact(ServerLevel level, Vec3 pos, double radius, float scale, boolean heavy) {
         double s = radius * 0.40D;
-        int base = (int) ((heavy ? 18 : 10) + (heavy ? 5 : 3) * scale);
-        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, pos.x, pos.y + 0.35D, pos.z, heavy ? 2 : 1, 0.18D, 0.18D, 0.18D, 0.0D);
-        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ModParticles.DRAGON_FIRE_FLARE.get(), pos.x, pos.y + 0.35D, pos.z, heavy ? 12 : 6, s * 0.65D, 0.45D, s * 0.65D, heavy ? 0.16D : 0.11D);
-        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ModParticles.DRAGON_FIRE_SPARK.get(), pos.x, pos.y + 0.35D, pos.z, heavy ? 16 : 9, s * 0.72D, 0.50D, s * 0.72D, heavy ? 0.24D : 0.17D);
+        int base = (int) ((heavy ? 16 : 9) + (heavy ? 4 : 2) * scale);
+        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ModParticles.DRAGON_FIRE_FLARE.get(), pos.x, pos.y + 0.35D, pos.z, heavy ? 8 : 4, s * 0.65D, 0.45D, s * 0.65D, heavy ? 0.16D : 0.11D);
+        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ModParticles.DRAGON_FIRE_SPARK.get(), pos.x, pos.y + 0.35D, pos.z, heavy ? 14 : 8, s * 0.72D, 0.50D, s * 0.72D, heavy ? 0.24D : 0.17D);
         AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.FIRE, pos.x, pos.y + 0.30D, pos.z, base, s, s * 0.55D, s, heavy ? 0.16D : 0.11D);
         AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.FIERY_SPARKS, pos.x, pos.y + 0.30D, pos.z, base, s * 0.80D, s * 0.50D, s * 0.80D, heavy ? 0.24D : 0.16D);
         AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.EMBERS, pos.x, pos.y + 0.40D, pos.z, base / 2 + 5, s, s * 0.60D, s, 0.14D);

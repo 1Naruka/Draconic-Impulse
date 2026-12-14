@@ -7,6 +7,7 @@ import net.minecraft.client.particle.ParticleProvider;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.particle.TextureSheetParticle;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;
@@ -49,7 +50,7 @@ public final class DragonFireSparkParticle extends TextureSheetParticle {
         this.roll = this.random.nextFloat() * Mth.TWO_PI;
         this.oRoll = this.roll;
         this.spinSpeed = (this.random.nextFloat() - 0.5F) * 0.28F;
-        this.setColor(1.0F, 1.0F, 1.0F);
+        this.setColor(1.00F, 0.92F, 0.72F);
         this.setSprite(sprites.get(this.random));
     }
 
@@ -112,7 +113,7 @@ public final class DragonFireSparkParticle extends TextureSheetParticle {
 
     @Override
     public int getLightColor(float partialTick) {
-        return 0xF000F0;
+        return LightTexture.FULL_BRIGHT;
     }
 
     @Override

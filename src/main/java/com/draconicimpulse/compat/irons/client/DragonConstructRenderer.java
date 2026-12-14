@@ -139,16 +139,16 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
 
             if (solar) {
                 VertexConsumer coreBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_FIRE_CORE));
-                MagicMesh.emitUvBox(poseStack, coreBuf, curR * 0.62F, curR * 0.62F, curR * 0.62F,
-                        false, 1.0F, 0.99F, 0.94F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
+                MagicMesh.emitUvBox(poseStack, coreBuf, curR * 0.44F, curR * 0.44F, curR * 0.44F,
+                        false, 1.00F, 0.88F, 0.52F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
             } else {
                 VertexConsumer coreBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_FIRE_CORE));
-                MagicMesh.emitUvBox(poseStack, coreBuf, curR * 0.48F, curR * 0.48F, curR * 0.48F,
-                        false, 1.0F, 0.95F, 0.80F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
+                MagicMesh.emitUvBox(poseStack, coreBuf, curR * 0.38F, curR * 0.38F, curR * 0.38F,
+                        false, 1.00F, 0.84F, 0.46F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
 
                 VertexConsumer rockBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_MAGMA_METEOR));
                 MagicMesh.emitUvBox(poseStack, rockBuf, curR * 0.72F, curR * 0.72F, curR * 0.72F,
-                        false, 1.0F, 0.96F, 0.90F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
+                        false, 1.00F, 0.92F, 0.84F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
             }
 
             ResourceLocation swirlTex = MagicMesh.frame(MagicMesh.TEX_FIRE_SHELL, age, 1.6F, seed & 3);
@@ -156,9 +156,9 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
             poseStack.mulPose(Axis.XP.rotationDegrees(swirlX * 0.85F));
             poseStack.mulPose(Axis.YP.rotationDegrees(-swirlY * 0.85F));
             poseStack.mulPose(Axis.ZP.rotationDegrees(swirlZ * 0.85F));
-            float cageR = curR * (solar ? 0.80F : 0.86F);
+            float cageR = curR * (solar ? 0.78F : 0.86F);
             MagicMesh.emitUvBox(poseStack, swirlBuf, cageR, cageR, cageR,
-                    false, 1.0F, solar ? 0.98F : 0.94F, solar ? 0.84F : 0.78F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
+                    false, 1.00F, solar ? 0.86F : 0.80F, solar ? 0.58F : 0.48F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
             poseStack.popPose();
 
             Vec3 vel = entity.getCurrentSimVelocity();
@@ -172,7 +172,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
             ResourceLocation mantleTex = MagicMesh.frame(MagicMesh.TEX_FIRE_SHELL, age, 1.4F, (seed + 2) & 3);
             VertexConsumer mantleBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(mantleTex));
             MagicMesh.emitUvBox(poseStack, mantleBuf, curR * 0.86F, curR * 0.86F, curR * 1.16F,
-                    true, 1.0F, solar ? 0.96F : 0.90F, solar ? 0.78F : 0.68F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
+                    true, 1.00F, solar ? 0.78F : 0.72F, solar ? 0.46F : 0.38F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
             poseStack.popPose();
         } finally {
             poseStack.popPose();
@@ -183,6 +183,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
             DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
     ) {
         float radius = entity.getRadius();
+        int seed = entity.getVisualSeed();
         boolean solar = entity.getExtraInt() == 1;
         float inT = Mth.clamp(age / 2.0F, 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / 3.0F, 0.0F, 1.0F);
@@ -192,16 +193,27 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         }
         float curR = radius * (0.45F + 0.55F * MagicMesh.easeOutCubic(inT));
 
-        Vec3 vel = entity.getCurrentSimVelocity();
-        if (vel.lengthSqr() <= 1.0E-5D) {
-            return;
-        }
-        Vec3 dir = vel.normalize();
-        float yaw = DragonMagicCircleEntity.yawFromDirection(dir);
-        float pitch = DragonMagicCircleEntity.pitchFromDirection(dir);
-
         poseStack.pushPose();
         try {
+            float f = age + (seed & 63);
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.XP.rotationDegrees(Mth.cos(0.09F * f) * 140.0F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(Mth.sin(0.09F * f) * 140.0F));
+            ResourceLocation auraTex = MagicMesh.frame(MagicMesh.TEX_FIRE_SHELL, age, 1.5F, (seed + 1) & 3);
+            VertexConsumer auraBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(auraTex));
+            float auraR = curR * (solar ? 0.94F : 0.98F);
+            MagicMesh.emitBox(poseStack, auraBuf, auraR, auraR, auraR,
+                    1.00F, solar ? 0.86F : 0.78F, solar ? 0.52F : 0.42F, alpha * (solar ? 0.76F : 0.68F), false, LightTexture.FULL_BRIGHT);
+            poseStack.popPose();
+
+            Vec3 vel = entity.getCurrentSimVelocity();
+            if (vel.lengthSqr() <= 1.0E-5D) {
+                return;
+            }
+            Vec3 dir = vel.normalize();
+            float yaw = DragonMagicCircleEntity.yawFromDirection(dir);
+            float pitch = DragonMagicCircleEntity.pitchFromDirection(dir);
+
             poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
             poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
 
@@ -210,14 +222,14 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
             float vScroll = age * 0.34F;
             poseStack.pushPose();
             poseStack.mulPose(Axis.ZP.rotationDegrees(age * 11.0F));
-            MagicMesh.emitCrossedPlanesZ(poseStack, wakeBuf, -tailLen, curR * 0.35F, curR * 0.92F,
-                    vScroll, vScroll + 1.6F, 1.0F, solar ? 0.90F : 0.72F, solar ? 0.42F : 0.18F, alpha * 0.74F, false, LightTexture.FULL_BRIGHT);
+            MagicMesh.emitCrossedPlanesZ(poseStack, wakeBuf, -tailLen, curR * 0.35F, curR * 0.84F,
+                    vScroll, vScroll + 1.6F, 1.00F, solar ? 0.86F : 0.76F, solar ? 0.52F : 0.40F, alpha * 0.78F, false, LightTexture.FULL_BRIGHT);
             poseStack.popPose();
 
             if (solar) {
                 VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
-                MagicMesh.emitFlatXY(poseStack, ringBuf, curR * 1.16F, curR * 1.16F, -curR * 0.12F, age * 12.0F,
-                        1.0F, 0.88F, 0.40F, alpha * 0.58F);
+                MagicMesh.emitFlatXY(poseStack, ringBuf, curR * 1.04F, curR * 1.04F, -curR * 0.12F, age * 12.0F,
+                        1.00F, 0.68F, 0.18F, alpha * 0.72F);
             }
         } finally {
             poseStack.popPose();
@@ -523,20 +535,20 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
             poseStack.mulPose(Axis.XP.rotationDegrees(age * (7.0F + 18.0F * progress)));
 
             VertexConsumer heartBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_FIRE_CORE));
-            MagicMesh.emitUvBox(poseStack, heartBuf, coreR * 0.68F, coreR * 0.68F, coreR * 0.68F,
-                    false, 1.0F, 0.98F, 0.92F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
+            MagicMesh.emitUvBox(poseStack, heartBuf, coreR * 0.50F, coreR * 0.50F, coreR * 0.50F,
+                    false, 1.00F, 0.88F, 0.52F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
 
             ResourceLocation coreTex = MagicMesh.frame(MagicMesh.TEX_IMPLOSION_CORE, age, 1.5F, 0);
             VertexConsumer coreBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(coreTex));
             MagicMesh.emitUvBox(poseStack, coreBuf, coreR, coreR, coreR,
-                    false, 1.0F, 0.96F, 0.90F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
+                    false, 1.00F, 0.86F, 0.58F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
 
             poseStack.mulPose(Axis.YP.rotationDegrees(45.0F));
             poseStack.mulPose(Axis.ZP.rotationDegrees(45.0F));
             ResourceLocation shellTex = MagicMesh.frame(MagicMesh.TEX_FIRE_SHELL, age, 1.3F, 1);
             VertexConsumer shellBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(shellTex));
             MagicMesh.emitUvBox(poseStack, shellBuf, coreR * 1.24F, coreR * 1.24F, coreR * 1.24F,
-                    false, 1.0F, 0.90F, 0.56F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
+                    false, 1.00F, 0.76F, 0.42F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
         } finally {
             poseStack.popPose();
         }
@@ -560,14 +572,14 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
             VertexConsumer flameBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(flameTex));
 
             MagicMesh.emitFlatXZ(poseStack, ringBuf, shrinkR, 0.0F, -age * 9.0F,
-                    1.00F, 0.56F, 0.14F, inAlpha * 0.90F);
+                    1.00F, 0.46F, 0.09F, inAlpha * 0.82F);
             MagicMesh.emitFlatXZ(poseStack, circleBuf, shrinkR * 0.68F, 0.06F, age * 6.5F,
-                    1.00F, 0.90F, 0.50F, inAlpha * 0.78F);
+                    1.00F, 0.88F, 0.60F, inAlpha * 0.78F);
 
             poseStack.pushPose();
             poseStack.mulPose(Axis.XP.rotationDegrees(54.0F));
             MagicMesh.emitFlatXZ(poseStack, ringBuf, shrinkR * 0.82F, 0.0F, age * 11.0F,
-                    1.00F, 0.74F, 0.22F, inAlpha * 0.68F);
+                    1.00F, 0.66F, 0.18F, inAlpha * 0.70F);
             poseStack.popPose();
 
             for (int i = 0; i < 6; i++) {
@@ -578,7 +590,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
                 poseStack.mulPose(Axis.XP.rotationDegrees(tilt));
                 MagicMesh.emitCrossedPlanesZ(poseStack, flameBuf, shrinkR * 0.18F, shrinkR * 1.02F,
                         Math.max(0.24F, maxR * 0.095F), 1.0F, 0.0F,
-                        1.00F, 0.72F, 0.24F, inAlpha * 0.82F, false, LightTexture.FULL_BRIGHT);
+                        1.00F, 0.84F, 0.52F, inAlpha * 0.76F, false, LightTexture.FULL_BRIGHT);
                 poseStack.popPose();
             }
             return;
@@ -600,13 +612,13 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         ResourceLocation bladeTex = MagicMesh.frame(MagicMesh.TEX_LANCE_FIRE, blastAge, 1.2F, 0);
         VertexConsumer bladeBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(bladeTex));
 
-        MagicMesh.emitFlatXZ(poseStack, ringBuf, curR, 0.05F, blastAge * 6.0F, 1.00F, 0.56F, 0.12F, alpha * 0.96F);
-        MagicMesh.emitFlatXZ(poseStack, ringBuf, curR * 0.76F, 0.18F, -blastAge * 9.0F, 1.00F, 0.94F, 0.62F, alpha * 0.90F);
+        MagicMesh.emitFlatXZ(poseStack, ringBuf, curR, 0.05F, blastAge * 6.0F, 1.00F, 0.46F, 0.09F, alpha * 0.86F);
+        MagicMesh.emitFlatXZ(poseStack, ringBuf, curR * 0.76F, 0.18F, -blastAge * 9.0F, 1.00F, 0.72F, 0.22F, alpha * 0.78F);
 
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(blastAge * 5.0F));
         MagicMesh.emitFacetedDome(poseStack, domeBuf, curR * 0.84F, curR * 0.84F, curR * 0.84F, false,
-                blastAge * 0.03F, -blastAge * 0.06F, 2.0F, 1.6F, 1.00F, 0.62F, 0.16F, alpha * 0.56F);
+                blastAge * 0.03F, -blastAge * 0.06F, 2.0F, 1.6F, 1.00F, 0.78F, 0.42F, alpha * 0.62F);
         poseStack.popPose();
 
         for (int i = 0; i < 8; i++) {
@@ -617,7 +629,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
             poseStack.mulPose(Axis.XP.rotationDegrees(el));
             MagicMesh.emitCrossedPlanesZ(poseStack, bladeBuf, curR * 0.12F, curR * 1.05F,
                     Math.max(0.34F, maxR * 0.14F) * (0.45F + 0.55F * inv), 0.0F, 1.0F,
-                    1.00F, i % 2 == 0 ? 0.92F : 0.62F, i % 2 == 0 ? 0.48F : 0.14F, alpha * 0.92F, false, LightTexture.FULL_BRIGHT);
+                    1.00F, i % 2 == 0 ? 0.88F : 0.76F, i % 2 == 0 ? 0.56F : 0.40F, alpha * 0.82F, false, LightTexture.FULL_BRIGHT);
             poseStack.popPose();
         }
     }
@@ -645,9 +657,9 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         VertexConsumer fangBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(fangTex));
 
         MagicMesh.emitFlatXZ(poseStack, circleBuf, r * 1.16F, -h * 0.34F, age * (3.6F + 6.0F * t),
-                1.00F, Mth.lerp(heat, 0.58F, 0.95F), Mth.lerp(heat, 0.14F, 0.62F), alpha * 0.90F);
+                1.00F, Mth.lerp(heat, 0.80F, 0.92F), Mth.lerp(heat, 0.48F, 0.68F), alpha * 0.86F);
         MagicMesh.emitFlatXZ(poseStack, ringBuf, r * 1.04F, 0.0F, -age * (5.5F + 8.0F * t),
-                1.00F, Mth.lerp(heat, 0.74F, 0.98F), Mth.lerp(heat, 0.22F, 0.78F), alpha * 0.88F);
+                1.00F, Mth.lerp(heat, 0.52F, 0.80F), Mth.lerp(heat, 0.10F, 0.30F), alpha * 0.82F);
 
         for (int i = 0; i < 4; i++) {
             float a = age * (0.14F + 0.20F * t) + i * Mth.HALF_PI;
@@ -658,7 +670,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
             poseStack.mulPose(Axis.YP.rotationDegrees(-a * Mth.RAD_TO_DEG + 90.0F));
             poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
             MagicMesh.emitCrossedPlanesZ(poseStack, fangBuf, -h * 0.32F, h * 0.42F, Math.max(0.18F, r * 0.26F),
-                    0.0F, 1.0F, 1.00F, Mth.lerp(heat, 0.72F, 0.97F), Mth.lerp(heat, 0.20F, 0.65F), alpha * 0.82F, false, LightTexture.FULL_BRIGHT);
+                    0.0F, 1.0F, 1.00F, Mth.lerp(heat, 0.78F, 0.92F), Mth.lerp(heat, 0.44F, 0.64F), alpha * 0.78F, false, LightTexture.FULL_BRIGHT);
             poseStack.popPose();
         }
     }

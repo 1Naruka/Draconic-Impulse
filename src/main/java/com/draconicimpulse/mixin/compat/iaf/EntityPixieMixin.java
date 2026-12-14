@@ -34,7 +34,8 @@ public abstract class EntityPixieMixin implements PixieMotionAccess, IafPixie {
                     value = "INVOKE",
                     target = "Lcom/github/alexthe666/iceandfire/CommonProxy;spawnParticle(Lcom/github/alexthe666/iceandfire/enums/EnumParticles;DDDDDD)V",
                     remap = false
-            )
+            ),
+            require = 0
     )
     private void draconicimpulse$suppressPixieParticleSpam(
             CommonProxy proxy,

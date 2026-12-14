@@ -5,6 +5,7 @@ import com.draconicimpulse.client.DraconicRenderTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.joml.Matrix3f;
@@ -64,7 +65,7 @@ public final class MagicMesh {
         return switch (element) {
             case 1 -> new float[]{0.94F, 0.99F, 1.00F};
             case 2 -> new float[]{0.96F, 0.95F, 1.00F};
-            default -> new float[]{1.00F, 0.97F, 0.84F};
+            default -> new float[]{1.00F, 0.86F, 0.46F};
         };
     }
 
@@ -72,7 +73,7 @@ public final class MagicMesh {
         return switch (element) {
             case 1 -> new float[]{0.34F, 0.86F, 1.00F};
             case 2 -> new float[]{0.56F, 0.36F, 1.00F};
-            default -> new float[]{1.00F, 0.48F, 0.10F};
+            default -> new float[]{1.00F, 0.46F, 0.09F};
         };
     }
 
@@ -80,7 +81,7 @@ public final class MagicMesh {
         return switch (element) {
             case 1 -> new float[]{0.74F, 0.96F, 1.00F};
             case 2 -> new float[]{0.34F, 0.90F, 1.00F};
-            default -> new float[]{1.00F, 0.84F, 0.24F};
+            default -> new float[]{1.00F, 0.70F, 0.20F};
         };
     }
 
@@ -141,7 +142,7 @@ public final class MagicMesh {
             float r, float g, float b, float a, boolean doubleSided
     ) {
         emitQuadEx(buf, matrix, normalMatrix, x0, y0, z0, u0, v0, x1, y1, z1, u1, v1,
-                x2, y2, z2, u2, v2, x3, y3, z3, u3, v3, r, g, b, a, doubleSided, false, 0xF000F0);
+                x2, y2, z2, u2, v2, x3, y3, z3, u3, v3, r, g, b, a, doubleSided, false, LightTexture.FULL_BRIGHT);
     }
 
     public static void emitQuadEx(

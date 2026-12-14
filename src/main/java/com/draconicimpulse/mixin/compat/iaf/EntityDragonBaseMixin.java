@@ -84,6 +84,8 @@ public abstract class EntityDragonBaseMixin
 
     @Unique
     private final DragonFlightPhysics draconicimpulse$flightPhysics = new DragonFlightPhysics();
+    @Unique
+    private boolean draconicimpulse$clearingStrike;
 
     @Unique
     private final DragonFlightAnimator draconicimpulse$flightAnimator = new DragonFlightAnimator();
@@ -199,13 +201,45 @@ public abstract class EntityDragonBaseMixin
         ci.cancel();
     }
 
-    @Inject(method = "isStriking()Z", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "isStriking()Z", at = @At("RETURN"), cancellable = true, remap = false)
     private void draconicimpulse$disableVanillaRiderBreathWhenIronsLoaded(CallbackInfoReturnable<Boolean> cir) {
-        if (IronsCompat.shouldDisableVanillaDragonBreathKey()) {
-            EntityDragonBase self = (EntityDragonBase) (Object) this;
-            if (self.getControllingPassenger() instanceof Player) {
-                cir.setReturnValue(false);
+        if (!cir.getReturnValueZ()) {
+            return;
+        }
+        EntityDragonBase self = (EntityDragonBase) (Object) this;
+        if (self.getControllingPassenger() instanceof Player rider
+                && IronsCompat.shouldDisableVanillaDragonBreathKey(rider)) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "setControlState(B)V", at = @At("TAIL"), remap = false)
+    private void draconicimpulse$clearSuppressedStrikeControlState(byte state, CallbackInfo ci) {
+        if (this.draconicimpulse$clearingStrike) {
+            return;
+        }
+        EntityDragonBase self = (EntityDragonBase) (Object) this;
+        if (!self.level().isClientSide
+                && self.getControllingPassenger() instanceof Player rider
+                && IronsCompat.shouldDisableVanillaDragonBreathKey(rider)) {
+            this.draconicimpulse$clearingStrike = true;
+            try {
+                self.strike(false);
+            } finally {
+                this.draconicimpulse$clearingStrike = false;
             }
+        }
+    }
+
+    @Inject(method = "setBreathingFire(Z)V", at = @At("HEAD"), cancellable = true, remap = false)
+    private void draconicimpulse$blockNativeBreathDuringNonBreathSpell(boolean breathing, CallbackInfo ci) {
+        if (!breathing) {
+            return;
+        }
+        EntityDragonBase self = (EntityDragonBase) (Object) this;
+        if (self.getControllingPassenger() instanceof Player rider
+                && IronsCompat.shouldBlockNonBreathDragonFire(rider)) {
+            ci.cancel();
         }
     }
 
@@ -1206,6 +1240,7 @@ public abstract class EntityDragonBaseMixin
     @Override public boolean iaf$isGoingUp() { return ((EntityDragonBase) (Object) this).isGoingUp(); }
     @Override public boolean iaf$isGoingDown() { return ((EntityDragonBase) (Object) this).isGoingDown(); }
     @Override public boolean iaf$isStriking() { return ((EntityDragonBase) (Object) this).isStriking(); }
+    @Override public void iaf$strike(boolean strike) { ((EntityDragonBase) (Object) this).strike(strike); }
     @Override public void iaf$dismount(boolean dismount) { ((EntityDragonBase) (Object) this).dismount(dismount); }
     @Override public int iaf$getDragonStage() { return ((EntityDragonBase) (Object) this).getDragonStage(); }
     @Override public int iaf$getAgeInDays() { return ((EntityDragonBase) (Object) this).getAgeInDays(); }

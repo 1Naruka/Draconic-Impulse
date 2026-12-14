@@ -64,7 +64,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
         return switch (element) {
             case DragonMagicCircleEntity.ELEMENT_ICE -> new float[]{0.40F, 0.90F, 1.00F};
             case DragonMagicCircleEntity.ELEMENT_LIGHTNING -> new float[]{0.64F, 0.40F, 1.00F};
-            default -> new float[]{1.00F, 0.54F, 0.12F};
+            default -> new float[]{1.00F, 0.46F, 0.09F};
         };
     }
 
@@ -72,8 +72,14 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
         return switch (element) {
             case DragonMagicCircleEntity.ELEMENT_ICE -> new float[]{0.86F, 0.98F, 1.00F};
             case DragonMagicCircleEntity.ELEMENT_LIGHTNING -> new float[]{0.44F, 0.92F, 1.00F};
-            default -> new float[]{1.00F, 0.88F, 0.36F};
+            default -> new float[]{1.00F, 0.70F, 0.20F};
         };
+    }
+
+    private static float[] getCircleTintRgb(int element) {
+        return element == DragonMagicCircleEntity.ELEMENT_FIRE
+                ? new float[]{1.00F, 0.90F, 0.72F}
+                : new float[]{1.00F, 1.00F, 1.00F};
     }
 
     @Override
@@ -120,6 +126,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
         int style = entity.getStyle();
         float targetRadius = Math.max(0.4F, entity.getTargetRadius()) * DraconicImpulseConfig.getDragonMagicCircleScale();
         ResourceLocation circleTex = getCircleTexture(element);
+        float[] circleTint = getCircleTintRgb(element);
         float[] ringRgb = getRingPrimaryRgb(element);
         float[] accentRgb = getRingAccentRgb(element);
 
@@ -144,13 +151,13 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
 
             switch (style) {
                 case DragonMagicCircleEntity.STYLE_CAST_VERTICAL, DragonMagicCircleEntity.STYLE_FORMATION_VERTICAL ->
-                        renderCastVertical(poseStack, bufferSource, circleTex, ringRgb, targetRadius, opacity, age, duration, yawDeg, pitchDeg);
+                        renderCastVertical(poseStack, bufferSource, circleTex, circleTint, ringRgb, targetRadius, opacity, age, duration, yawDeg, pitchDeg);
                 case DragonMagicCircleEntity.STYLE_EXPANDING_RING ->
-                        renderExpandingRing(poseStack, bufferSource, circleTex, ringRgb, accentRgb, targetRadius, opacity, age, lifeT);
+                        renderExpandingRing(poseStack, bufferSource, circleTex, circleTint, ringRgb, accentRgb, targetRadius, opacity, age, lifeT);
                 case DragonMagicCircleEntity.STYLE_MULTI_RING_PILLAR ->
-                        renderMultiRingPillar(poseStack, bufferSource, circleTex, ringRgb, accentRgb, targetRadius, entity.getColumnHeight(), opacity, age, duration);
+                        renderMultiRingPillar(poseStack, bufferSource, circleTex, circleTint, ringRgb, accentRgb, targetRadius, entity.getColumnHeight(), opacity, age, duration);
                 default ->
-                        renderGroundSeal(poseStack, bufferSource, circleTex, ringRgb, accentRgb, targetRadius, opacity, age, duration);
+                        renderGroundSeal(poseStack, bufferSource, circleTex, circleTint, ringRgb, accentRgb, targetRadius, opacity, age, duration);
             }
         } finally {
             poseStack.popPose();
@@ -159,7 +166,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
 
     private static void renderCastVertical(
             PoseStack poseStack, MultiBufferSource bufferSource, ResourceLocation circleTex,
-            float[] ringRgb, float targetRadius, float opacity, float age, int duration,
+            float[] circleTint, float[] ringRgb, float targetRadius, float opacity, float age, int duration,
             float yawDeg, float pitchDeg
     ) {
         float inT = Mth.clamp(age / Math.min(3.5F, duration * 0.25F), 0.0F, 1.0F);
@@ -177,14 +184,14 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
         poseStack.mulPose(Axis.XP.rotationDegrees(pitchDeg));
 
         emitEmissiveXYQuad(poseStack, bufferSource, circleTex, r, 0.0F, age * 4.2F,
-                1.0F, 1.0F, 1.0F, alpha * 0.96F);
+                circleTint[0], circleTint[1], circleTint[2], alpha * 0.96F);
         emitEmissiveXYQuad(poseStack, bufferSource, TEX_RING_SHOCKWAVE, r * 1.12F, sep, -age * 6.5F,
                 ringRgb[0], ringRgb[1], ringRgb[2], alpha * 0.78F);
     }
 
     private static void renderGroundSeal(
             PoseStack poseStack, MultiBufferSource bufferSource, ResourceLocation circleTex,
-            float[] ringRgb, float[] accentRgb, float targetRadius, float opacity, float age, int duration
+            float[] circleTint, float[] ringRgb, float[] accentRgb, float targetRadius, float opacity, float age, int duration
     ) {
         float inT = Mth.clamp(age / Math.min(6.0F, duration * 0.22F), 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / Math.min(9.0F, duration * 0.26F), 0.0F, 1.0F);
@@ -197,7 +204,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
         float pulse = 0.92F + 0.08F * Mth.sin(age * 0.42F);
 
         emitEmissiveXZQuad(poseStack, bufferSource, circleTex, targetRadius * scale, 0.14F, age * 1.8F,
-                1.0F, 1.0F, 1.0F, alpha * 0.96F * pulse);
+                circleTint[0], circleTint[1], circleTint[2], alpha * 0.96F * pulse);
         emitEmissiveXZQuad(poseStack, bufferSource, TEX_RING_SHOCKWAVE, targetRadius * 1.08F * scale, 0.20F, -age * 3.0F,
                 ringRgb[0], ringRgb[1], ringRgb[2], alpha * 0.80F);
         emitEmissiveXZQuad(poseStack, bufferSource, circleTex, targetRadius * 0.48F * scale, 0.26F, -age * 4.4F,
@@ -206,7 +213,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
 
     private static void renderExpandingRing(
             PoseStack poseStack, MultiBufferSource bufferSource, ResourceLocation circleTex,
-            float[] ringRgb, float[] accentRgb, float targetRadius, float opacity, float age, float t
+            float[] circleTint, float[] ringRgb, float[] accentRgb, float targetRadius, float opacity, float age, float t
     ) {
         float inv = 1.0F - t;
         float expand = 1.0F - inv * inv * inv;
@@ -225,13 +232,13 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
             float ft = t / 0.55F;
             float flashAlpha = smoothstep(1.0F - ft) * opacity * 0.75F;
             emitEmissiveXZQuad(poseStack, bufferSource, circleTex, rOuter * 0.72F, 0.18F, -age * 5.0F,
-                    1.0F, 1.0F, 1.0F, flashAlpha);
+                    circleTint[0], circleTint[1], circleTint[2], flashAlpha);
         }
     }
 
     private static void renderMultiRingPillar(
             PoseStack poseStack, MultiBufferSource bufferSource, ResourceLocation circleTex,
-            float[] ringRgb, float[] accentRgb, float targetRadius, float columnHeight,
+            float[] circleTint, float[] ringRgb, float[] accentRgb, float targetRadius, float columnHeight,
             float opacity, float age, int duration
     ) {
         float outT = Mth.clamp((duration - age) / Math.min(10.0F, duration * 0.28F), 0.0F, 1.0F);
@@ -256,7 +263,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
 
             if (i % 2 == 0) {
                 emitEmissiveXZQuad(poseStack, bufferSource, circleTex, scale, y, spin,
-                        1.0F, 1.0F, 1.0F, alpha);
+                        circleTint[0], circleTint[1], circleTint[2], alpha);
             } else {
                 emitEmissiveXZQuad(poseStack, bufferSource, TEX_RING_SHOCKWAVE, scale, y, spin,
                         i == 1 ? ringRgb[0] : accentRgb[0],

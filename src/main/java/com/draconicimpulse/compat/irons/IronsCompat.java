@@ -3,8 +3,11 @@ package com.draconicimpulse.compat.irons;
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.DraconicImpulseConfig;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.ModList;
+
+import javax.annotation.Nullable;
 
 public final class IronsCompat {
     public static final String IRONS_MODID = "irons_spellbooks";
@@ -29,8 +32,18 @@ public final class IronsCompat {
         IronsCompatBootstrap.init(modEventBus);
     }
 
-    public static boolean shouldDisableVanillaDragonBreathKey() {
-        return isLoaded() && DraconicImpulseConfig.isDragonSpellsEnabled();
+    public static boolean shouldDisableVanillaDragonBreathKey(@Nullable Player player) {
+        if (!isLoaded() || !DraconicImpulseConfig.isDragonSpellsEnabled() || player == null) {
+            return false;
+        }
+        return DragonMagic.shouldSuppressVanillaDragonBreath(player);
+    }
+
+    public static boolean shouldBlockNonBreathDragonFire(@Nullable Player player) {
+        if (!isLoaded() || !DraconicImpulseConfig.isDragonSpellsEnabled() || player == null) {
+            return false;
+        }
+        return DragonMagic.shouldBlockNonBreathDragonFire(player);
     }
 
     public static void cancelPlayerCast(ServerPlayer player) {
