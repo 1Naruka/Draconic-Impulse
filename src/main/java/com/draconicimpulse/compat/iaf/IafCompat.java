@@ -3,6 +3,7 @@ package com.draconicimpulse.compat.iaf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -225,12 +226,23 @@ public final class IafCompat {
     public static TamableAnimal createWildSkyDragon(
             ServerLevel level,
             DragonKind kind,
+            int stage,
             double x,
             double y,
             double z,
             RandomSource random
     ) {
-        return ADAPTER.createWildSkyDragon(level, kind, x, y, z, random);
+        return ADAPTER.createWildSkyDragon(level, kind, stage, x, y, z, random);
+    }
+
+    public static int rollAgeForStage(int stage, RandomSource random) {
+        return switch (Mth.clamp(stage, 1, 5)) {
+            case 1 -> 1 + random.nextInt(24);
+            case 2 -> 25 + random.nextInt(25);
+            case 4 -> 75 + random.nextInt(25);
+            case 5 -> 100 + random.nextInt(26);
+            default -> 50 + random.nextInt(25);
+        };
     }
 
     public static boolean canDragonGrief(TamableAnimal dragon) {

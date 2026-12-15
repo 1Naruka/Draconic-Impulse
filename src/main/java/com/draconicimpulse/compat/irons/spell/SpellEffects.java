@@ -111,19 +111,23 @@ public final class SpellEffects {
         return fallback;
     }
 
-    public static boolean isSafeTarget(ServerLevel level, UUID dragonId, UUID ownerId, LivingEntity target) {
+    public static boolean isSafeTarget(ServerLevel level, UUID dragonId, @Nullable UUID ownerId, LivingEntity target) {
         TamableAnimal dragon = resolveDragon(level, dragonId);
         Player owner = resolveOwner(level, ownerId);
         if (dragon != null) {
+            if (dragon.isTame() && dragon.getControllingPassenger() == null
+                    && DragonFriendlyFire.isAlly(dragon, owner, ownerId != null ? ownerId : dragon.getOwnerUUID(), target)) {
+                return false;
+            }
             return AbstractPrimitiveDragonSpell.isValidDragonSpellTarget(dragon, owner, target);
         }
         if (!target.isAlive() || target.isRemoved() || target.isSpectator()) {
             return false;
         }
-        if (target.getUUID().equals(dragonId) || target.getUUID().equals(ownerId)) {
+        if (target.getUUID().equals(dragonId) || (ownerId != null && target.getUUID().equals(ownerId))) {
             return false;
         }
-        if (DragonFriendlyFire.isProtectedAlly(null, owner, ownerId, target)) {
+        if (ownerId != null && DragonFriendlyFire.isAlly(null, owner, ownerId, target)) {
             return false;
         }
         return owner == null || !target.isAlliedTo(owner);
@@ -314,11 +318,17 @@ public final class SpellEffects {
         public final UUID dragonId;
         protected final UUID ownerId;
         protected int age = 0;
+        protected boolean allowGriefing = true;
 
         protected ActiveEffect(ServerLevel level, UUID dragonId, UUID ownerId) {
             this.level = level;
             this.dragonId = dragonId;
             this.ownerId = ownerId;
+        }
+
+        public ActiveEffect withGriefing(boolean allow) {
+            this.allowGriefing = allow;
+            return this;
         }
 
         public abstract boolean tick(MinecraftServer server);

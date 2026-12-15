@@ -58,6 +58,20 @@ public final class FireSpells {
             float damage,
             int spellLevel
     ) {
+        return brandArea(level, dragonId, ownerId, center, radius, scale, damage, spellLevel, true);
+    }
+
+    public static int brandArea(
+            ServerLevel level,
+            UUID dragonId,
+            @Nullable UUID ownerId,
+            Vec3 center,
+            double radius,
+            float scale,
+            float damage,
+            int spellLevel,
+            boolean allowGriefing
+    ) {
         AABB box = new AABB(center, center).inflate(radius + 1.0D, 4.5D, radius + 1.0D);
         double radiusSq = radius * radius;
         int marked = 0;
@@ -68,7 +82,7 @@ public final class FireSpells {
             if (target.getBoundingBox().getCenter().distanceToSqr(center) > radiusSq) {
                 continue;
             }
-            add(new EmberBrand(level, dragonId, ownerId, target, scale, damage, spellLevel, 40));
+            add(new EmberBrand(level, dragonId, ownerId, target, scale, damage, spellLevel, 40).withGriefing(allowGriefing));
             marked++;
         }
         return marked;
@@ -176,7 +190,9 @@ public final class FireSpells {
             finishConstruct(meteorEntityId, impact);
             double blastRadius = 3.6D + 1.25D * scale + 0.35D * spellLevel;
             dealAoE(level, dragonId, ownerId, impact, blastRadius, damage, 6 + spellLevel, 0.75D + 0.15D * scale);
-            scatterFire(level, dragonId, impact, blastRadius * 0.75D, (int) (8 + 4 * scale));
+            if (allowGriefing) {
+                scatterFire(level, dragonId, impact, blastRadius * 0.75D, (int) (8 + 4 * scale));
+            }
 
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 2.2F, 0.75F);
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.LAVA_EXTINGUISH, SoundSource.HOSTILE, 1.4F, 0.65F);
@@ -185,7 +201,7 @@ public final class FireSpells {
 
             AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) (blastRadius * 0.92D), 14, true);
 
-            add(new MoltenPool(level, dragonId, ownerId, impact, blastRadius * 0.85D, damage * 0.25F, 100));
+            add(new MoltenPool(level, dragonId, ownerId, impact, blastRadius * 0.85D, damage * 0.25F, 100).withGriefing(allowGriefing));
         }
     }
 
@@ -269,7 +285,7 @@ public final class FireSpells {
         }
 
         private Vec3 resolveAimPoint(TamableAnimal dragon, @Nullable Player owner) {
-            if (owner != null) {
+            if (owner != null && targetId == null) {
                 return DragonSpellOrigin.resolveMountedAimPoint(level, dragon, owner, 64.0D);
             }
             if (targetId != null && level.getEntity(targetId) instanceof LivingEntity target && target.isAlive()) {
@@ -294,7 +310,7 @@ public final class FireSpells {
         public boolean tick(MinecraftServer server) {
             Player owner = owner();
             TamableAnimal dragon;
-            if (ownerId != null) {
+            if (ownerId != null && targetId == null) {
                 dragon = owner != null ? DragonMagic.getPilotedDragon(owner) : null;
                 if (dragon == null || !dragon.getUUID().equals(dragonId)) {
                     fadeActiveCircles();
@@ -363,7 +379,7 @@ public final class FireSpells {
                 }
 
                 double speed = 2.15D + 0.15D * scale;
-                add(new SolarOrb(level, dragonId, ownerId, spawnPos, shotDir.scale(speed), scale, damagePerOrb, spellLevel));
+                add(new SolarOrb(level, dragonId, ownerId, spawnPos, shotDir.scale(speed), scale, damagePerOrb, spellLevel).withGriefing(allowGriefing));
 
                 level.playSound(null, spawnPos.x, spawnPos.y, spawnPos.z,
                         SoundEvents.BLAZE_SHOOT, soundSource, 1.5F, 0.85F + shotsFired * 0.08F);
@@ -529,7 +545,9 @@ public final class FireSpells {
             embedLance(lanceEntityId, impact, 7);
             double blastRadius = 4.6D + 1.6D * scale + 0.4D * spellLevel;
             dealAoE(level, dragonId, ownerId, impact, blastRadius, endExplosionDamage, 8 + spellLevel, 0.95D + 0.15D * scale);
-            scatterFire(level, dragonId, impact, blastRadius * 0.65D, (int) (10 + 4 * scale));
+            if (allowGriefing) {
+                scatterFire(level, dragonId, impact, blastRadius * 0.65D, (int) (10 + 4 * scale));
+            }
 
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 2.8F, 0.65F);
             AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) (blastRadius * 0.95D), 15, false);
@@ -822,7 +840,9 @@ public final class FireSpells {
                 primary.invulnerableTime = 0;
             }
             dealAoE(level, dragonId, ownerId, lastPos, blastRadius, damage, 5 + spellLevel, 0.72D + 0.12D * scale);
-            scatterFire(level, dragonId, lastPos, blastRadius * 0.55D, 4);
+            if (allowGriefing) {
+                scatterFire(level, dragonId, lastPos, blastRadius * 0.55D, 4);
+            }
 
             SoundSource src = ownerId != null ? SoundSource.PLAYERS : SoundSource.HOSTILE;
             level.playSound(null, lastPos.x, lastPos.y, lastPos.z, SoundEvents.GENERIC_EXPLODE, src, 2.2F, 0.82F);
@@ -884,7 +904,7 @@ public final class FireSpells {
                     Vec3 start = new Vec3(tx - 5.0D + rand.nextDouble() * 10.0D, center.y + spawnHeight, tz - 5.0D + rand.nextDouble() * 10.0D);
                     Vec3 target = new Vec3(tx, center.y, tz);
                     Vec3 vel = target.subtract(start).normalize().scale(1.85D + 0.15D * scale);
-                    add(new FallingMeteor(level, dragonId, ownerId, start, vel, scale, meteorDamage, spellLevel));
+                    add(new FallingMeteor(level, dragonId, ownerId, start, vel, scale, meteorDamage, spellLevel).withGriefing(allowGriefing));
                 }
             }
             return true;
@@ -942,7 +962,9 @@ public final class FireSpells {
             finishConstruct(meteorEntityId, impact);
             double splashRadius = 3.2D + 0.95D * scale;
             dealAoE(level, dragonId, ownerId, impact, splashRadius, damage, 6 + spellLevel, 0.65D);
-            scatterFire(level, dragonId, impact, splashRadius * 0.6D, 4);
+            if (allowGriefing) {
+                scatterFire(level, dragonId, impact, splashRadius * 0.6D, 4);
+            }
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.8F, 0.75F + level.random.nextFloat() * 0.2F);
             AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) (splashRadius * 0.85D), 12, true);
             SpellVfx.fireImpact(level, impact, splashRadius, scale, false);
@@ -1173,7 +1195,9 @@ public final class FireSpells {
                     level.playSound(null, baseCenter.x, baseCenter.y + 4.0D, baseCenter.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 3.2F, 0.55F);
                     AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.EXPLOSION_EMITTER, baseCenter.x, baseCenter.y + 1.0D, baseCenter.z, 3, radius * 0.35D, 1.0D, radius * 0.35D, 0.0D);
                     AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, baseCenter.x, baseCenter.y + 2.0D, baseCenter.z, 2, 0.5D, 0.5D, 0.5D, 0.0D);
-                    scatterFire(level, dragonId, baseCenter, radius, (int) (14 + 5 * scale));
+                    if (allowGriefing) {
+                        scatterFire(level, dragonId, baseCenter, radius, (int) (14 + 5 * scale));
+                    }
 
                     DamageSource source = fireDamage(level, dragon(), owner());
                     SpellEffects.dealSegmentDamage(

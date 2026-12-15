@@ -33,6 +33,15 @@ public final class DragonFriendlyFire {
         if (!DraconicImpulseConfig.isDragonFriendlyFireProtectionEnabled()) {
             return false;
         }
+        return isAlly(dragon, owner, ownerUuid, target);
+    }
+
+    public static boolean isAlly(
+            @Nullable TamableAnimal dragon,
+            @Nullable LivingEntity owner,
+            @Nullable UUID ownerUuid,
+            @Nullable LivingEntity target
+    ) {
         if (target == null) {
             return true;
         }

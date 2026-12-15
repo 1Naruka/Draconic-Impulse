@@ -54,6 +54,7 @@ public interface IafAdapter {
     TamableAnimal createWildSkyDragon(
             ServerLevel level,
             DragonKind kind,
+            int stage,
             double x,
             double y,
             double z,

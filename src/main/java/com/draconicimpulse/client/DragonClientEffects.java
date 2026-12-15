@@ -535,11 +535,14 @@ public final class DragonClientEffects {
 
             float partialTick = Mth.clamp((float) event.getPartialTick(), 0.0F, 1.0F);
             float rollIntensity = DraconicImpulseConfig.getCameraRollIntensity();
+            boolean screenshake = DraconicImpulseConfig.isScreenshakeEnabled();
 
-            float landingShake = DraconicImpulseConfig.isHeavyLandingShockwaveEnabled()
+            float landingShake = (screenshake && DraconicImpulseConfig.isHeavyLandingShockwaveEnabled())
                     ? DragonCameraDynamics.getInterpolatedLandingShake(partialTick)
                     : 0.0F;
-            float ultShake = DragonCameraDynamics.getInterpolatedUltimateShake(partialTick);
+            float ultShake = screenshake
+                    ? DragonCameraDynamics.getInterpolatedUltimateShake(partialTick)
+                    : 0.0F;
 
             float lightRollDelta = 0.0F;
             LivingEntity lightMount = getRiddenLightMount();

@@ -1,6 +1,7 @@
 package com.draconicimpulse.entity;
 
 import com.draconicimpulse.DraconicImpulse;
+import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.DragonKind;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
@@ -46,6 +47,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -65,6 +67,7 @@ public final class DragonBreathServerHandler {
     private static final Map<ResourceKey<Level>, Long2LongOpenHashMap> BLOCK_COOLDOWN = new HashMap<>();
     private static final Map<UUID, BreathStroke> LAST_STROKE = new HashMap<>();
     private static final ThreadLocal<Boolean> PROPAGATING_CHAIN = ThreadLocal.withInitial(() -> Boolean.FALSE);
+    private static final ThreadLocal<Boolean> APPLYING_EXTENDED_BREATH = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     private static final class BreathStroke {
         long lastBlockTick = -100L;
@@ -477,6 +480,10 @@ public final class DragonBreathServerHandler {
         if (len < 1.5D) {
             return;
         }
+        float damageMult = DraconicImpulseConfig.getDragonBreathDamageMultiplier();
+        if (damageMult <= 0.0F) {
+            return;
+        }
         Vec3 start = ray.start();
         Vec3 dir = ray.dir();
         double maxPad = Mth.clamp(1.2D + ray.scale() * 0.7D + len * 0.025D, 1.8D, 4.2D);
@@ -485,7 +492,7 @@ public final class DragonBreathServerHandler {
         LivingEntity owner = dragon.getOwner();
         UUID ownerUuid = dragon.getOwnerUUID();
         int stage = Mth.clamp(iaf.iaf$getDragonStage(), 1, 5);
-        float damage = 1.5F + stage * 1.1F;
+        float damage = (1.5F + stage * 1.1F) * damageMult;
         DamageSource source = kind == DragonKind.LIGHTNING
                 ? level.damageSources().indirectMagic(dragon, dragon)
                 : level.damageSources().mobAttack(dragon);
@@ -516,7 +523,14 @@ public final class DragonBreathServerHandler {
             if (center.distanceToSqr(closest) > radius * radius) {
                 continue;
             }
-            if (target.hurt(source, damage)) {
+            boolean hurt;
+            APPLYING_EXTENDED_BREATH.set(Boolean.TRUE);
+            try {
+                hurt = target.hurt(source, damage);
+            } finally {
+                APPLYING_EXTENDED_BREATH.set(Boolean.FALSE);
+            }
+            if (hurt) {
                 if (kind == DragonKind.FIRE) {
                     target.setSecondsOnFire(4 + stage);
                 } else if (kind == DragonKind.ICE) {
@@ -546,6 +560,16 @@ public final class DragonBreathServerHandler {
             return;
         }
         IafDragon iaf = IafCompat.dragon(dragon);
+        float breathMult = DraconicImpulseConfig.getDragonBreathDamageMultiplier();
+        if (breathMult != 1.0F && !APPLYING_EXTENDED_BREATH.get() && isNativeBreathDamage(source)) {
+            if (breathMult <= 0.0F) {
+                event.setAmount(0.0F);
+                event.setCanceled(true);
+                return;
+            }
+            originalDamage *= breathMult;
+            event.setAmount(originalDamage);
+        }
         if (iaf.iaf$getDragonKind() != DragonKind.LIGHTNING) {
             return;
         }
@@ -641,6 +665,20 @@ public final class DragonBreathServerHandler {
                     new S2CLightningChainPacket(arcs)
             );
         }
+    }
+
+    private static boolean isNativeBreathDamage(DamageSource source) {
+        String msgId = source.getMsgId();
+        if (msgId == null) {
+            return false;
+        }
+        String lower = msgId.toLowerCase(Locale.ROOT);
+        return lower.contains("dragon_fire")
+                || lower.contains("dragon_ice")
+                || lower.contains("dragon_lightning")
+                || lower.contains("dragonfire")
+                || lower.contains("dragonice")
+                || lower.contains("dragonlightning");
     }
 
     private static boolean isLightningBreathHit(TamableAnimal dragon, IafDragon iaf, DamageSource source) {

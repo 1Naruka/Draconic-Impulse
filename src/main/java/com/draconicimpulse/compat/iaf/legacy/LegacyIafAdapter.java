@@ -2,6 +2,7 @@ package com.draconicimpulse.compat.iaf.legacy;
 
 import com.draconicimpulse.compat.iaf.DragonKind;
 import com.draconicimpulse.compat.iaf.IafAdapter;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.github.alexthe666.iceandfire.IceAndFire;
 import com.github.alexthe666.iceandfire.api.FoodUtils;
 import com.github.alexthe666.iceandfire.block.IDragonProof;
@@ -148,6 +149,7 @@ public final class LegacyIafAdapter implements IafAdapter {
     public TamableAnimal createWildSkyDragon(
             ServerLevel level,
             DragonKind kind,
+            int stage,
             double x,
             double y,
             double z,
@@ -162,7 +164,7 @@ public final class LegacyIafAdapter implements IafAdapter {
         if (dragon == null) {
             return null;
         }
-        int age = 50 + random.nextInt(25);
+        int age = IafCompat.rollAgeForStage(stage, random);
         dragon.setGender(random.nextBoolean());
         dragon.growDragon(age);
         dragon.setAgingDisabled(true);

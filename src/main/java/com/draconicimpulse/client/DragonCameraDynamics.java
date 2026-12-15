@@ -295,7 +295,8 @@ public final class DragonCameraDynamics {
     }
 
     public static void triggerLandingShake(float heavyFactor, float scale, float distanceFalloff) {
-        if (!Float.isFinite(heavyFactor) || !Float.isFinite(scale) || !Float.isFinite(distanceFalloff)) {
+        if (!DraconicImpulseConfig.isScreenshakeEnabled()
+                || !Float.isFinite(heavyFactor) || !Float.isFinite(scale) || !Float.isFinite(distanceFalloff)) {
             return;
         }
         float clamped = Mth.clamp(heavyFactor, 0.0F, 1.0F) * Mth.clamp(distanceFalloff, 0.0F, 1.0F);
@@ -319,6 +320,10 @@ public final class DragonCameraDynamics {
     }
 
     public static float getInterpolatedLandingShake(float partialTick) {
+        if (!DraconicImpulseConfig.isScreenshakeEnabled()) {
+            resetLandingShake();
+            return 0.0F;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.isPaused()) {
             return 0.0F;
@@ -349,7 +354,7 @@ public final class DragonCameraDynamics {
     }
 
     public static void triggerUltimateShake(float intensity) {
-        if (!Float.isFinite(intensity)) {
+        if (!DraconicImpulseConfig.isScreenshakeEnabled() || !Float.isFinite(intensity)) {
             return;
         }
         float clamped = Mth.clamp(intensity, 0.0F, 2.8F);
@@ -373,6 +378,10 @@ public final class DragonCameraDynamics {
     }
 
     public static float getInterpolatedUltimateShake(float partialTick) {
+        if (!DraconicImpulseConfig.isScreenshakeEnabled()) {
+            resetUltimateShake();
+            return 0.0F;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.isPaused()) {
             return 0.0F;
@@ -403,6 +412,10 @@ public final class DragonCameraDynamics {
     }
 
     public static void tickShakes() {
+        if (!DraconicImpulseConfig.isScreenshakeEnabled()) {
+            resetShakes();
+            return;
+        }
         long now = System.nanoTime();
         if (!Float.isFinite(landingShake) || !Float.isFinite(prevLandingShake)
                 || (landingShakeExpireNanos != 0L && now >= landingShakeExpireNanos)) {
@@ -690,6 +703,7 @@ public final class DragonCameraDynamics {
         float swayYawDeg = 0.0F;
         float reverseSign = (!firstPerson && thirdPersonReverse) ? -1.0F : 1.0F;
         float rollIntensity = DraconicImpulseConfig.getCameraRollIntensity();
+        boolean screenshake = DraconicImpulseConfig.isScreenshakeEnabled();
 
         float bankDeg = 0.0F;
         if (dragon instanceof DragonBankingAccess banking) {
@@ -727,24 +741,28 @@ public final class DragonCameraDynamics {
                 }
 
                 if (airborne) {
-                    float climb = anim.draconicimpulse$getInterpolatedClimbFactor(partialTick);
-                    if (climb > 0.20F) {
-                        float wingPhase = anim.draconicimpulse$getInterpolatedWingPhase(partialTick);
-                        float flapAmp = anim.draconicimpulse$getInterpolatedFlapAmplitude(partialTick);
-                        float climbWeight = (climb - 0.20F) / 0.80F;
-                        swayPitchDeg += -Mth.sin(wingPhase - 0.55F) * 0.32F * climbWeight * flapAmp;
+                    if (screenshake) {
+                        float climb = anim.draconicimpulse$getInterpolatedClimbFactor(partialTick);
+                        if (climb > 0.20F) {
+                            float wingPhase = anim.draconicimpulse$getInterpolatedWingPhase(partialTick);
+                            float flapAmp = anim.draconicimpulse$getInterpolatedFlapAmplitude(partialTick);
+                            float climbWeight = (climb - 0.20F) / 0.80F;
+                            swayPitchDeg += -Mth.sin(wingPhase - 0.55F) * 0.32F * climbWeight * flapAmp;
+                        }
                     }
                 } else {
                     float walkWeight = anim.draconicimpulse$getInterpolatedWalkWeight(partialTick);
                     if (walkWeight > 0.01F) {
                         float walkPhase = anim.draconicimpulse$getInterpolatedWalkPhase(partialTick);
                         float stride = Mth.sin(walkPhase);
-                        float doubleStep = Mth.cos(2.0F * walkPhase - 0.45F);
                         rollDeg += stride * 1.85F * walkWeight * rollIntensity;
-                        swayPitchDeg += doubleStep * 0.65F * walkWeight;
-                        swayYawDeg += stride * 0.55F * walkWeight;
+                        if (screenshake) {
+                            float doubleStep = Mth.cos(2.0F * walkPhase - 0.45F);
+                            swayPitchDeg += doubleStep * 0.65F * walkWeight;
+                            swayYawDeg += stride * 0.55F * walkWeight;
+                        }
                     }
-                    if (anim.draconicimpulse$isTouchingDown()) {
+                    if (screenshake && anim.draconicimpulse$isTouchingDown()) {
                         float tp = anim.draconicimpulse$getInterpolatedTouchdownProgress(partialTick);
                         float impact = Mth.sin(Mth.clamp(tp / 0.55F, 0.0F, 1.0F) * Mth.PI) * (1.0F - tp * 0.55F);
                         swayPitchDeg += impact * anim.draconicimpulse$getTouchdownStrength() * 4.4F;
@@ -758,45 +776,47 @@ public final class DragonCameraDynamics {
             }
         }
 
-        float time = cameraEntity.tickCount + partialTick;
-        if (airborne && dragon instanceof DragonMomentumAccess momentum) {
-            float boost = Mth.clamp(momentum.draconicimpulse$getInterpolatedBoostFactor(partialTick), 0.0F, 1.0F);
-            float intensity = Mth.clamp(momentum.draconicimpulse$getInterpolatedSpeedIntensity(partialTick), 0.0F, 1.0F);
-            if (boost > 0.20F && intensity > 0.55F) {
-                float boostGate = Mth.clamp((boost - 0.20F) / 0.80F, 0.0F, 1.0F);
-                float speedGate = (intensity - 0.55F) / 0.45F;
-                float amp = (firstPerson ? 0.42F : 0.34F) * boostGate * speedGate * DRAGON_SHAKE_SCALE;
-                swayPitchDeg += Mth.sin(time * 2.3F) * amp * 0.8F;
-                swayYawDeg += Mth.sin(time * 1.9F + 1.3F) * amp * 0.6F;
-                rollDeg += Mth.sin(time * 2.9F + 0.7F) * amp * rollIntensity;
+        if (screenshake) {
+            float time = cameraEntity.tickCount + partialTick;
+            if (airborne && dragon instanceof DragonMomentumAccess momentum) {
+                float boost = Mth.clamp(momentum.draconicimpulse$getInterpolatedBoostFactor(partialTick), 0.0F, 1.0F);
+                float intensity = Mth.clamp(momentum.draconicimpulse$getInterpolatedSpeedIntensity(partialTick), 0.0F, 1.0F);
+                if (boost > 0.20F && intensity > 0.55F) {
+                    float boostGate = Mth.clamp((boost - 0.20F) / 0.80F, 0.0F, 1.0F);
+                    float speedGate = (intensity - 0.55F) / 0.45F;
+                    float amp = (firstPerson ? 0.42F : 0.34F) * boostGate * speedGate * DRAGON_SHAKE_SCALE;
+                    swayPitchDeg += Mth.sin(time * 2.3F) * amp * 0.8F;
+                    swayYawDeg += Mth.sin(time * 1.9F + 1.3F) * amp * 0.6F;
+                    rollDeg += Mth.sin(time * 2.9F + 0.7F) * amp * rollIntensity;
+                }
             }
-        }
 
-        if (dragon instanceof DragonRescueAccess rescue && rescue.draconicimpulse$isRescueCatchActive()) {
-            float catchDip = rescue.draconicimpulse$getInterpolatedRescueCatchDip(partialTick);
-            if (catchDip > 0.004F) {
-                swayPitchDeg += catchDip * (firstPerson ? 4.4F : 2.2F);
+            if (dragon instanceof DragonRescueAccess rescue && rescue.draconicimpulse$isRescueCatchActive()) {
+                float catchDip = rescue.draconicimpulse$getInterpolatedRescueCatchDip(partialTick);
+                if (catchDip > 0.004F) {
+                    swayPitchDeg += catchDip * (firstPerson ? 4.4F : 2.2F);
+                }
             }
-        }
 
-        float shake = DraconicImpulseConfig.isHeavyLandingShockwaveEnabled()
-                ? getInterpolatedLandingShake(partialTick)
-                : 0.0F;
-        if (shake > SHAKE_EPSILON) {
-            float shakeTime = (landingShakeTick + partialTick);
-            float amp = shake * (firstPerson ? 4.2F : 3.1F) * DRAGON_SHAKE_SCALE;
-            swayPitchDeg += Mth.sin(shakeTime * 3.9F) * amp * 0.95F;
-            swayYawDeg += Mth.cos(shakeTime * 3.1F + 0.8F) * amp * 0.55F;
-            rollDeg += Mth.sin(shakeTime * 4.7F + 1.4F) * amp * 1.10F * rollIntensity;
-        }
+            float shake = DraconicImpulseConfig.isHeavyLandingShockwaveEnabled()
+                    ? getInterpolatedLandingShake(partialTick)
+                    : 0.0F;
+            if (shake > SHAKE_EPSILON) {
+                float shakeTime = (landingShakeTick + partialTick);
+                float amp = shake * (firstPerson ? 4.2F : 3.1F) * DRAGON_SHAKE_SCALE;
+                swayPitchDeg += Mth.sin(shakeTime * 3.9F) * amp * 0.95F;
+                swayYawDeg += Mth.cos(shakeTime * 3.1F + 0.8F) * amp * 0.55F;
+                rollDeg += Mth.sin(shakeTime * 4.7F + 1.4F) * amp * 1.10F * rollIntensity;
+            }
 
-        float ultShake = getInterpolatedUltimateShake(partialTick);
-        if (ultShake > SHAKE_EPSILON) {
-            float shakeTime = ultimateShakeTick + partialTick;
-            float amp = ultShake * (firstPerson ? 3.2F : 2.5F) * DRAGON_SHAKE_SCALE;
-            swayPitchDeg += Mth.sin(shakeTime * 3.4F) * amp * 0.90F;
-            swayYawDeg += Mth.cos(shakeTime * 2.8F + 1.1F) * amp * 0.65F;
-            rollDeg += Mth.sin(shakeTime * 4.1F + 0.5F) * amp * 0.95F * rollIntensity;
+            float ultShake = getInterpolatedUltimateShake(partialTick);
+            if (ultShake > SHAKE_EPSILON) {
+                float shakeTime = ultimateShakeTick + partialTick;
+                float amp = ultShake * (firstPerson ? 3.2F : 2.5F) * DRAGON_SHAKE_SCALE;
+                swayPitchDeg += Mth.sin(shakeTime * 3.4F) * amp * 0.90F;
+                swayYawDeg += Mth.cos(shakeTime * 2.8F + 1.1F) * amp * 0.65F;
+                rollDeg += Mth.sin(shakeTime * 4.1F + 0.5F) * amp * 0.95F * rollIntensity;
+            }
         }
 
         if (Float.isFinite(swayYawDeg) && Math.abs(swayYawDeg) > 0.001F) {
@@ -840,27 +860,29 @@ public final class DragonCameraDynamics {
         }
 
         if (dragon instanceof DragonFlightAnimAccess anim) {
-            if (airborne) {
-                float climb = anim.draconicimpulse$getInterpolatedClimbFactor(partialTick);
-                if (climb > 0.25F) {
-                    float wingPhase = anim.draconicimpulse$getInterpolatedWingPhase(partialTick);
-                    float flapAmp = anim.draconicimpulse$getInterpolatedFlapAmplitude(partialTick);
-                    float climbWeight = (climb - 0.25F) / 0.75F;
-                    upOff += Mth.sin(wingPhase - 0.55F) * 0.018D * climbWeight * flapAmp * scale;
-                }
-            } else {
-                float walkWeight = anim.draconicimpulse$getInterpolatedWalkWeight(partialTick);
-                if (walkWeight > 0.01F) {
-                    float walkPhase = anim.draconicimpulse$getInterpolatedWalkPhase(partialTick);
-                    double stride = Mth.sin(walkPhase);
-                    double doubleStep = Mth.cos(2.0F * walkPhase);
-                    rightOff += stride * 0.055D * walkWeight * scale;
-                    upOff -= (0.5D - 0.5D * doubleStep) * 0.045D * walkWeight * scale;
-                }
-                if (anim.draconicimpulse$isTouchingDown()) {
-                    float tp = anim.draconicimpulse$getInterpolatedTouchdownProgress(partialTick);
-                    float dip = Mth.sin(Mth.clamp(tp / 0.65F, 0.0F, 1.0F) * Mth.PI) * (1.0F - tp * 0.55F);
-                    upOff -= dip * anim.draconicimpulse$getTouchdownStrength() * (0.18D + scale * 0.07D);
+            if (DraconicImpulseConfig.isScreenshakeEnabled()) {
+                if (airborne) {
+                    float climb = anim.draconicimpulse$getInterpolatedClimbFactor(partialTick);
+                    if (climb > 0.25F) {
+                        float wingPhase = anim.draconicimpulse$getInterpolatedWingPhase(partialTick);
+                        float flapAmp = anim.draconicimpulse$getInterpolatedFlapAmplitude(partialTick);
+                        float climbWeight = (climb - 0.25F) / 0.75F;
+                        upOff += Mth.sin(wingPhase - 0.55F) * 0.018D * climbWeight * flapAmp * scale;
+                    }
+                } else {
+                    float walkWeight = anim.draconicimpulse$getInterpolatedWalkWeight(partialTick);
+                    if (walkWeight > 0.01F) {
+                        float walkPhase = anim.draconicimpulse$getInterpolatedWalkPhase(partialTick);
+                        double stride = Mth.sin(walkPhase);
+                        double doubleStep = Mth.cos(2.0F * walkPhase);
+                        rightOff += stride * 0.055D * walkWeight * scale;
+                        upOff -= (0.5D - 0.5D * doubleStep) * 0.045D * walkWeight * scale;
+                    }
+                    if (anim.draconicimpulse$isTouchingDown()) {
+                        float tp = anim.draconicimpulse$getInterpolatedTouchdownProgress(partialTick);
+                        float dip = Mth.sin(Mth.clamp(tp / 0.65F, 0.0F, 1.0F) * Mth.PI) * (1.0F - tp * 0.55F);
+                        upOff -= dip * anim.draconicimpulse$getTouchdownStrength() * (0.18D + scale * 0.07D);
+                    }
                 }
             }
 

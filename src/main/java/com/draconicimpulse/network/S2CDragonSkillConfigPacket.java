@@ -15,6 +15,8 @@ public final class S2CDragonSkillConfigPacket {
     public final int ultimateManaCost;
     public final double ultimateDamage;
     public final boolean ultimateEnabled;
+    public final boolean ultimateKillsDragon;
+    public final double breathRangeMultiplier;
 
     public S2CDragonSkillConfigPacket(
             boolean dragonSpellsEnabled,
@@ -22,7 +24,9 @@ public final class S2CDragonSkillConfigPacket {
             double manaCostMultiplier,
             int ultimateManaCost,
             double ultimateDamage,
-            boolean ultimateEnabled
+            boolean ultimateEnabled,
+            boolean ultimateKillsDragon,
+            double breathRangeMultiplier
     ) {
         this.dragonSpellsEnabled = dragonSpellsEnabled;
         this.damageMultiplier = damageMultiplier;
@@ -30,6 +34,8 @@ public final class S2CDragonSkillConfigPacket {
         this.ultimateManaCost = ultimateManaCost;
         this.ultimateDamage = ultimateDamage;
         this.ultimateEnabled = ultimateEnabled;
+        this.ultimateKillsDragon = ultimateKillsDragon;
+        this.breathRangeMultiplier = breathRangeMultiplier;
     }
 
     public static S2CDragonSkillConfigPacket fromConfig() {
@@ -39,7 +45,9 @@ public final class S2CDragonSkillConfigPacket {
                 DraconicImpulseConfig.getDragonSkillManaCostMultiplierRaw(),
                 DraconicImpulseConfig.getUltimateSpellManaCostRaw(),
                 DraconicImpulseConfig.getUltimateSpellDamageRaw(),
-                DraconicImpulseConfig.isUltimateSacrificeSpellsEnabledRaw()
+                DraconicImpulseConfig.isUltimateSacrificeSpellsEnabledRaw(),
+                DraconicImpulseConfig.isUltimateKillsDragonEnabledRaw(),
+                DraconicImpulseConfig.getDragonBreathRangeMultiplierRaw()
         );
     }
 
@@ -50,6 +58,8 @@ public final class S2CDragonSkillConfigPacket {
         buf.writeVarInt(msg.ultimateManaCost);
         buf.writeDouble(msg.ultimateDamage);
         buf.writeBoolean(msg.ultimateEnabled);
+        buf.writeBoolean(msg.ultimateKillsDragon);
+        buf.writeDouble(msg.breathRangeMultiplier);
     }
 
     public static S2CDragonSkillConfigPacket decode(FriendlyByteBuf buf) {
@@ -59,7 +69,9 @@ public final class S2CDragonSkillConfigPacket {
                 buf.readDouble(),
                 buf.readVarInt(),
                 buf.readDouble(),
-                buf.readBoolean()
+                buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readDouble()
         );
     }
 

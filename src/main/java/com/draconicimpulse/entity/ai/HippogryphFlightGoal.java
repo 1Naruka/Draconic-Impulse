@@ -16,6 +16,11 @@ import javax.annotation.Nullable;
 import java.util.EnumSet;
 
 public final class HippogryphFlightGoal extends Goal {
+    private static final double MIN_CRUISE_ALT = 14.0D;
+    private static final double MAX_CRUISE_ALT = 28.0D;
+    private static final double HARD_CEILING_ALT = 34.0D;
+    private static final double MAX_BUILD_MARGIN = 12.0D;
+
     private enum Phase {
         TAKEOFF,
         CRUISE,
@@ -81,6 +86,52 @@ public final class HippogryphFlightGoal extends Goal {
 
     public void deferTakeoff() {
         nextTakeoffTick = hippo.tickCount + 260 + hippo.getRandom().nextInt(200);
+    }
+
+    public static double maxAltitudeY(Level level, int x, int z) {
+        int surf = AerialKinematics.surfaceY(level, x, z);
+        double minY = level.getMinBuildHeight() + 24.0D;
+        double maxY = level.getMaxBuildHeight() - MAX_BUILD_MARGIN;
+        return Mth.clamp(surf + HARD_CEILING_ALT, minY, maxY);
+    }
+
+    public static double maxCruiseY(Level level, int x, int z) {
+        int surf = AerialKinematics.surfaceY(level, x, z);
+        double minY = level.getMinBuildHeight() + 18.0D;
+        double maxY = level.getMaxBuildHeight() - (MAX_BUILD_MARGIN + 2.0D);
+        return Mth.clamp(surf + MAX_CRUISE_ALT, minY, maxY);
+    }
+
+    public static double clampCruiseY(Level level, int x, int z, double y) {
+        int surf = AerialKinematics.surfaceY(level, x, z);
+        double maxY = maxCruiseY(level, x, z);
+        double minY = Math.min(Math.max(level.getMinBuildHeight() + 12.0D, surf + MIN_CRUISE_ALT), maxY - 2.0D);
+        return Mth.clamp(y, minY, maxY);
+    }
+
+    public static boolean enforceWildCeiling(TamableAnimal hippo, boolean hovering) {
+        Level level = hippo.level();
+        BlockPos pos = hippo.blockPosition();
+        double ceilingY = maxAltitudeY(level, pos.getX(), pos.getZ());
+        Vec3 vel = hippo.getDeltaMovement();
+        if (hippo.getY() > ceilingY) {
+            if (hovering) {
+                IafCompat.hippogryph(hippo).iaf$setHovering(false);
+            }
+            double excess = hippo.getY() - ceilingY;
+            double desiredVy = -Mth.clamp(0.14D + excess * 0.025D, 0.14D, 0.36D);
+            if (vel.y > desiredVy) {
+                double nextY = Math.min(-0.06D, Mth.lerp(0.35D, vel.y, desiredVy));
+                hippo.setDeltaMovement(vel.x, nextY, vel.z);
+                hippo.hasImpulse = true;
+            }
+            return true;
+        }
+        if (hippo.getY() > ceilingY - 2.0D && vel.y > 0.0D) {
+            double damp = Mth.clamp((ceilingY - hippo.getY()) * 0.5D, 0.0D, 1.0D);
+            hippo.setDeltaMovement(vel.x, vel.y * damp, vel.z);
+        }
+        return false;
     }
 
     @Override
@@ -187,13 +238,11 @@ public final class HippogryphFlightGoal extends Goal {
         }
         hippo.setNoActionTime(0);
         hippo.getNavigation().stop();
-        if (phase != Phase.LANDING) {
-            if (IafCompat.hippogryph(hippo).iaf$isHovering()) {
-                IafCompat.hippogryph(hippo).iaf$setHovering(false);
-            }
-            if (!IafCompat.hippogryph(hippo).iaf$isFlying()) {
-                IafCompat.hippogryph(hippo).iaf$setFlying(true);
-            }
+        if (IafCompat.hippogryph(hippo).iaf$isHovering()) {
+            IafCompat.hippogryph(hippo).iaf$setHovering(false);
+        }
+        if (phase != Phase.LANDING && !IafCompat.hippogryph(hippo).iaf$isFlying()) {
+            IafCompat.hippogryph(hippo).iaf$setFlying(true);
         }
 
         switch (phase) {
@@ -205,17 +254,25 @@ public final class HippogryphFlightGoal extends Goal {
 
     private void tickTakeoff() {
         modeHint = AerialKinematics.MODE_TAKEOFF;
+        Level level = hippo.level();
+        int bx = hippo.getBlockX();
+        int bz = hippo.getBlockZ();
+        int surfY = AerialKinematics.surfaceY(level, bx, bz);
+        double cruiseMaxY = maxCruiseY(level, bx, bz);
+
         Vec3 steerTarget = AerialKinematics.avoidForwardObstacle(hippo, waypoint, 8.0D);
+        if (steerTarget.y > cruiseMaxY) {
+            steerTarget = new Vec3(steerTarget.x, cruiseMaxY, steerTarget.z);
+        }
         double speed = Mth.lerp(Mth.clamp(phaseTicks / 24.0D, 0.0D, 1.0D), 0.24D, 0.46D);
         Vec3 vel = AerialKinematics.steerFlight(hippo, steerTarget, speed, 0.30D, 5.5F, 0.20D);
-        if (phaseTicks <= 10 && vel.y < 0.24D) {
+        if (phaseTicks <= 10 && vel.y < 0.24D && hippo.getY() < Math.min(surfY + 12.0D, cruiseMaxY - 2.0D)) {
             vel = new Vec3(vel.x, 0.26D, vel.z);
             hippo.setDeltaMovement(vel);
         }
         lastVelocity = vel;
 
-        int surfY = AerialKinematics.surfaceY(hippo.level(), hippo.getBlockX(), hippo.getBlockZ());
-        if (phaseTicks >= 32 || (phaseTicks >= 16 && hippo.getY() >= surfY + 10.0D)) {
+        if (hippo.getY() >= cruiseMaxY - 2.0D || phaseTicks >= 32 || (phaseTicks >= 16 && hippo.getY() >= surfY + 10.0D)) {
             if (forceLand) {
                 beginLanding();
             } else {
@@ -234,10 +291,17 @@ public final class HippogryphFlightGoal extends Goal {
         }
 
         Level level = hippo.level();
-        int surfY = AerialKinematics.surfaceY(level, hippo.getBlockX(), hippo.getBlockZ());
+        int bx = hippo.getBlockX();
+        int bz = hippo.getBlockZ();
+        int surfY = AerialKinematics.surfaceY(level, bx, bz);
+        double cruiseMaxY = maxCruiseY(level, bx, bz);
+        double ceilingY = maxAltitudeY(level, bx, bz);
         double alt = hippo.getY() - surfY;
+        boolean overCeiling = hippo.getY() > ceilingY;
 
-        if (hippo.tickCount >= glideSwitchTick) {
+        if (overCeiling) {
+            gliding = true;
+        } else if (hippo.tickCount >= glideSwitchTick) {
             RandomSource rand = hippo.getRandom();
             if (gliding) {
                 gliding = false;
@@ -249,7 +313,7 @@ public final class HippogryphFlightGoal extends Goal {
                 glideSwitchTick = hippo.tickCount + 35;
             }
         }
-        if (gliding && alt < 10.5D) {
+        if (!overCeiling && gliding && alt < 10.5D) {
             gliding = false;
             glideSwitchTick = hippo.tickCount + 60 + hippo.getRandom().nextInt(35);
         }
@@ -283,31 +347,42 @@ public final class HippogryphFlightGoal extends Goal {
             }
             if (stalled) {
                 stallTicks = 0;
-                gliding = false;
+                gliding = overCeiling;
             }
         }
 
         Vec3 target = waypoint;
-        if (gliding) {
+        if (overCeiling) {
+            double descentY = Math.min(cruiseMaxY - 4.0D, hippo.getY() - 6.0D);
+            target = new Vec3(waypoint.x, Math.min(waypoint.y, descentY), waypoint.z);
+            modeHint = AerialKinematics.MODE_GLIDE;
+        } else if (gliding) {
             double glideY = Math.max(surfY + 11.0D, hippo.getY() - 1.2D);
-            target = new Vec3(waypoint.x, Math.min(waypoint.y, glideY), waypoint.z);
+            target = new Vec3(waypoint.x, Math.min(Math.min(waypoint.y, glideY), cruiseMaxY), waypoint.z);
             modeHint = AerialKinematics.MODE_GLIDE;
         } else {
-            double climbFloor = surfY + 18.0D;
-            if (target.y < climbFloor) {
-                target = new Vec3(target.x, climbFloor, target.z);
+            double climbFloor = Math.min(surfY + 16.0D, cruiseMaxY - 2.0D);
+            double clampedY = Mth.clamp(target.y, climbFloor, cruiseMaxY);
+            if (clampedY != target.y) {
+                target = new Vec3(target.x, clampedY, target.z);
             }
             modeHint = AerialKinematics.MODE_FLAP;
         }
 
         Vec3 steerTarget = AerialKinematics.avoidForwardObstacle(hippo, target, 10.0D);
         if (steerTarget != target) {
-            gliding = false;
-            modeHint = AerialKinematics.MODE_FLAP;
+            double steerMaxY = overCeiling ? Math.min(cruiseMaxY - 2.0D, hippo.getY() - 2.0D) : ceilingY - 1.0D;
+            if (steerTarget.y > steerMaxY) {
+                steerTarget = new Vec3(steerTarget.x, steerMaxY, steerTarget.z);
+            }
+            if (!overCeiling) {
+                gliding = false;
+                modeHint = AerialKinematics.MODE_FLAP;
+            }
         }
 
         double speed = gliding ? 0.58D : 0.50D;
-        double maxVert = gliding ? 0.14D : 0.26D;
+        double maxVert = overCeiling ? 0.34D : (gliding ? 0.14D : 0.26D);
         float turnRate = (outsideMargin || borderTurn) ? 6.5F : (gliding ? 3.8F : 4.8F);
         double accel = (stalled || outsideMargin) ? 0.28D : (gliding ? 0.12D : 0.18D);
         lastVelocity = AerialKinematics.steerFlight(hippo, steerTarget, speed, maxVert, turnRate, accel);
@@ -317,7 +392,8 @@ public final class HippogryphFlightGoal extends Goal {
             double dz = waypoint.z - hippo.getZ();
             double len = Math.hypot(dx, dz);
             if (len > 0.5D) {
-                double boostVy = Mth.clamp((target.y - hippo.getY()) * 0.08D, -0.10D, 0.14D);
+                double maxBoostVy = overCeiling ? -0.06D : (hippo.getY() >= cruiseMaxY ? 0.0D : 0.14D);
+                double boostVy = Mth.clamp((target.y - hippo.getY()) * 0.08D, -0.24D, maxBoostVy);
                 lastVelocity = new Vec3((dx / len) * 0.34D, boostVy, (dz / len) * 0.34D);
                 hippo.setDeltaMovement(lastVelocity);
                 hippo.hasImpulse = true;
@@ -326,12 +402,18 @@ public final class HippogryphFlightGoal extends Goal {
     }
 
     private void tickLanding() {
+        Level level = hippo.level();
+        double ceilingY = maxAltitudeY(level, hippo.getBlockX(), hippo.getBlockZ());
         if (landingPos == null) {
             landingPos = findLandingSpot();
             if (landingPos == null) {
-                if (forceLand) {
-                    modeHint = AerialKinematics.MODE_LANDING;
-                    lastVelocity = AerialKinematics.steerFlight(hippo, hippo.position().add(0.0D, -6.0D, 0.0D), 0.12D, 0.16D, 4.0F, 0.18D);
+                if (forceLand || hippo.getY() > ceilingY) {
+                    modeHint = forceLand ? AerialKinematics.MODE_LANDING : AerialKinematics.MODE_GLIDE;
+                    float rad = hippo.getYRot() * Mth.DEG_TO_RAD;
+                    Vec3 descentTarget = forceLand
+                            ? hippo.position().add(0.0D, -6.0D, 0.0D)
+                            : hippo.position().add(-Mth.sin(rad) * 10.0D, -8.0D, Mth.cos(rad) * 10.0D);
+                    lastVelocity = AerialKinematics.steerFlight(hippo, descentTarget, forceLand ? 0.12D : 0.42D, 0.30D, 4.5F, 0.18D);
                     return;
                 }
                 phase = Phase.CRUISE;
@@ -377,17 +459,18 @@ public final class HippogryphFlightGoal extends Goal {
             }
         }
 
-        boolean landingInvalid = !forceLand && (!WildAirspaceGuard.isTicking(hippo.level(), lx, lz)
+        boolean activelyDescending = hippo.yo - hippo.getY() > 0.06D;
+        boolean landingInvalid = !forceLand && (!WildAirspaceGuard.isTicking(level, lx, lz)
                 || stallTicks >= 24
-                || phaseTicks > 240);
-        if (landingInvalid || phaseTicks > 280) {
+                || (phaseTicks > 240 && (!activelyDescending || phaseTicks > 420)));
+        if (landingInvalid || phaseTicks > 420) {
             landingPos = null;
             phaseTicks = 0;
             stallTicks = 0;
             if (!forceLand) {
                 phase = Phase.CRUISE;
                 flightEndTick = hippo.tickCount + 120;
-                pickCruiseWaypoint(true, !WildAirspaceGuard.hasSafeMargin(hippo.level(), hippo.getX(), hippo.getZ()));
+                pickCruiseWaypoint(true, !WildAirspaceGuard.hasSafeMargin(level, hippo.getX(), hippo.getZ()));
             }
             return;
         }
@@ -399,10 +482,14 @@ public final class HippogryphFlightGoal extends Goal {
         Vec3 approach = new Vec3(lx, targetY, lz);
         if (!flaring) {
             approach = AerialKinematics.avoidForwardObstacle(hippo, approach, 8.0D);
+            double maxApproachY = Math.min(hippo.getY() + 1.0D, ceilingY - 1.0D);
+            if (approach.y > maxApproachY) {
+                approach = new Vec3(approach.x, maxApproachY, approach.z);
+            }
         }
 
         double speed = flaring ? Mth.clamp(horizDist * 0.045D, 0.09D, 0.34D) : 0.48D;
-        double maxVert = flaring ? 0.16D : 0.22D;
+        double maxVert = heightAbove > 18.0D ? 0.34D : (flaring ? 0.16D : 0.24D);
         lastVelocity = AerialKinematics.steerFlight(hippo, approach, speed, maxVert, flaring ? 6.5F : 4.5F, flaring ? 0.22D : 0.15D);
     }
 
@@ -439,8 +526,11 @@ public final class HippogryphFlightGoal extends Goal {
             if (!WildAirspaceGuard.isTicking(level, tx, tz)) {
                 continue;
             }
-            int sy = AerialKinematics.surfaceY(level, Mth.floor(tx), Mth.floor(tz));
-            Vec3 cand = new Vec3(tx, Math.max(hippo.getY() + 10.0D, sy + 14.0D), tz);
+            int txFloor = Mth.floor(tx);
+            int tzFloor = Mth.floor(tz);
+            int sy = AerialKinematics.surfaceY(level, txFloor, tzFloor);
+            double candY = Math.min(Math.max(hippo.getY() + 8.0D, sy + 14.0D), maxCruiseY(level, txFloor, tzFloor));
+            Vec3 cand = new Vec3(tx, candY, tz);
             if (AerialKinematics.isPathClear(level, hippo.getEyePosition().add(0.0D, 1.5D, 0.0D), cand, hippo)) {
                 waypoint = cand;
                 cruiseHeading = tryYaw;
@@ -449,7 +539,13 @@ public final class HippogryphFlightGoal extends Goal {
             }
         }
         float rad = yaw * Mth.DEG_TO_RAD;
-        waypoint = hippo.position().add(-Mth.sin(rad) * 14.0D, 10.0D, Mth.cos(rad) * 14.0D);
+        double fx = hippo.getX() - Mth.sin(rad) * 14.0D;
+        double fz = hippo.getZ() + Mth.cos(rad) * 14.0D;
+        int fxFloor = Mth.floor(fx);
+        int fzFloor = Mth.floor(fz);
+        int sy = AerialKinematics.surfaceY(level, fxFloor, fzFloor);
+        double fallbackY = Math.min(Math.max(hippo.getY() + 8.0D, sy + 14.0D), maxCruiseY(level, fxFloor, fzFloor));
+        waypoint = new Vec3(fx, fallbackY, fz);
         cruiseHeading = yaw;
         waypointTicks = 0;
     }
@@ -499,9 +595,12 @@ public final class HippogryphFlightGoal extends Goal {
                 distances,
                 borderReturn,
                 (tx, tz, ticking) -> {
-                    int surf = AerialKinematics.surfaceY(level, Mth.floor(tx), Mth.floor(tz));
-                    int minY = Math.max(level.getMinBuildHeight() + 12, surf + (gliding ? 14 : 18));
-                    return Mth.clamp(minY + rand.nextDouble() * 11.0D, level.getMinBuildHeight() + 12, level.getMaxBuildHeight() - 12);
+                    int ix = Mth.floor(tx);
+                    int iz = Mth.floor(tz);
+                    int surf = AerialKinematics.surfaceY(level, ix, iz);
+                    double maxY = maxCruiseY(level, ix, iz);
+                    double minY = Math.min(Math.max(level.getMinBuildHeight() + 12.0D, surf + (gliding ? MIN_CRUISE_ALT : 16.0D)), maxY - 2.0D);
+                    return Mth.clamp(minY + rand.nextDouble() * Math.max(1.0D, maxY - minY), minY, maxY);
                 }
         );
 
@@ -514,8 +613,7 @@ public final class HippogryphFlightGoal extends Goal {
 
         double fx = hippo.getX() + Math.cos(baseHeadingRad) * 18.0D;
         double fz = hippo.getZ() + Math.sin(baseHeadingRad) * 18.0D;
-        int surf = AerialKinematics.surfaceY(level, hippo.getBlockX(), hippo.getBlockZ());
-        waypoint = new Vec3(fx, Math.max(hippo.getY() + 2.0D, surf + 18.0D), fz);
+        waypoint = new Vec3(fx, clampCruiseY(level, Mth.floor(fx), Mth.floor(fz), hippo.getY()), fz);
         waypointTicks = 0;
     }
 

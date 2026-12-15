@@ -92,7 +92,7 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
     @Inject(method = "doesWantToLand", at = @At("HEAD"), cancellable = true, remap = false)
     private void draconicimpulse$suppressVanillaDrop(CallbackInfoReturnable<Boolean> cir) {
         EntityHippogryph self = (EntityHippogryph) (Object) this;
-        if (draconicimpulse$isAiHoldingFlight() || draconicimpulse$isWildFreeAirborne(self)) {
+        if (draconicimpulse$isAiControllingFlight() || draconicimpulse$isWildFreeAirborne(self)) {
             cir.setReturnValue(false);
         }
     }
@@ -100,15 +100,17 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
     @Inject(method = "setHovering(Z)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void draconicimpulse$preventWildAirHoverLock(boolean hovering, CallbackInfo ci) {
         EntityHippogryph self = (EntityHippogryph) (Object) this;
-        if (!hovering || ((Entity) self).level().isClientSide) {
+        if (!hovering || ((Entity) self).level().isClientSide || self.isVehicle()) {
             return;
         }
-        if (self.isFlying() && draconicimpulse$isWildFreeAirborne(self)) {
+        BlockPos pos = self.blockPosition();
+        if (draconicimpulse$isAiControllingFlight()
+                || (self.isFlying() && draconicimpulse$isWildFreeAirborne(self))
+                || (!self.isTame() && self.getY() >= HippogryphFlightGoal.maxAltitudeY(((Entity) self).level(), pos.getX(), pos.getZ()) - 2.0D)) {
             ci.cancel();
             return;
         }
-        if (!self.isVehicle()
-                && self.getTarget() == null
+        if (self.getTarget() == null
                 && this.draconicimpulse$flightGoal != null
                 && this.draconicimpulse$flightGoal.isRestingOnGround()) {
             ci.cancel();
@@ -148,13 +150,22 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
             return;
         }
         this.draconicimpulse$takeoffGraceTicks = 0;
-        if (((Entity) self).level().isClientSide || !draconicimpulse$isWildFreeAirborne(self)) {
+        if (((Entity) self).level().isClientSide || self.isVehicle()) {
             return;
         }
-        self.setNoActionTime(0);
-        if (self.isHovering()) {
+        boolean wildAir = draconicimpulse$isWildFreeAirborne(self);
+        boolean aiFlight = draconicimpulse$isAiControllingFlight();
+        BlockPos pos = self.blockPosition();
+        boolean aboveCeiling = !self.isTame()
+                && self.getY() >= HippogryphFlightGoal.maxAltitudeY(((Entity) self).level(), pos.getX(), pos.getZ()) - 2.0D;
+        if (wildAir) {
+            self.setNoActionTime(0);
+        }
+        if (self.isHovering() && (wildAir || aiFlight || aboveCeiling)) {
             self.setHovering(false);
-            self.setFlying(true);
+            if (!self.onGround() && (this.draconicimpulse$flightGoal == null || !this.draconicimpulse$flightGoal.isLanding())) {
+                self.setFlying(true);
+            }
             this.hoverTicks = 0;
         }
     }
@@ -229,13 +240,14 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
                         double heading = WildAirspaceGuard.isHeadingIntoBorder(self, WildAirspaceGuard.HIPPO_LOOKAHEAD)
                                 ? WildAirspaceGuard.computeInteriorCurveHeading(self, WildAirspaceGuard.currentHeadingRad(self))
                                 : WildAirspaceGuard.currentHeadingRad(self);
-                        int surf = AerialKinematics.surfaceY(((Entity) self).level(), self.blockPosition().getX(), self.blockPosition().getZ());
+                        BlockPos pos = self.blockPosition();
+                        double targetY = HippogryphFlightGoal.clampCruiseY(((Entity) self).level(), pos.getX(), pos.getZ(), self.getY());
                         Vec3 nudgeTarget = new Vec3(
                                 self.getX() + Math.cos(heading) * 20.0D,
-                                Math.max(self.getY(), surf + 18.0D),
+                                targetY,
                                 self.getZ() + Math.sin(heading) * 20.0D
                         );
-                        AerialKinematics.steerFlight(self, nudgeTarget, 0.42D, 0.20D, 6.0F, 0.30D);
+                        AerialKinematics.steerFlight(self, nudgeTarget, 0.42D, 0.24D, 6.0F, 0.30D);
                         self.hasImpulse = true;
                         this.draconicimpulse$wildAirStallTicks = 0;
                     }
@@ -244,6 +256,15 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
                 }
             } else {
                 this.draconicimpulse$wildAirStallTicks = 0;
+            }
+
+            if (!ridden && !self.isVehicle() && airborne) {
+                if (HippogryphFlightGoal.enforceWildCeiling(self, self.isHovering())) {
+                    this.hoverTicks = 0;
+                    if (!self.isTame() && !self.isFlying() && self.getTarget() == null) {
+                        self.setFlying(true);
+                    }
+                }
             }
 
             byte nextMode = this.draconicimpulse$kinematics.resolveServerMode(
@@ -305,6 +326,12 @@ public abstract class CeEntityHippogryphMixin implements LightMountFlightAccess,
                 && !LightMounts.isTouchingSolidGround(self)
                 && (this.draconicimpulse$flightGoal == null || !this.draconicimpulse$flightGoal.isLanding())
                 && (self.isFlying() || self.isHovering());
+    }
+
+    @Unique
+    private boolean draconicimpulse$isAiControllingFlight() {
+        return (this.draconicimpulse$flightGoal != null && this.draconicimpulse$flightGoal.isControllingFlight())
+                || (this.draconicimpulse$huntGoal != null && this.draconicimpulse$huntGoal.isControllingFlight());
     }
 
     @Unique

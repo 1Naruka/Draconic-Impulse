@@ -142,7 +142,8 @@ public final class SkyDragonSpawner {
                 kind = fallbackKindByClimate(biome.value(), random);
             }
 
-            TamableAnimal dragon = IafCompat.createWildSkyDragon(level, kind, x, y, z, random);
+            int stage = pickSpawnStage(random);
+            TamableAnimal dragon = IafCompat.createWildSkyDragon(level, kind, stage, x, y, z, random);
             if (dragon != null) {
                 IafCompat.dragon(dragon).iaf$setSkyRoamer(true, false);
                 level.addFreshEntity(dragon);
@@ -250,5 +251,26 @@ public final class SkyDragonSpawner {
             return DragonKind.LIGHTNING;
         }
         return DragonKind.FIRE;
+    }
+
+    private static int pickSpawnStage(RandomSource random) {
+        int w1 = Math.max(0, DraconicImpulseConfig.getSkySpawnStage1Weight());
+        int w2 = Math.max(0, DraconicImpulseConfig.getSkySpawnStage2Weight());
+        int w3 = Math.max(0, DraconicImpulseConfig.getSkySpawnStage3Weight());
+        int w4 = Math.max(0, DraconicImpulseConfig.getSkySpawnStage4Weight());
+        int w5 = Math.max(0, DraconicImpulseConfig.getSkySpawnStage5Weight());
+        int total = w1 + w2 + w3 + w4 + w5;
+        if (total <= 0) {
+            return 3;
+        }
+        int roll = random.nextInt(total);
+        if (roll < w1) return 1;
+        roll -= w1;
+        if (roll < w2) return 2;
+        roll -= w2;
+        if (roll < w3) return 3;
+        roll -= w3;
+        if (roll < w4) return 4;
+        return 5;
     }
 }

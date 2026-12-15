@@ -26,6 +26,8 @@ public final class DraconicImpulseConfig {
     private static volatile int syncedUltimateManaCost = 25000;
     private static volatile double syncedUltimateDamage = 1230.0D;
     private static volatile boolean syncedUltimateEnabled = true;
+    private static volatile boolean syncedUltimateKillsDragon = true;
+    private static volatile double syncedBreathRangeMultiplier = 1.0D;
 
     static {
         ForgeConfigSpec.Builder clientBuilder = new ForgeConfigSpec.Builder();
@@ -44,6 +46,7 @@ public final class DraconicImpulseConfig {
         public final ForgeConfigSpec.BooleanValue enableFree360Flight;
         public final ForgeConfigSpec.BooleanValue enableFirstPersonHeadFollow;
         public final ForgeConfigSpec.DoubleValue cameraRollIntensity;
+        public final ForgeConfigSpec.BooleanValue enableScreenshake;
         public final ForgeConfigSpec.BooleanValue enableSpeedLines;
         public final ForgeConfigSpec.BooleanValue enableWindTrails;
         public final ForgeConfigSpec.BooleanValue enableDragonDownwash;
@@ -82,6 +85,10 @@ public final class DraconicImpulseConfig {
             cameraRollIntensity = builder
                     .comment("Camera roll multiplier during turns, walking, and barrel rolls (0.0 disables).")
                     .defineInRange("cameraRollIntensity", 1.0D, 0.0D, 1.5D);
+
+            enableScreenshake = builder
+                    .comment("Enable camera shake on heavy landings, impacts, fast flight, and spells.")
+                    .define("enableScreenshake", true);
 
             builder.pop().push("visual_effects");
 
@@ -201,13 +208,19 @@ public final class DraconicImpulseConfig {
         public final ForgeConfigSpec.BooleanValue dragonDeathCrashBreaksBlocks;
         public final ForgeConfigSpec.BooleanValue enableDragonBoneDecay;
         public final ForgeConfigSpec.IntValue dragonBoneDecayMinutes;
+        public final ForgeConfigSpec.DoubleValue dragonBreathDamageMultiplier;
+        public final ForgeConfigSpec.DoubleValue dragonBreathRangeMultiplier;
         public final ForgeConfigSpec.BooleanValue enableDragonSpells;
         public final ForgeConfigSpec.DoubleValue dragonSkillDamageMultiplier;
         public final ForgeConfigSpec.DoubleValue dragonSkillManaCostMultiplier;
+        public final ForgeConfigSpec.BooleanValue tamedDragonsCastSpells;
+        public final ForgeConfigSpec.BooleanValue tamedDragonSpellGriefing;
         public final ForgeConfigSpec.BooleanValue enableWildDragonSpells;
         public final ForgeConfigSpec.IntValue wildDragonSpellCooldownSeconds;
         public final ForgeConfigSpec.DoubleValue wildDragonSpellDamageMultiplier;
+        public final ForgeConfigSpec.BooleanValue wildDragonSpellGriefing;
         public final ForgeConfigSpec.BooleanValue enableUltimateSacrificeSpells;
+        public final ForgeConfigSpec.BooleanValue ultimateKillsDragon;
         public final ForgeConfigSpec.IntValue ultimateSpellManaCost;
         public final ForgeConfigSpec.DoubleValue ultimateSpellDamage;
         public final ForgeConfigSpec.DoubleValue supremeTerrainDestructionScale;
@@ -224,6 +237,11 @@ public final class DraconicImpulseConfig {
         public final ForgeConfigSpec.IntValue skyDragonSpawnCheckSeconds;
         public final ForgeConfigSpec.DoubleValue skyDragonSpawnChance;
         public final ForgeConfigSpec.IntValue skyDragonMaxNearby;
+        public final ForgeConfigSpec.IntValue skySpawnStage1Weight;
+        public final ForgeConfigSpec.IntValue skySpawnStage2Weight;
+        public final ForgeConfigSpec.IntValue skySpawnStage3Weight;
+        public final ForgeConfigSpec.IntValue skySpawnStage4Weight;
+        public final ForgeConfigSpec.IntValue skySpawnStage5Weight;
         public final ForgeConfigSpec.IntValue skyDragonCalmReturnSeconds;
         public final ForgeConfigSpec.BooleanValue enableSkyDragonAirFights;
         public final ForgeConfigSpec.BooleanValue skyDragonFightSameType;
@@ -276,6 +294,14 @@ public final class DraconicImpulseConfig {
                     .comment("Minutes before dead dragon corpses and skeletons decay.")
                     .defineInRange("dragonBoneDecayMinutes", 20, 1, 240);
 
+            dragonBreathDamageMultiplier = builder
+                    .comment("Multiplier applied to dragon breath damage (0.0 deals no breath damage).")
+                    .defineInRange("dragonBreathDamageMultiplier", 1.0D, 0.0D, 5.0D);
+
+            dragonBreathRangeMultiplier = builder
+                    .comment("Scales dragon breath reach in blocks; synced with clients.")
+                    .defineInRange("dragonBreathRangeMultiplier", 1.0D, 0.25D, 2.0D);
+
             builder.pop().push("dragon_whistle");
 
             enableAerialWhistleRescue = builder
@@ -300,6 +326,14 @@ public final class DraconicImpulseConfig {
                     .comment("Global mana cost multiplier for dragon spells (0.0 = free).")
                     .defineInRange("dragonSkillManaCostMultiplier", 1.0D, 0.0D, 10.0D);
 
+            tamedDragonsCastSpells = builder
+                    .comment("Lets unpiloted tamed dragons cast Primitive spells in combat when Iron's Spellbooks is installed.")
+                    .define("tamedDragonsCastSpells", false);
+
+            tamedDragonSpellGriefing = builder
+                    .comment("If false, autonomous tamed dragon spells will not ignite fires or alter blocks.")
+                    .define("tamedDragonSpellGriefing", false);
+
             builder.pop().push("wild_dragon_magic");
 
             enableWildDragonSpells = builder
@@ -312,13 +346,21 @@ public final class DraconicImpulseConfig {
 
             wildDragonSpellDamageMultiplier = builder
                     .comment("Damage multiplier for spells cast by wild dragons.")
-                    .defineInRange("wildDragonSpellDamageMultiplier", 0.6D, 0.1D, 2.0D);
+                    .defineInRange("wildDragonSpellDamageMultiplier", 0.6D, 0.0D, 5.0D);
+
+            wildDragonSpellGriefing = builder
+                    .comment("When false, wild dragon spells cannot set blocks on fire or destroy terrain.")
+                    .define("wildDragonSpellGriefing", true);
 
             builder.pop().push("ultimate_sacrifice_spells");
 
             enableUltimateSacrificeSpells = builder
                     .comment("Enable Tier 5 sacrifice ultimates (Draconic Supernova, Eternal Winter, Heaven's Ruin).")
                     .define("enableUltimateSacrificeSpells", true);
+
+            ultimateKillsDragon = builder
+                    .comment("True sacrifices the dragon on cast; false leaves it alive at low health with a long cooldown.")
+                    .define("ultimateKillsDragon", true);
 
             ultimateSpellManaCost = builder
                     .comment("Mana cost to cast a Tier 5 dragon ultimate.")
@@ -388,6 +430,26 @@ public final class DraconicImpulseConfig {
                     .comment("Max sky-roaming dragons allowed near a player.")
                     .defineInRange("skyDragonMaxNearby", 2, 1, 12);
 
+            skySpawnStage1Weight = builder
+                    .comment("Relative weight for Stage 1 sky spawns (0 disables).")
+                    .defineInRange("skySpawnStage1Weight", 0, 0, 10000);
+
+            skySpawnStage2Weight = builder
+                    .comment("Weight for Stage 2 dragons in the sky spawner.")
+                    .defineInRange("skySpawnStage2Weight", 0, 0, 10000);
+
+            skySpawnStage3Weight = builder
+                    .comment("Stage 3 spawn weight; used as fallback if all stage weights are 0.")
+                    .defineInRange("skySpawnStage3Weight", 100, 0, 10000);
+
+            skySpawnStage4Weight = builder
+                    .comment("Relative chance weight for Stage 4 sky dragons.")
+                    .defineInRange("skySpawnStage4Weight", 0, 0, 10000);
+
+            skySpawnStage5Weight = builder
+                    .comment("Weight for Stage 5 dragons spawning in the sky.")
+                    .defineInRange("skySpawnStage5Weight", 0, 0, 10000);
+
             skyDragonCalmReturnSeconds = builder
                     .comment("Idle seconds before a provoked sky dragon returns to cruising altitude.")
                     .defineInRange("skyDragonCalmReturnSeconds", 45, 10, 300);
@@ -421,6 +483,10 @@ public final class DraconicImpulseConfig {
             return 1.0F;
         }
         return CLIENT.cameraRollIntensity.get().floatValue();
+    }
+
+    public static boolean isScreenshakeEnabled() {
+        return !CLIENT_SPEC.isLoaded() || CLIENT.enableScreenshake.get();
     }
 
     public static boolean isSpeedLinesEnabled() {
@@ -551,13 +617,45 @@ public final class DraconicImpulseConfig {
         return COMMON.wildDragonSpellDamageMultiplier.get().floatValue();
     }
 
+    public static boolean isWildDragonSpellGriefingEnabled() {
+        return !COMMON_SPEC.isLoaded() || COMMON.wildDragonSpellGriefing.get();
+    }
+
+    public static boolean isTamedDragonsCastSpellsEnabled() {
+        return isDragonSpellsEnabled() && COMMON_SPEC.isLoaded() && COMMON.tamedDragonsCastSpells.get();
+    }
+
+    public static boolean isTamedDragonSpellGriefingEnabled() {
+        return COMMON_SPEC.isLoaded() && COMMON.tamedDragonSpellGriefing.get();
+    }
+
+    public static float getDragonBreathDamageMultiplier() {
+        if (!COMMON_SPEC.isLoaded()) {
+            return 1.0F;
+        }
+        return COMMON.dragonBreathDamageMultiplier.get().floatValue();
+    }
+
+    public static double getDragonBreathRangeMultiplier() {
+        if (useSyncedClientValues()) {
+            return syncedBreathRangeMultiplier;
+        }
+        return COMMON_SPEC.isLoaded() ? COMMON.dragonBreathRangeMultiplier.get() : 1.0D;
+    }
+
+    public static double getDragonBreathRangeMultiplierRaw() {
+        return COMMON_SPEC.isLoaded() ? COMMON.dragonBreathRangeMultiplier.get() : 1.0D;
+    }
+
     public static void applySyncedServerConfig(
             boolean dragonSpellsEnabled,
             double damageMultiplier,
             double manaCostMultiplier,
             int ultimateManaCost,
             double ultimateDamage,
-            boolean ultimateEnabled
+            boolean ultimateEnabled,
+            boolean ultimateKillsDragon,
+            double breathRangeMultiplier
     ) {
         syncedDragonSpellsEnabled = dragonSpellsEnabled;
         syncedDamageMultiplier = damageMultiplier;
@@ -565,6 +663,8 @@ public final class DraconicImpulseConfig {
         syncedUltimateManaCost = ultimateManaCost;
         syncedUltimateDamage = ultimateDamage;
         syncedUltimateEnabled = ultimateEnabled;
+        syncedUltimateKillsDragon = ultimateKillsDragon;
+        syncedBreathRangeMultiplier = breathRangeMultiplier;
         hasSyncedServerConfig = true;
     }
 
@@ -610,6 +710,17 @@ public final class DraconicImpulseConfig {
 
     public static boolean isUltimateSacrificeSpellsEnabledRaw() {
         return !COMMON_SPEC.isLoaded() || COMMON.enableUltimateSacrificeSpells.get();
+    }
+
+    public static boolean isUltimateKillsDragonEnabled() {
+        if (useSyncedClientValues()) {
+            return syncedUltimateKillsDragon;
+        }
+        return !COMMON_SPEC.isLoaded() || COMMON.ultimateKillsDragon.get();
+    }
+
+    public static boolean isUltimateKillsDragonEnabledRaw() {
+        return !COMMON_SPEC.isLoaded() || COMMON.ultimateKillsDragon.get();
     }
 
     public static int getUltimateSpellManaCost() {
@@ -744,6 +855,26 @@ public final class DraconicImpulseConfig {
 
     public static int getSkyDragonMaxNearby() {
         return COMMON_SPEC.isLoaded() ? COMMON.skyDragonMaxNearby.get() : 2;
+    }
+
+    public static int getSkySpawnStage1Weight() {
+        return COMMON_SPEC.isLoaded() ? COMMON.skySpawnStage1Weight.get() : 0;
+    }
+
+    public static int getSkySpawnStage2Weight() {
+        return COMMON_SPEC.isLoaded() ? COMMON.skySpawnStage2Weight.get() : 0;
+    }
+
+    public static int getSkySpawnStage3Weight() {
+        return COMMON_SPEC.isLoaded() ? COMMON.skySpawnStage3Weight.get() : 100;
+    }
+
+    public static int getSkySpawnStage4Weight() {
+        return COMMON_SPEC.isLoaded() ? COMMON.skySpawnStage4Weight.get() : 0;
+    }
+
+    public static int getSkySpawnStage5Weight() {
+        return COMMON_SPEC.isLoaded() ? COMMON.skySpawnStage5Weight.get() : 0;
     }
 
     public static boolean isSkyDragonAirFightsEnabled() {

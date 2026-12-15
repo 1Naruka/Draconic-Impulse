@@ -2,6 +2,7 @@ package com.draconicimpulse.compat.iaf.ce;
 
 import com.draconicimpulse.compat.iaf.DragonKind;
 import com.draconicimpulse.compat.iaf.IafAdapter;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.iafenvoy.iceandfire.StaticVariables;
 import com.iafenvoy.iceandfire.api.IafEvents;
 import com.iafenvoy.iceandfire.data.DragonColor;
@@ -161,6 +162,7 @@ public final class CeIafAdapter implements IafAdapter {
     public TamableAnimal createWildSkyDragon(
             ServerLevel level,
             DragonKind kind,
+            int stage,
             double x,
             double y,
             double z,
@@ -175,7 +177,7 @@ public final class CeIafAdapter implements IafAdapter {
         if (dragon == null) {
             return null;
         }
-        int age = 50 + random.nextInt(25);
+        int age = IafCompat.rollAgeForStage(stage, random);
         dragon.setGender(random.nextBoolean());
         dragon.growDragon(age);
         dragon.setAgingDisabled(true);

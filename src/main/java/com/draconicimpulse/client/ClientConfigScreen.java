@@ -53,6 +53,7 @@ public final class ClientConfigScreen extends Screen {
         this.optionList.addToggle("enableFree360Flight", c.enableFree360Flight);
         this.optionList.addToggle("enableFirstPersonHeadFollow", c.enableFirstPersonHeadFollow);
         this.optionList.addDoubleSlider("cameraRollIntensity", c.cameraRollIntensity, 0.0D, 1.5D, 0.05D);
+        this.optionList.addToggle("enableScreenshake", c.enableScreenshake);
 
         this.optionList.addSection("visual_effects");
         this.optionList.addToggle("enableSpeedLines", c.enableSpeedLines);
@@ -108,6 +109,7 @@ public final class ClientConfigScreen extends Screen {
         c.enableFree360Flight.set(c.enableFree360Flight.getDefault());
         c.enableFirstPersonHeadFollow.set(c.enableFirstPersonHeadFollow.getDefault());
         c.cameraRollIntensity.set(c.cameraRollIntensity.getDefault());
+        c.enableScreenshake.set(c.enableScreenshake.getDefault());
         c.enableSpeedLines.set(c.enableSpeedLines.getDefault());
         c.enableWindTrails.set(c.enableWindTrails.getDefault());
         c.enableDragonDownwash.set(c.enableDragonDownwash.getDefault());

@@ -16,7 +16,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -30,6 +33,10 @@ import java.util.UUID;
 
 public abstract class AbstractUltimateDragonSpell extends AbstractPrimitiveDragonSpell {
     public static final double ULTIMATE_RADIUS = 76.0D;
+    private static final String TAG_ULTIMATE_COOLDOWN_UNTIL = "di_ultimate_cd_until";
+    private static final int NON_LETHAL_COOLDOWN_TICKS = 6000;
+    private static final float NON_LETHAL_HP_RATIO = 0.20F;
+    private static final int NON_LETHAL_WEAKNESS_TICKS = 400;
 
     @Override
     public int getRequiredTier() {
@@ -55,6 +62,14 @@ public abstract class AbstractUltimateDragonSpell extends AbstractPrimitiveDrago
         return Math.max(1, (int) Math.round(DraconicImpulseConfig.getUltimateSpellManaCost() * mult));
     }
 
+    @Override
+    public int getSpellCooldown() {
+        int base = super.getSpellCooldown();
+        return DraconicImpulseConfig.isUltimateKillsDragonEnabled()
+                ? base
+                : Math.max(base, NON_LETHAL_COOLDOWN_TICKS);
+    }
+
     public float getUltimateDamage() {
         return DraconicImpulseConfig.getUltimateSpellDamage()
                 * DraconicImpulseConfig.getDragonSkillDamageMultiplier();
@@ -62,10 +77,13 @@ public abstract class AbstractUltimateDragonSpell extends AbstractPrimitiveDrago
 
     @Override
     public List<MutableComponent> getUniqueInfo(int spellLevel, LivingEntity caster) {
+        MutableComponent costLine = DraconicImpulseConfig.isUltimateKillsDragonEnabled()
+                ? Component.translatable("ui.draconicimpulse.ultimate_sacrifice_cost").withStyle(ChatFormatting.RED)
+                : Component.translatable("ui.draconicimpulse.ultimate_nonlethal_cost").withStyle(ChatFormatting.GOLD);
         return List.of(
                 Component.translatable("ui.irons_spellbooks.damage", Utils.stringTruncation(getUltimateDamage(), 1)),
                 Component.translatable("ui.draconicimpulse.element", getRequiredElement().getDisplayName()),
-                Component.translatable("ui.draconicimpulse.ultimate_sacrifice_cost").withStyle(ChatFormatting.RED)
+                costLine
         );
     }
 
@@ -108,6 +126,20 @@ public abstract class AbstractUltimateDragonSpell extends AbstractPrimitiveDrago
         if (dragon instanceof DragonSacrificeAccess sac && sac.draconicimpulse$isSacrificing()) {
             return false;
         }
+        if (!DraconicImpulseConfig.isUltimateKillsDragonEnabled() && !level.isClientSide) {
+            long remaining = getRemainingDragonCooldownTicks(dragon, level.getGameTime());
+            if (remaining > 0L) {
+                if (player instanceof ServerPlayer serverPlayer) {
+                    long seconds = (remaining + 19L) / 20L;
+                    serverPlayer.displayClientMessage(
+                            Component.translatable("ui.draconicimpulse.cast_error_ultimate_cooldown", seconds)
+                                    .withStyle(ChatFormatting.RED),
+                            true
+                    );
+                }
+                return false;
+            }
+        }
         return super.checkPreCastConditions(level, spellLevel, entity, playerMagicData);
     }
 
@@ -123,9 +155,32 @@ public abstract class AbstractUltimateDragonSpell extends AbstractPrimitiveDrago
 
     protected static void startDragonSacrifice(TamableAnimal dragon, Player owner) {
         LightningSpells.cancelOvercharge(dragon.getUUID());
-        if (dragon instanceof DragonSacrificeAccess sac) {
-            sac.draconicimpulse$beginSacrifice(owner);
+        if (DraconicImpulseConfig.isUltimateKillsDragonEnabled()) {
+            if (dragon instanceof DragonSacrificeAccess sac) {
+                sac.draconicimpulse$beginSacrifice(owner);
+            }
+            return;
         }
+        float maxHp = dragon.getMaxHealth();
+        float floorHp = Math.min(maxHp, Math.max(1.0F, maxHp * NON_LETHAL_HP_RATIO));
+        if (dragon.getHealth() > floorHp) {
+            dragon.setHealth(floorHp);
+        }
+        dragon.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, NON_LETHAL_WEAKNESS_TICKS, 1, false, true, true));
+        dragon.getPersistentData().putLong(TAG_ULTIMATE_COOLDOWN_UNTIL, dragon.level().getGameTime() + NON_LETHAL_COOLDOWN_TICKS);
+    }
+
+    private static long getRemainingDragonCooldownTicks(TamableAnimal dragon, long now) {
+        long until = dragon.getPersistentData().getLong(TAG_ULTIMATE_COOLDOWN_UNTIL);
+        if (until <= now) {
+            return 0L;
+        }
+        long remaining = until - now;
+        if (remaining > NON_LETHAL_COOLDOWN_TICKS) {
+            dragon.getPersistentData().putLong(TAG_ULTIMATE_COOLDOWN_UNTIL, now + NON_LETHAL_COOLDOWN_TICKS);
+            return NON_LETHAL_COOLDOWN_TICKS;
+        }
+        return remaining;
     }
 
     protected static Vec3 resolveGroundCenter(ServerLevel level, TamableAnimal dragon) {

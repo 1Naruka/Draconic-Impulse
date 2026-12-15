@@ -1,5 +1,6 @@
 package com.draconicimpulse.entity;
 
+import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.DragonKind;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
@@ -35,15 +36,18 @@ public final class DragonBreathMath {
 
     public static double getBreathRange(int stage, float scale) {
         int clampedStage = Mth.clamp(stage, 1, 5);
+        double base;
         if (clampedStage >= 5) {
-            return MAX_BREATH_RANGE;
+            base = MAX_BREATH_RANGE;
+        } else {
+            int idx = clampedStage - 1;
+            float minScale = STAGE_SCALE_BOUNDS[idx];
+            float maxScale = STAGE_SCALE_BOUNDS[idx + 1];
+            float progress = Mth.clamp((scale - minScale) / (maxScale - minScale), 0.0F, 1.0F);
+            double frac = Mth.lerp(progress, STAGE_RANGE_FRACTIONS[idx], STAGE_RANGE_FRACTIONS[idx + 1]);
+            base = Mth.clamp(MAX_BREATH_RANGE * frac, MIN_BREATH_RANGE, MAX_BREATH_RANGE);
         }
-        int idx = clampedStage - 1;
-        float minScale = STAGE_SCALE_BOUNDS[idx];
-        float maxScale = STAGE_SCALE_BOUNDS[idx + 1];
-        float progress = Mth.clamp((scale - minScale) / (maxScale - minScale), 0.0F, 1.0F);
-        double frac = Mth.lerp(progress, STAGE_RANGE_FRACTIONS[idx], STAGE_RANGE_FRACTIONS[idx + 1]);
-        return Mth.clamp(MAX_BREATH_RANGE * frac, MIN_BREATH_RANGE, MAX_BREATH_RANGE);
+        return base * DraconicImpulseConfig.getDragonBreathRangeMultiplier();
     }
 
     public record BreathRay(Vec3 start, Vec3 end, Vec3 dir, float scale, boolean hitBlock, Vec3 hitNormal) {

@@ -162,9 +162,18 @@ public final class HippogryphHuntDiveGoal extends Goal {
         double dirZ = horizDist > 0.2D ? dz / horizDist : Mth.cos(hippo.getYRot() * Mth.DEG_TO_RAD);
 
         double vantageDist = 14.0D;
-        double desiredY = Math.max(target.getY() + 12.0D, AerialKinematics.surfaceY(hippo.level(), target.getBlockX(), target.getBlockZ()) + 10.0D);
-        Vec3 vantage = new Vec3(target.getX() + dirX * vantageDist, desiredY, target.getZ() + dirZ * vantageDist);
+        double vx = target.getX() + dirX * vantageDist;
+        double vz = target.getZ() + dirZ * vantageDist;
+        double ceilingY = HippogryphFlightGoal.maxAltitudeY(hippo.level(), Mth.floor(vx), Mth.floor(vz));
+        double desiredY = Math.min(
+                Math.max(target.getY() + 12.0D, AerialKinematics.surfaceY(hippo.level(), target.getBlockX(), target.getBlockZ()) + 10.0D),
+                ceilingY - 1.0D
+        );
+        Vec3 vantage = new Vec3(vx, desiredY, vz);
         Vec3 steer = AerialKinematics.avoidForwardObstacle(hippo, vantage, 8.0D);
+        if (steer.y > ceilingY - 1.0D) {
+            steer = new Vec3(steer.x, ceilingY - 1.0D, steer.z);
+        }
         lastVelocity = AerialKinematics.steerFlight(hippo, steer, 0.56D, 0.32D, 6.5F, 0.20D);
 
         boolean highEnough = hippo.getY() >= target.getY() + 8.5D;
@@ -217,8 +226,14 @@ public final class HippogryphHuntDiveGoal extends Goal {
     private void tickPullOut(@Nullable LivingEntity target) {
         modeHint = AerialKinematics.MODE_FLAP;
         float rad = pullOutYaw * Mth.DEG_TO_RAD;
-        Vec3 climbTarget = hippo.position().add(-Mth.sin(rad) * 18.0D, 10.0D, Mth.cos(rad) * 18.0D);
+        double tx = hippo.getX() - Mth.sin(rad) * 18.0D;
+        double tz = hippo.getZ() + Mth.cos(rad) * 18.0D;
+        double ceilingY = HippogryphFlightGoal.maxAltitudeY(hippo.level(), Mth.floor(tx), Mth.floor(tz));
+        Vec3 climbTarget = new Vec3(tx, Math.min(hippo.getY() + 10.0D, ceilingY - 2.0D), tz);
         Vec3 steer = AerialKinematics.avoidForwardObstacle(hippo, climbTarget, 9.0D);
+        if (steer.y > ceilingY - 1.0D) {
+            steer = new Vec3(steer.x, ceilingY - 1.0D, steer.z);
+        }
         lastVelocity = AerialKinematics.steerFlight(hippo, steer, 0.54D, 0.30D, 5.5F, 0.20D);
 
         if (phaseTicks >= 32) {

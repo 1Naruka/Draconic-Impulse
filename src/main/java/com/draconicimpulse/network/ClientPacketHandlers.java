@@ -83,7 +83,9 @@ public final class ClientPacketHandlers {
                 msg.manaCostMultiplier,
                 msg.ultimateManaCost,
                 msg.ultimateDamage,
-                msg.ultimateEnabled
+                msg.ultimateEnabled,
+                msg.ultimateKillsDragon,
+                msg.breathRangeMultiplier
         );
     }
 
