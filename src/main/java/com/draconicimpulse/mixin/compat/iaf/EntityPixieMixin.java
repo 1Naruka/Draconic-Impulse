@@ -4,16 +4,18 @@ import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafPixie;
 import com.draconicimpulse.entity.PixieMotionAccess;
 import com.draconicimpulse.particle.ModParticles;
+
 import com.github.alexthe666.iceandfire.CommonProxy;
 import com.github.alexthe666.iceandfire.entity.EntityPixie;
 import com.github.alexthe666.iceandfire.enums.EnumParticles;
-import net.minecraft.util.Mth;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.util.Mth;
 
 @Mixin(EntityPixie.class)
 public abstract class EntityPixieMixin implements PixieMotionAccess, IafPixie {

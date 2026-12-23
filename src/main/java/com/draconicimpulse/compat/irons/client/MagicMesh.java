@@ -2,15 +2,17 @@ package com.draconicimpulse.compat.irons.client;
 
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.client.DraconicRenderTypes;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 
 public final class MagicMesh {
     public static final float DOUBLE_FACE_EPS = 0.004F;
@@ -85,11 +87,6 @@ public final class MagicMesh {
         };
     }
 
-    public static float smoothstep(float t) {
-        float c = Mth.clamp(t, 0.0F, 1.0F);
-        return c * c * (3.0F - 2.0F * c);
-    }
-
     public static float easeOutCubic(float t) {
         float inv = 1.0F - Mth.clamp(t, 0.0F, 1.0F);
         return 1.0F - inv * inv * inv;
@@ -111,14 +108,6 @@ public final class MagicMesh {
 
     public static float hash01(int seed, int salt) {
         return hashSigned(seed, salt) * 0.5F + 0.5F;
-    }
-
-    public static void emitVertex(
-            VertexConsumer buf, Matrix4f matrix, Matrix3f normalMatrix,
-            float x, float y, float z, float r, float g, float b, float a,
-            float u, float v, float nx, float ny, float nz
-    ) {
-        DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix, x, y, z, r, g, b, a, u, v, nx, ny, nz, MAGIC_SHADER_BLOOM);
     }
 
     private static void emitAnyVertex(

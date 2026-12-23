@@ -1,6 +1,7 @@
 package com.draconicimpulse.network;
 
 import com.draconicimpulse.DraconicImpulse;
+
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;

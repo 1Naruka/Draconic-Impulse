@@ -2,16 +2,18 @@ package com.draconicimpulse.mixin.compat.iafce.client;
 
 import com.draconicimpulse.client.animation.TrollAttackAnimator;
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+
 import com.iafenvoy.iceandfire.entity.EntityTroll;
 import com.iafenvoy.iceandfire.render.model.ModelTroll;
 import com.iafenvoy.uranus.animation.Animation;
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
 
 @Mixin(ModelTroll.class)
 public abstract class CeModelTrollMixin {

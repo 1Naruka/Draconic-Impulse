@@ -1,12 +1,14 @@
 package com.draconicimpulse.entity;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec3;
+
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 public final class DragonMath {
     // Matches RenderDragonBaseMixin spine rotation pivot (-0.73F * scale).
@@ -173,6 +175,15 @@ public final class DragonMath {
         return DragonSpellOrigin.computeMouthPos(dragon, aimDir, partialTick);
     }
 
+    public static float smoothstep(float x) {
+        float c = Mth.clamp(x, 0.0F, 1.0F);
+        return c * c * (3.0F - 2.0F * c);
+    }
+
+    public static float smoothstep(float edge0, float edge1, float x) {
+        return smoothstep((x - edge0) / (edge1 - edge0));
+    }
+
     // IaF prevAnimationProgresses indices: 0 = sitProgress, 2 = hoverProgress, 3 = flyProgress.
     public static float computeInterpolatedAirBlend(TamableAnimal dragon, float partialTick) {
         float curHover = IafCompat.dragon(dragon).iaf$getHoverProgress();
@@ -183,13 +194,12 @@ public final class DragonMath {
         if (dragon instanceof DragonFlightAnimAccess anim) {
             raw = Math.max(raw, Mth.clamp(anim.draconicimpulse$getInterpolatedAirBlend(partialTick), 0.0F, 1.0F));
         }
-        return raw * raw * (3.0F - 2.0F * raw);
+        return smoothstep(raw);
     }
 
     public static float computeInterpolatedSitBlend(TamableAnimal dragon, float partialTick) {
         float curSit = IafCompat.dragon(dragon).iaf$getSitProgress();
         float sitProg = Mth.lerp(partialTick, IafCompat.dragon(dragon).iaf$getPrevAnimProgress(0, curSit), curSit);
-        float raw = Mth.clamp(sitProg / 20.0F, 0.0F, 1.0F);
-        return raw * raw * (3.0F - 2.0F * raw);
+        return smoothstep(sitProg / 20.0F);
     }
 }

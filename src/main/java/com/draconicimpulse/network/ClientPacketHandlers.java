@@ -1,15 +1,17 @@
 package com.draconicimpulse.network;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.client.DragonBreathVfxRenderer;
 import com.draconicimpulse.client.DragonCameraDynamics;
 import com.draconicimpulse.client.DragonWindTrailRenderer;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.DragonDeathCrashAccess;
 import com.draconicimpulse.entity.DragonPlatformAccess;
 import com.draconicimpulse.entity.DragonRescueAccess;
 import com.draconicimpulse.entity.DragonSacrificeAccess;
+
+import org.joml.Vector3f;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -19,10 +21,10 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 public final class ClientPacketHandlers {
     private ClientPacketHandlers() {

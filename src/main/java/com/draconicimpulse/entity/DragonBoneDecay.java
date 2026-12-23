@@ -3,6 +3,9 @@ package com.draconicimpulse.entity;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
+
+import org.joml.Vector3f;
+
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -10,7 +13,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
-import org.joml.Vector3f;
 
 public final class DragonBoneDecay {
     public static final String NBT_KEY = "di_bone_decay_ticks";

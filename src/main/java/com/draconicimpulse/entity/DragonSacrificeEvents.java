@@ -1,8 +1,10 @@
 package com.draconicimpulse.entity;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
+
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraftforge.event.entity.EntityMountEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -27,6 +29,13 @@ public final class DragonSacrificeEvents {
         if (IafCompat.asDragonObj(event.getEntity()) instanceof TamableAnimal dragon
                 && dragon instanceof DragonSacrificeAccess sac
                 && sac.draconicimpulse$isSacrificing()) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onEntityMount(EntityMountEvent event) {
+        if (event.isMounting() && DragonSacrificeAccess.isSacrificing(event.getEntityBeingMounted())) {
             event.setCanceled(true);
         }
     }

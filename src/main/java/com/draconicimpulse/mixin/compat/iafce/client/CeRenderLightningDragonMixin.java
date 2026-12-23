@@ -3,11 +3,12 @@ package com.draconicimpulse.mixin.compat.iafce.client;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.render.entity.RenderLightningDragon;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.renderer.MultiBufferSource;
 
 @Mixin(RenderLightningDragon.class)
 public abstract class CeRenderLightningDragonMixin {

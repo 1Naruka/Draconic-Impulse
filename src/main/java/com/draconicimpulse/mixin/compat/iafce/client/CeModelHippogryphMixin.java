@@ -3,6 +3,7 @@ package com.draconicimpulse.mixin.compat.iafce.client;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.client.animation.HippogryphAnimator;
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+
 import com.iafenvoy.iceandfire.entity.EntityHippogryph;
 import com.iafenvoy.iceandfire.render.model.ModelHippogryph;
 import org.spongepowered.asm.mixin.Mixin;

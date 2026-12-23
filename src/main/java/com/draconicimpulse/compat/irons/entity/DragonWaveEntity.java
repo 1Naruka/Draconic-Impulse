@@ -1,10 +1,13 @@
 package com.draconicimpulse.compat.irons.entity;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
+import com.draconicimpulse.entity.DragonMagicCircleEntity;
 import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonSpellOrigin;
-import com.draconicimpulse.entity.DragonMagicCircleEntity;
+
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -14,6 +17,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -22,8 +26,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkHooks;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
 
@@ -320,7 +322,7 @@ public class DragonWaveEntity extends Entity {
     public float raycastLength(TamableAnimal dragon, Vec3 origin, Vec3 aim) {
         double range = Math.max(2.0D, getTravelDist());
         Vec3 rayEnd = origin.add(aim.scale(range));
-        Player pilot = findDragonPilot(dragon);
+        Player pilot = DragonSpellOrigin.findDragonPilot(dragon);
         BlockHitResult hit = this.level().clip(new ClipContext(
                 origin, rayEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
                 pilot != null ? pilot : dragon
@@ -329,19 +331,6 @@ public class DragonWaveEntity extends Entity {
             return (float) Math.max(0.8D, origin.distanceTo(hit.getLocation()));
         }
         return (float) range;
-    }
-
-    @Nullable
-    private static Player findDragonPilot(TamableAnimal dragon) {
-        if (dragon.getControllingPassenger() instanceof Player p) {
-            return p;
-        }
-        for (Entity passenger : dragon.getPassengers()) {
-            if (passenger instanceof Player p) {
-                return p;
-            }
-        }
-        return null;
     }
 
     @Override

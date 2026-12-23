@@ -5,18 +5,21 @@ import com.draconicimpulse.client.DragonClientEffects;
 import com.draconicimpulse.client.DragonPostVfxRenderer;
 import com.draconicimpulse.client.ShaderCompat;
 import com.draconicimpulse.compat.irons.entity.DragonUltimateEntity;
+import com.draconicimpulse.entity.DragonMath;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity> {
     public DragonUltimateRenderer(EntityRendererProvider.Context context) {
@@ -157,7 +160,7 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
         int seed = entity.getVisualSeed();
 
         float openT = MagicMesh.easeOutCubic(Mth.clamp(age / 20.0F, 0.0F, 1.0F));
-        float endFade = MagicMesh.smoothstep(Mth.clamp((duration - age) / 32.0F, 0.0F, 1.0F));
+        float endFade = DragonMath.smoothstep(Mth.clamp((duration - age) / 32.0F, 0.0F, 1.0F));
         if (endFade <= 0.008F) {
             return;
         }
@@ -190,8 +193,8 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
                     sy + Mth.cos(age * 6.3F) * jitter,
                     sz + Mth.sin(age * 4.9F + 1.2F) * jitter
             );
-            float starAlpha = MagicMesh.smoothstep(Mth.clamp(age / 6.0F, 0.0F, 1.0F))
-                    * MagicMesh.smoothstep(Mth.clamp((63.0F - age) / 3.0F, 0.0F, 1.0F));
+            float starAlpha = DragonMath.smoothstep(Mth.clamp(age / 6.0F, 0.0F, 1.0F))
+                    * DragonMath.smoothstep(Mth.clamp((63.0F - age) / 3.0F, 0.0F, 1.0F));
 
             PoseStack.Pose rootPose = poseStack.last();
             Matrix4f mat = rootPose.pose();
@@ -250,8 +253,8 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
             float blastAge = age - 60.0F;
             float blastT = Mth.clamp(blastAge / 128.0F, 0.0F, 1.0F);
             float expand = MagicMesh.easeOutCubic(Mth.clamp(blastAge / 30.0F, 0.0F, 1.0F));
-            float sphereFade = MagicMesh.smoothstep(Mth.clamp(blastAge / 3.0F, 0.0F, 1.0F))
-                    * MagicMesh.smoothstep(Mth.clamp((132.0F - blastAge) / 40.0F, 0.0F, 1.0F));
+            float sphereFade = DragonMath.smoothstep(Mth.clamp(blastAge / 3.0F, 0.0F, 1.0F))
+                    * DragonMath.smoothstep(Mth.clamp((132.0F - blastAge) / 40.0F, 0.0F, 1.0F));
 
             if (sphereFade > 0.008F) {
                 poseStack.pushPose();
@@ -288,7 +291,7 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
                     poseStack.popPose();
                 }
 
-                float flareFade = MagicMesh.smoothstep(Mth.clamp((48.0F - blastAge) / 28.0F, 0.0F, 1.0F));
+                float flareFade = DragonMath.smoothstep(Mth.clamp((48.0F - blastAge) / 28.0F, 0.0F, 1.0F));
                 if (flareFade > 0.01F) {
                     ResourceLocation lanceTex = MagicMesh.frame(MagicMesh.TEX_LANCE_FIRE, blastAge, 1.5F, 0);
                     VertexConsumer lanceBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(lanceTex));
@@ -315,8 +318,8 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
                     continue;
                 }
                 float pIn = MagicMesh.easeOutCubic(Mth.clamp(pAge / 10.0F, 0.0F, 1.0F));
-                float pOut = MagicMesh.smoothstep(Mth.clamp((duration - age) / 28.0F, 0.0F, 1.0F));
-                float pAlpha = MagicMesh.smoothstep(Mth.clamp(pAge / 5.0F, 0.0F, 1.0F)) * pOut;
+                float pOut = DragonMath.smoothstep(Mth.clamp((duration - age) / 28.0F, 0.0F, 1.0F));
+                float pAlpha = DragonMath.smoothstep(Mth.clamp(pAge / 5.0F, 0.0F, 1.0F)) * pOut;
                 if (pAlpha <= 0.008F) {
                     continue;
                 }
@@ -367,7 +370,7 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
         float skyH = entity.getSkyHeight();
         int seed = entity.getVisualSeed();
         float openT = MagicMesh.easeOutCubic(Mth.clamp(age / 20.0F, 0.0F, 1.0F));
-        float endFade = MagicMesh.smoothstep(Mth.clamp((duration - age) / 34.0F, 0.0F, 1.0F));
+        float endFade = DragonMath.smoothstep(Mth.clamp((duration - age) / 34.0F, 0.0F, 1.0F));
         if (endFade <= 0.05F) {
             return;
         }
@@ -394,7 +397,7 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
             float scale = 0.25F + 0.75F * MagicMesh.easeOutBack(formT);
             float fallT = Mth.clamp((age - 42.0F) / 16.0F, 0.0F, 1.0F);
             float glacierY = Mth.lerp(fallT * fallT, skyH, 2.5F);
-            float shatter = MagicMesh.smoothstep(Mth.clamp((64.0F - age) / 6.0F, 0.0F, 1.0F));
+            float shatter = DragonMath.smoothstep(Mth.clamp((64.0F - age) / 6.0F, 0.0F, 1.0F));
             float gRad = 11.4F * rScale * scale * shatter;
             if (gRad < 0.2F) {
                 return;
@@ -443,7 +446,7 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
         float rScale = Mth.clamp(radius / 45.0F, 1.0F, 2.2F);
         float skyH = entity.getSkyHeight();
         float openT = MagicMesh.easeOutCubic(Mth.clamp(age / 20.0F, 0.0F, 1.0F));
-        float endFade = MagicMesh.smoothstep(Mth.clamp((duration - age) / 34.0F, 0.0F, 1.0F));
+        float endFade = DragonMath.smoothstep(Mth.clamp((duration - age) / 34.0F, 0.0F, 1.0F));
         if (endFade <= 0.008F) {
             return;
         }
@@ -490,7 +493,7 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
         if (age >= 42.0F && age < 64.0F) {
             float fallT = Mth.clamp((age - 42.0F) / 16.0F, 0.0F, 1.0F);
             float glacierY = Mth.lerp(fallT * fallT, skyH, 2.5F);
-            float gAlpha = MagicMesh.smoothstep(Mth.clamp((64.0F - age) / 6.0F, 0.0F, 1.0F));
+            float gAlpha = DragonMath.smoothstep(Mth.clamp((64.0F - age) / 6.0F, 0.0F, 1.0F));
             float gRad = 11.4F * rScale;
             poseStack.pushPose();
             poseStack.translate(0.0D, glacierY, 0.0D);
@@ -504,8 +507,8 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
         if (age >= 58.0F) {
             float impAge = age - 58.0F;
             float domeExpand = MagicMesh.easeOutCubic(Mth.clamp(impAge / 26.0F, 0.0F, 1.0F));
-            float domeFade = MagicMesh.smoothstep(Mth.clamp(impAge / 4.0F, 0.0F, 1.0F))
-                    * MagicMesh.smoothstep(Mth.clamp((duration - age) / 34.0F, 0.0F, 1.0F));
+            float domeFade = DragonMath.smoothstep(Mth.clamp(impAge / 4.0F, 0.0F, 1.0F))
+                    * DragonMath.smoothstep(Mth.clamp((duration - age) / 34.0F, 0.0F, 1.0F));
 
             if (domeFade > 0.008F) {
                 float curR = Mth.lerp(domeExpand, 4.5F, radius);
@@ -523,8 +526,8 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
                     }
                     float wt = wAge / 44.0F;
                     float wR = Mth.lerp(MagicMesh.easeOutCubic(wt), 5.0F, radius * 1.14F);
-                    float wAlpha = MagicMesh.smoothstep(Mth.clamp(wt * 6.0F, 0.0F, 1.0F))
-                            * MagicMesh.smoothstep(1.0F - wt) * 0.92F;
+                    float wAlpha = DragonMath.smoothstep(Mth.clamp(wt * 6.0F, 0.0F, 1.0F))
+                            * DragonMath.smoothstep(1.0F - wt) * 0.92F;
                     MagicMesh.emitFlatXZ(poseStack, ringBuf, wR, 1.2F + w * 0.85F, wAge * (w % 2 == 0 ? 5.0F : -6.0F),
                             0.72F, 0.96F, 1.00F, wAlpha);
                 }
@@ -539,8 +542,8 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
             return;
         }
         float chargeT = Mth.clamp((age - 6.0F) / 58.0F, 0.0F, 1.0F);
-        float fade = MagicMesh.smoothstep(Mth.clamp((age - 6.0F) / 6.0F, 0.0F, 1.0F))
-                * MagicMesh.smoothstep(Mth.clamp((68.0F - age) / 4.0F, 0.0F, 1.0F));
+        float fade = DragonMath.smoothstep(Mth.clamp((age - 6.0F) / 6.0F, 0.0F, 1.0F))
+                * DragonMath.smoothstep(Mth.clamp((68.0F - age) / 4.0F, 0.0F, 1.0F));
         float orbR = (1.1F + 3.6F * chargeT) * fade;
         if (orbR < 0.15F) {
             return;
@@ -578,7 +581,7 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
         int seed = entity.getVisualSeed();
 
         float openT = MagicMesh.easeOutCubic(Mth.clamp(age / 20.0F, 0.0F, 1.0F));
-        float endFade = MagicMesh.smoothstep(Mth.clamp((duration - age) / 32.0F, 0.0F, 1.0F));
+        float endFade = DragonMath.smoothstep(Mth.clamp((duration - age) / 32.0F, 0.0F, 1.0F));
         if (endFade <= 0.008F) {
             return;
         }
@@ -609,7 +612,7 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
 
         int phase = Mth.floor(age * 0.42F);
         if (openT > 0.35F) {
-            float rimAlpha = MagicMesh.smoothstep((openT - 0.35F) / 0.65F) * endFade * 0.74F;
+            float rimAlpha = DragonMath.smoothstep((openT - 0.35F) / 0.65F) * endFade * 0.74F;
             for (int i = 0; i < 8; i++) {
                 float a = (Mth.TWO_PI * i) / 8.0F + age * 0.015F;
                 float rx = Mth.cos(a) * circleR * 0.96F;
@@ -623,8 +626,8 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
 
         if (age >= 6.0F && age < 68.0F) {
             float chargeT = Mth.clamp((age - 6.0F) / 58.0F, 0.0F, 1.0F);
-            float chargeFade = MagicMesh.smoothstep(Mth.clamp((age - 6.0F) / 6.0F, 0.0F, 1.0F))
-                    * MagicMesh.smoothstep(Mth.clamp((68.0F - age) / 4.0F, 0.0F, 1.0F));
+            float chargeFade = DragonMath.smoothstep(Mth.clamp((age - 6.0F) / 6.0F, 0.0F, 1.0F))
+                    * DragonMath.smoothstep(Mth.clamp((68.0F - age) / 4.0F, 0.0F, 1.0F));
             Vector3f skyFocus = new Vector3f(0.0F, skyH - 12.0F, 0.0F);
             Vector3f groundFocus = new Vector3f(0.0F, 2.5F, 0.0F);
 
@@ -644,12 +647,12 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
         if (age >= 64.0F) {
             float strikeAge = age - 64.0F;
             float strikeIn = MagicMesh.easeOutCubic(Mth.clamp(strikeAge / 4.0F, 0.0F, 1.0F));
-            float strikeOut = MagicMesh.smoothstep(Mth.clamp((duration - age) / 28.0F, 0.0F, 1.0F));
+            float strikeOut = DragonMath.smoothstep(Mth.clamp((duration - age) / 28.0F, 0.0F, 1.0F));
             float strikeAlpha = strikeIn * strikeOut;
 
             if (strikeAlpha > 0.008F) {
                 float beamHeight = skyH + 46.0F;
-                float punch = 1.0F + 0.28F * MagicMesh.smoothstep(Mth.clamp((18.0F - strikeAge) / 18.0F, 0.0F, 1.0F));
+                float punch = 1.0F + 0.28F * DragonMath.smoothstep(Mth.clamp((18.0F - strikeAge) / 18.0F, 0.0F, 1.0F));
                 float pulse = 1.0F + 0.06F * Mth.sin(strikeAge * 1.9F);
                 float beamR = 7.4F * rScale * punch * pulse * (0.40F + 0.60F * strikeOut);
                 float vScroll = strikeAge * 0.45F;
@@ -707,13 +710,13 @@ public class DragonUltimateRenderer extends EntityRenderer<DragonUltimateEntity>
                     }
                     float wt = wAge / 48.0F;
                     float wR = Mth.lerp(MagicMesh.easeOutCubic(wt), beamR, radius * 1.16F);
-                    float wAlpha = MagicMesh.smoothstep(Mth.clamp(wt * 7.0F, 0.0F, 1.0F)) * MagicMesh.smoothstep(1.0F - wt);
+                    float wAlpha = DragonMath.smoothstep(Mth.clamp(wt * 7.0F, 0.0F, 1.0F)) * DragonMath.smoothstep(1.0F - wt);
                     MagicMesh.emitFlatXZ(poseStack, ringBuf, wR, 1.4F + w * 0.65F, wAge * (w % 2 == 0 ? 6.0F : -7.0F),
                             w % 2 == 0 ? 0.42F : 0.74F, w % 2 == 0 ? 0.90F : 0.44F, 1.00F, wAlpha * 0.92F);
                 }
 
                 if (strikeAge < 95.0F) {
-                    float webFade = MagicMesh.smoothstep(Mth.clamp((95.0F - strikeAge) / 26.0F, 0.0F, 1.0F)) * strikeAlpha;
+                    float webFade = DragonMath.smoothstep(Mth.clamp((95.0F - strikeAge) / 26.0F, 0.0F, 1.0F)) * strikeAlpha;
                     for (int i = 0; i < 10; i++) {
                         float a = (Mth.TWO_PI * i) / 10.0F + strikePhase * 0.25F;
                         Vector3f p0 = new Vector3f(Mth.cos(a) * beamR * 0.9F, 1.6F, Mth.sin(a) * beamR * 0.9F);

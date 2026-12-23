@@ -1,10 +1,9 @@
 package com.draconicimpulse.client;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import com.draconicimpulse.compat.iaf.DragonKind;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.compat.iaf.DragonKind;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.DragonFlightAnimAccess;
 import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonMomentumAccess;
@@ -12,22 +11,29 @@ import com.draconicimpulse.entity.DragonRescueAccess;
 import com.draconicimpulse.entity.DragonRollAccess;
 import com.draconicimpulse.entity.LightMountFlightAccess;
 import com.draconicimpulse.entity.LightMounts;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.tags.FluidTags;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.material.FluidState;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -35,10 +41,6 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -170,7 +172,7 @@ public final class DragonWindTrailRenderer {
             }
         }
 
-        // Tick downwash right here after aging existing rings/wakes so spawn order is deterministic
+        // Tick downwash after aging existing rings/wakes so new ones don't age on spawn tick
         DownwashFX.tickDownwash(mc);
 
         boolean lightEffectsEnabled = windTrailsEnabled && DraconicImpulseConfig.isLightMountFlightEffectsEnabled();
@@ -759,18 +761,18 @@ public final class DragonWindTrailRenderer {
             float alphaA0, float alphaB0,
             float alphaA1, float alphaB1
     ) {
-        emitVertex(buf, matrix, normalMatrix,
+        DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                 (float) (a0.x - originWorld.x), (float) (a0.y - originWorld.y), (float) (a0.z - originWorld.z),
-                r, g, b, alphaA0, u0, vA, 0.0F, 1.0F, 0.0F);
-        emitVertex(buf, matrix, normalMatrix,
+                r, g, b, alphaA0, u0, vA, 0.0F, 1.0F, 0.0F, activeShaderBloom);
+        DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                 (float) (b0.x - originWorld.x), (float) (b0.y - originWorld.y), (float) (b0.z - originWorld.z),
-                r, g, b, alphaB0, u0, vB, 0.0F, 1.0F, 0.0F);
-        emitVertex(buf, matrix, normalMatrix,
+                r, g, b, alphaB0, u0, vB, 0.0F, 1.0F, 0.0F, activeShaderBloom);
+        DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                 (float) (b1.x - originWorld.x), (float) (b1.y - originWorld.y), (float) (b1.z - originWorld.z),
-                r, g, b, alphaB1, u1, vB, 0.0F, 1.0F, 0.0F);
-        emitVertex(buf, matrix, normalMatrix,
+                r, g, b, alphaB1, u1, vB, 0.0F, 1.0F, 0.0F, activeShaderBloom);
+        DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                 (float) (a1.x - originWorld.x), (float) (a1.y - originWorld.y), (float) (a1.z - originWorld.z),
-                r, g, b, alphaA1, u1, vA, 0.0F, 1.0F, 0.0F);
+                r, g, b, alphaA1, u1, vA, 0.0F, 1.0F, 0.0F, activeShaderBloom);
     }
 
     private static void emitGroundRing(
@@ -959,23 +961,23 @@ public final class DragonWindTrailRenderer {
 
             float edgeInnerA = Math.max(innerAlpha, outerAlpha * 0.30F);
             float edgeOuterA = outerAlpha * 0.26F;
-            emitVertex(buf, matrix, normalMatrix, (float) (cx + c0 * innerR), (float) (cy + innerH), (float) (cz + s0 * innerR),
-                    r, g, b, edgeInnerA, u0, 0.18F, 0.0F, 1.0F, 0.0F);
-            emitVertex(buf, matrix, normalMatrix, (float) (cx + c0 * midR), (float) (cy + midH), (float) (cz + s0 * midR),
-                    r, g, b, outerAlpha, u0, 0.5F, 0.0F, 1.0F, 0.0F);
-            emitVertex(buf, matrix, normalMatrix, (float) (cx + c1 * midR), (float) (cy + midH), (float) (cz + s1 * midR),
-                    r, g, b, outerAlpha, u1, 0.5F, 0.0F, 1.0F, 0.0F);
-            emitVertex(buf, matrix, normalMatrix, (float) (cx + c1 * innerR), (float) (cy + innerH), (float) (cz + s1 * innerR),
-                    r, g, b, edgeInnerA, u1, 0.18F, 0.0F, 1.0F, 0.0F);
+            DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix, (float) (cx + c0 * innerR), (float) (cy + innerH), (float) (cz + s0 * innerR),
+                    r, g, b, edgeInnerA, u0, 0.18F, 0.0F, 1.0F, 0.0F, activeShaderBloom);
+            DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix, (float) (cx + c0 * midR), (float) (cy + midH), (float) (cz + s0 * midR),
+                    r, g, b, outerAlpha, u0, 0.5F, 0.0F, 1.0F, 0.0F, activeShaderBloom);
+            DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix, (float) (cx + c1 * midR), (float) (cy + midH), (float) (cz + s1 * midR),
+                    r, g, b, outerAlpha, u1, 0.5F, 0.0F, 1.0F, 0.0F, activeShaderBloom);
+            DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix, (float) (cx + c1 * innerR), (float) (cy + innerH), (float) (cz + s1 * innerR),
+                    r, g, b, edgeInnerA, u1, 0.18F, 0.0F, 1.0F, 0.0F, activeShaderBloom);
 
-            emitVertex(buf, matrix, normalMatrix, (float) (cx + c0 * midR), (float) (cy + midH), (float) (cz + s0 * midR),
-                    r, g, b, outerAlpha, u0, 0.5F, 0.0F, 1.0F, 0.0F);
-            emitVertex(buf, matrix, normalMatrix, (float) (cx + c0 * outerR), (float) (cy + innerH), (float) (cz + s0 * outerR),
-                    r, g, b, edgeOuterA, u0, 0.82F, 0.0F, 1.0F, 0.0F);
-            emitVertex(buf, matrix, normalMatrix, (float) (cx + c1 * outerR), (float) (cy + innerH), (float) (cz + s1 * outerR),
-                    r, g, b, edgeOuterA, u1, 0.82F, 0.0F, 1.0F, 0.0F);
-            emitVertex(buf, matrix, normalMatrix, (float) (cx + c1 * midR), (float) (cy + midH), (float) (cz + s1 * midR),
-                    r, g, b, outerAlpha, u1, 0.5F, 0.0F, 1.0F, 0.0F);
+            DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix, (float) (cx + c0 * midR), (float) (cy + midH), (float) (cz + s0 * midR),
+                    r, g, b, outerAlpha, u0, 0.5F, 0.0F, 1.0F, 0.0F, activeShaderBloom);
+            DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix, (float) (cx + c0 * outerR), (float) (cy + innerH), (float) (cz + s0 * outerR),
+                    r, g, b, edgeOuterA, u0, 0.82F, 0.0F, 1.0F, 0.0F, activeShaderBloom);
+            DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix, (float) (cx + c1 * outerR), (float) (cy + innerH), (float) (cz + s1 * outerR),
+                    r, g, b, edgeOuterA, u1, 0.82F, 0.0F, 1.0F, 0.0F, activeShaderBloom);
+            DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix, (float) (cx + c1 * midR), (float) (cy + midH), (float) (cz + s1 * midR),
+                    r, g, b, outerAlpha, u1, 0.5F, 0.0F, 1.0F, 0.0F, activeShaderBloom);
         }
     }
 
@@ -1218,18 +1220,18 @@ public final class DragonWindTrailRenderer {
                         nz = (float) (n0.z * inv);
                     }
 
-                    emitVertex(buf, matrix, normalMatrix,
+                    DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                             (float) (prevFront.x - originWorld.x), (float) (prevFront.y - originWorld.y), (float) (prevFront.z - originWorld.z),
-                            0.96F, 0.99F, 1.0F, aFront0, prevU, 0.0F, nx, ny, nz);
-                    emitVertex(buf, matrix, normalMatrix,
+                            0.96F, 0.99F, 1.0F, aFront0, prevU, 0.0F, nx, ny, nz, activeShaderBloom);
+                    DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                             (float) (ptFront.x - originWorld.x), (float) (ptFront.y - originWorld.y), (float) (ptFront.z - originWorld.z),
-                            0.96F, 0.99F, 1.0F, aFront1, u, 0.0F, nx, ny, nz);
-                    emitVertex(buf, matrix, normalMatrix,
+                            0.96F, 0.99F, 1.0F, aFront1, u, 0.0F, nx, ny, nz, activeShaderBloom);
+                    DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                             (float) (ptBack.x - originWorld.x), (float) (ptBack.y - originWorld.y), (float) (ptBack.z - originWorld.z),
-                            0.76F, 0.93F, 1.0F, aBack1, u, 1.0F, nx, ny, nz);
-                    emitVertex(buf, matrix, normalMatrix,
+                            0.76F, 0.93F, 1.0F, aBack1, u, 1.0F, nx, ny, nz, activeShaderBloom);
+                    DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                             (float) (prevBack.x - originWorld.x), (float) (prevBack.y - originWorld.y), (float) (prevBack.z - originWorld.z),
-                            0.76F, 0.93F, 1.0F, aBack0, prevU, 1.0F, nx, ny, nz);
+                            0.76F, 0.93F, 1.0F, aBack0, prevU, 1.0F, nx, ny, nz, activeShaderBloom);
                 }
 
                 prevFront = ptFront;
@@ -1446,38 +1448,26 @@ public final class DragonWindTrailRenderer {
             fnz = 0.0F;
         }
 
-        emitVertex(buf, matrix, normalMatrix,
+        DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                 (float) (p0.x + s0.x * w0 - originWorld.x),
                 (float) (p0.y + s0.y * w0 - originWorld.y),
                 (float) (p0.z + s0.z * w0 - originWorld.z),
-                r0, g0, b0, a0, u0, 0.0F, fnx, fny, fnz);
-        emitVertex(buf, matrix, normalMatrix,
+                r0, g0, b0, a0, u0, 0.0F, fnx, fny, fnz, activeShaderBloom);
+        DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                 (float) (p0.x - s0.x * w0 - originWorld.x),
                 (float) (p0.y - s0.y * w0 - originWorld.y),
                 (float) (p0.z - s0.z * w0 - originWorld.z),
-                r0, g0, b0, a0, u0, 1.0F, fnx, fny, fnz);
-        emitVertex(buf, matrix, normalMatrix,
+                r0, g0, b0, a0, u0, 1.0F, fnx, fny, fnz, activeShaderBloom);
+        DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                 (float) (p1.x - s1.x * w1 - originWorld.x),
                 (float) (p1.y - s1.y * w1 - originWorld.y),
                 (float) (p1.z - s1.z * w1 - originWorld.z),
-                r1, g1, b1, a1, u1, 1.0F, fnx, fny, fnz);
-        emitVertex(buf, matrix, normalMatrix,
+                r1, g1, b1, a1, u1, 1.0F, fnx, fny, fnz, activeShaderBloom);
+        DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix,
                 (float) (p1.x + s1.x * w1 - originWorld.x),
                 (float) (p1.y + s1.y * w1 - originWorld.y),
                 (float) (p1.z + s1.z * w1 - originWorld.z),
-                r1, g1, b1, a1, u1, 0.0F, fnx, fny, fnz);
-    }
-
-    private static void emitVertex(
-            VertexConsumer buf,
-            Matrix4f matrix,
-            Matrix3f normalMatrix,
-            float x, float y, float z,
-            float r, float g, float b, float a,
-            float u, float v,
-            float nx, float ny, float nz
-    ) {
-        DraconicRenderTypes.emitVfxVertex(buf, matrix, normalMatrix, x, y, z, r, g, b, a, u, v, nx, ny, nz, activeShaderBloom);
+                r1, g1, b1, a1, u1, 0.0F, fnx, fny, fnz, activeShaderBloom);
     }
 
     private static DragonBasis computeBasis(TamableAnimal dragon, float partialTick) {

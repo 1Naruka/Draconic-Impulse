@@ -1,6 +1,7 @@
 package com.draconicimpulse.client.animation;
 
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+
 import net.minecraft.util.Mth;
 
 public final class TrollAttackAnimator {

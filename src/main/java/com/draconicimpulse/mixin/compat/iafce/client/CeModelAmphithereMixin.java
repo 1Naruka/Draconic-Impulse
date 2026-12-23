@@ -3,6 +3,7 @@ package com.draconicimpulse.mixin.compat.iafce.client;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.client.animation.AmphithereAnimator;
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+
 import com.iafenvoy.iceandfire.entity.EntityAmphithere;
 import com.iafenvoy.iceandfire.render.model.ModelAmphithere;
 import org.spongepowered.asm.mixin.Mixin;

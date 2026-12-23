@@ -1,7 +1,6 @@
 package com.draconicimpulse.compat.irons.spell.lightning;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.compat.irons.entity.DragonConstructEntity;
 import com.draconicimpulse.compat.irons.entity.DragonLanceEntity;
@@ -12,7 +11,9 @@ import com.draconicimpulse.compat.irons.spell.SpellVfx;
 import com.draconicimpulse.entity.DragonFriendlyFire;
 import com.draconicimpulse.entity.DragonMagicBeamEntity;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
+
 import io.redspace.ironsspellbooks.util.ParticleHelper;
+
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -25,6 +26,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
@@ -32,7 +34,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -41,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 public final class LightningSpells {
     private static final Map<UUID, Float> OVERCHARGE_MULTIPLIERS = new HashMap<>();

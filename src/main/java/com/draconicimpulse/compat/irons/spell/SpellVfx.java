@@ -2,8 +2,11 @@ package com.draconicimpulse.compat.irons.spell;
 
 import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.particle.ModParticles;
+
 import io.redspace.ironsspellbooks.particle.SparkParticleOptions;
 import io.redspace.ironsspellbooks.util.ParticleHelper;
+import org.joml.Vector3f;
+
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -11,7 +14,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 public final class SpellVfx {
     public static final ParticleOptions VIOLET_SPARKS = new SparkParticleOptions(new Vector3f(0.66F, 0.42F, 1.00F));

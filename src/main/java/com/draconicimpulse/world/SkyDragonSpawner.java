@@ -5,6 +5,7 @@ import com.draconicimpulse.compat.iaf.DragonKind;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.entity.WildAirspaceGuard;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;

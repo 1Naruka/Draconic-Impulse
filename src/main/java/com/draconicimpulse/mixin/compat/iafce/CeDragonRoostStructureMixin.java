@@ -1,14 +1,16 @@
 package com.draconicimpulse.mixin.compat.iafce;
 
 import com.draconicimpulse.world.DragonRoostTerrainCheck;
+
 import com.iafenvoy.iceandfire.world.structure.DragonRoostStructure;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.levelgen.structure.Structure;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.levelgen.structure.Structure;
 
 import java.util.Optional;
 

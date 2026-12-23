@@ -6,11 +6,16 @@ import com.draconicimpulse.compat.iaf.DragonKind;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.entity.DragonBreathMath;
+import com.draconicimpulse.entity.DragonSeats;
 import com.draconicimpulse.network.S2CLightningChainPacket;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -28,8 +33,6 @@ import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -56,22 +59,24 @@ public final class DragonBreathVfxRenderer {
         Vec3 end;
         Vec3 dir;
         float renderSize;
+        boolean playerMounted;
         boolean hitBlock;
         Vec3 hitNormal;
         int fadeTicks;
         boolean activeThisTick;
 
-        ActiveBreath(int dragonId, DragonKind kind, DragonBreathMath.BreathRay ray, float renderSize) {
+        ActiveBreath(int dragonId, DragonKind kind, DragonBreathMath.BreathRay ray, float renderSize, boolean playerMounted) {
             this.dragonId = dragonId;
-            update(kind, ray, renderSize);
+            update(kind, ray, renderSize, playerMounted);
         }
 
-        void update(DragonKind kind, DragonBreathMath.BreathRay ray, float renderSize) {
+        void update(DragonKind kind, DragonBreathMath.BreathRay ray, float renderSize, boolean playerMounted) {
             this.kind = kind;
             this.start = ray.start();
             this.end = ray.end();
             this.dir = ray.dir();
             this.renderSize = renderSize;
+            this.playerMounted = playerMounted;
             this.hitBlock = ray.hitBlock();
             this.hitNormal = ray.hitNormal();
             this.fadeTicks = 3;
@@ -139,6 +144,7 @@ public final class DragonBreathVfxRenderer {
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         ACTIVE_BREATHS.clear();
         CHAIN_ARCS.clear();
+        DragonClientEffects.stopWildBreathSounds();
         lastLevel = null;
     }
 
@@ -152,12 +158,14 @@ public final class DragonBreathVfxRenderer {
         if (level == null || mc.player == null) {
             ACTIVE_BREATHS.clear();
             CHAIN_ARCS.clear();
+            DragonClientEffects.stopWildBreathSounds();
             lastLevel = null;
             return;
         }
         if (level != lastLevel) {
             ACTIVE_BREATHS.clear();
             CHAIN_ARCS.clear();
+            DragonClientEffects.stopWildBreathSounds();
             lastLevel = level;
         }
         if (mc.isPaused()) {
@@ -167,6 +175,7 @@ public final class DragonBreathVfxRenderer {
         for (ActiveBreath b : ACTIVE_BREATHS.values()) {
             b.activeThisTick = false;
         }
+        DragonClientEffects.beginWildBreathAudioTick();
 
         Vec3 camPos = mc.gameRenderer.getMainCamera().getPosition();
         RandomSource rng = level.random;
@@ -179,17 +188,21 @@ public final class DragonBreathVfxRenderer {
                     boolean breathing = iaf.iaf$isBreathingFire()
                             || (kind == DragonKind.LIGHTNING && iaf.iaf$getLightningTarget() != null);
                     if (breathing) {
+                        boolean playerMounted = DragonSeats.isOwnerPiloting(dragon);
                         DragonBreathMath.BreathRay ray = DragonBreathMath.traceBreath(dragon, 1.0F);
+                        if (!playerMounted) {
+                            DragonClientEffects.trackWildDragonBreath(dragon, kind, ray.start(), camPos);
+                        }
                         if (kind == DragonKind.LIGHTNING) {
                             float renderSize = iaf.iaf$getRenderSize();
                             ActiveBreath state = ACTIVE_BREATHS.get(dragon.getId());
                             if (state == null) {
-                                ACTIVE_BREATHS.put(dragon.getId(), new ActiveBreath(dragon.getId(), kind, ray, renderSize));
+                                ACTIVE_BREATHS.put(dragon.getId(), new ActiveBreath(dragon.getId(), kind, ray, renderSize, playerMounted));
                             } else {
-                                state.update(kind, ray, renderSize);
+                                state.update(kind, ray, renderSize, playerMounted);
                             }
                         } else if (dragon.distanceToSqr(camPos) < PARTICLE_CULL_DIST_SQR) {
-                            spawnBreathParticles(level, kind, ray, rng);
+                            spawnBreathParticles(level, kind, ray, rng, playerMounted);
                         }
                     }
                 }
@@ -202,6 +215,8 @@ public final class DragonBreathVfxRenderer {
                 }
             }
         }
+
+        DragonClientEffects.finishWildBreathAudioTick(mc);
 
         Iterator<ActiveBreath> it = ACTIVE_BREATHS.values().iterator();
         while (it.hasNext()) {
@@ -254,7 +269,13 @@ public final class DragonBreathVfxRenderer {
                 0.85F);
     }
 
-    private static void spawnBreathParticles(ClientLevel level, DragonKind kind, DragonBreathMath.BreathRay ray, RandomSource rng) {
+    private static void spawnBreathParticles(
+            ClientLevel level,
+            DragonKind kind,
+            DragonBreathMath.BreathRay ray,
+            RandomSource rng,
+            boolean playerMounted
+    ) {
         Vec3 start = ray.start();
         Vec3 end = ray.end();
         Vec3 dir = ray.dir();
@@ -262,12 +283,17 @@ public final class DragonBreathVfxRenderer {
         double len = Math.max(1.0D, ray.length());
         Vec3 right = perpendicular(dir);
         Vec3 up = dir.cross(right).normalize();
+        double spreadMult = playerMounted ? 1.0D : 0.78D;
 
         if (kind == DragonKind.FIRE) {
+            float particleScale = playerMounted ? scale : scale * 0.68F;
             int mouthCount = Mth.clamp((int) (6 + scale * 6.0F), 6, 18);
+            if (!playerMounted) {
+                mouthCount = Math.max(3, Math.round(mouthCount * 0.45F));
+            }
             for (int i = 0; i < mouthCount; i++) {
                 double t = rng.nextDouble() * 0.25D;
-                double coneSpread = (0.08D + t * 0.35D) * scale;
+                double coneSpread = (0.08D + t * 0.35D) * scale * spreadMult;
                 double angle = rng.nextDouble() * Mth.TWO_PI;
                 double r = Math.sqrt(rng.nextDouble()) * coneSpread;
                 Vec3 origin = start.lerp(end, t)
@@ -275,19 +301,23 @@ public final class DragonBreathVfxRenderer {
                         .add(up.scale(Math.sin(angle) * r));
 
                 double speed = (1.05D + rng.nextDouble() * 0.75D) * Mth.clamp(0.85F + scale * 0.25F, 0.90F, 1.55F);
-                double jitter = 0.065D * scale;
+                double jitter = 0.065D * particleScale;
                 double vx = dir.x * speed + (rng.nextDouble() - 0.5D) * jitter;
                 double vy = dir.y * speed + (rng.nextDouble() - 0.5D) * jitter;
                 double vz = dir.z * speed + (rng.nextDouble() - 0.5D) * jitter;
 
+                boolean triggerFlare = playerMounted || rng.nextFloat() < 0.35F;
                 ModParticleProviders.setNextMaxLifetime(maxBreathParticleTicks(len, t, speed));
-                ModParticleProviders.spawnFireSpark(level, origin.x, origin.y, origin.z, vx, vy, vz, scale, true);
+                ModParticleProviders.spawnFireSpark(level, origin.x, origin.y, origin.z, vx, vy, vz, particleScale, triggerFlare);
             }
 
             int streamCount = Mth.clamp((int) (len * 0.44D * Math.max(0.75F, scale * 0.7F)), 6, 34);
+            if (!playerMounted) {
+                streamCount = Math.max(3, Math.round(streamCount * 0.42F));
+            }
             for (int i = 0; i < streamCount; i++) {
                 double t = 0.20D + rng.nextDouble() * 0.78D;
-                double coneSpread = (0.14D + t * 0.85D) * scale;
+                double coneSpread = (0.14D + t * 0.85D) * scale * spreadMult;
                 double angle = rng.nextDouble() * Mth.TWO_PI;
                 double r = Math.sqrt(rng.nextDouble()) * coneSpread;
                 Vec3 pos = start.lerp(end, t)
@@ -295,24 +325,31 @@ public final class DragonBreathVfxRenderer {
                         .add(up.scale(Math.sin(angle) * r));
 
                 double speed = 0.78D + rng.nextDouble() * 0.58D;
-                double jitter = 0.08D * scale;
+                double jitter = 0.08D * particleScale;
+                boolean triggerFlare = playerMounted || rng.nextFloat() < 0.35F;
                 ModParticleProviders.setNextMaxLifetime(maxBreathParticleTicks(len, t, speed));
                 ModParticleProviders.spawnFireSpark(level, pos.x, pos.y, pos.z,
                         dir.x * speed + (rng.nextDouble() - 0.5D) * jitter,
                         dir.y * speed + (rng.nextDouble() - 0.5D) * jitter,
                         dir.z * speed + (rng.nextDouble() - 0.5D) * jitter,
-                        scale, true);
+                        particleScale, triggerFlare);
             }
 
-            if (ray.hitBlock()) {
+            if (ray.hitBlock() && (playerMounted || (level.getGameTime() & 1L) == 0L)) {
                 Vec3 impact = end.add(ray.hitNormal().scale(0.18D));
-                ModParticleProviders.spawnFireFlareBurst(level, impact.x, impact.y, impact.z, scale);
+                ModParticleProviders.spawnFireFlareBurst(level, impact.x, impact.y, impact.z,
+                        playerMounted ? scale : particleScale * 0.85F);
             }
         } else if (kind == DragonKind.ICE) {
+            float particleScale = playerMounted ? scale : scale * 0.65F;
+            float alphaScale = playerMounted ? 1.0F : 0.52F;
             int mouthMist = Mth.clamp((int) (5 + scale * 5.0F), 5, 16);
+            if (!playerMounted) {
+                mouthMist = Math.max(2, Math.round(mouthMist * 0.45F));
+            }
             for (int i = 0; i < mouthMist; i++) {
                 double t = rng.nextDouble() * 0.22D;
-                double coneSpread = (0.10D + t * 0.38D) * scale;
+                double coneSpread = (0.10D + t * 0.38D) * scale * spreadMult;
                 double angle = rng.nextDouble() * Mth.TWO_PI;
                 double r = Math.sqrt(rng.nextDouble()) * coneSpread;
                 Vec3 origin = start.lerp(end, t)
@@ -320,19 +357,23 @@ public final class DragonBreathVfxRenderer {
                         .add(up.scale(Math.sin(angle) * r));
 
                 double speed = (0.76D + rng.nextDouble() * 0.52D) * Mth.clamp(0.85F + scale * 0.22F, 0.90F, 1.45F);
-                double spreadVel = 0.08D * scale;
+                double spreadVel = 0.08D * particleScale;
                 ModParticleProviders.setNextMaxLifetime(maxBreathParticleTicks(len, t, speed));
+                ModParticleProviders.setNextAlpha(alphaScale);
                 ModParticleProviders.spawnIceMist(level, origin.x, origin.y, origin.z,
                         dir.x * speed + (rng.nextDouble() - 0.5D) * spreadVel,
                         dir.y * speed + (rng.nextDouble() - 0.5D) * spreadVel,
                         dir.z * speed + (rng.nextDouble() - 0.5D) * spreadVel,
-                        scale);
+                        particleScale);
             }
 
             int coneMist = Mth.clamp((int) (len * 0.45D * Math.max(0.75F, scale * 0.7F)), 6, 34);
+            if (!playerMounted) {
+                coneMist = Math.max(3, Math.round(coneMist * 0.42F));
+            }
             for (int i = 0; i < coneMist; i++) {
                 double t = 0.18D + rng.nextDouble() * 0.80D;
-                double coneSpread = (0.18D + t * 0.95D) * scale;
+                double coneSpread = (0.18D + t * 0.95D) * scale * spreadMult;
                 double angle = rng.nextDouble() * Mth.TWO_PI;
                 double r = Math.sqrt(rng.nextDouble()) * coneSpread;
                 Vec3 pos = start.lerp(end, t)
@@ -341,20 +382,25 @@ public final class DragonBreathVfxRenderer {
 
                 double speed = 0.48D + rng.nextDouble() * 0.38D;
                 ModParticleProviders.setNextMaxLifetime(maxBreathParticleTicks(len, t, speed));
+                ModParticleProviders.setNextAlpha(alphaScale);
                 ModParticleProviders.spawnIceMist(level, pos.x, pos.y, pos.z,
                         dir.x * speed + (rng.nextDouble() - 0.5D) * 0.09D,
                         dir.y * speed - 0.02D,
                         dir.z * speed + (rng.nextDouble() - 0.5D) * 0.09D,
-                        scale * (0.95F + (float) t * 0.35F));
+                        particleScale * (0.95F + (float) t * 0.35F));
             }
 
             if (ray.hitBlock()) {
                 int groundFog = Mth.clamp((int) (4 + scale * 4.0F), 4, 12);
+                if (!playerMounted) {
+                    groundFog = Math.max(2, Math.round(groundFog * 0.40F));
+                }
                 Vec3 n = ray.hitNormal();
                 for (int i = 0; i < groundFog; i++) {
                     double angle = rng.nextDouble() * Mth.TWO_PI;
-                    double dist = rng.nextDouble() * 0.9D * scale;
-                    double speed = (0.10D + rng.nextDouble() * 0.16D) * Math.max(0.75F, scale * 0.85F);
+                    double dist = rng.nextDouble() * 0.9D * scale * spreadMult;
+                    double speed = (0.10D + rng.nextDouble() * 0.16D) * Math.max(0.75F, particleScale * 0.85F);
+                    ModParticleProviders.setNextAlpha(alphaScale);
                     ModParticleProviders.spawnIceMist(level,
                             end.x + Math.cos(angle) * dist + n.x * 0.12D,
                             end.y + 0.12D + n.y * 0.10D,
@@ -362,7 +408,7 @@ public final class DragonBreathVfxRenderer {
                             Math.cos(angle) * speed + n.x * 0.05D,
                             0.02D + rng.nextDouble() * 0.04D + n.y * 0.04D,
                             Math.sin(angle) * speed + n.z * 0.05D,
-                            scale * 1.15F);
+                            particleScale * 1.15F);
                 }
             }
         }
@@ -449,6 +495,7 @@ public final class DragonBreathVfxRenderer {
         Vec3 end = b.end;
         Vec3 dir = b.dir;
         float renderSize = b.renderSize;
+        boolean playerMounted = b.playerMounted;
         boolean hitSurface = b.hitBlock;
         Vec3 hitNormal = b.hitNormal;
 
@@ -459,6 +506,7 @@ public final class DragonBreathVfxRenderer {
             end = live.end();
             dir = live.dir();
             renderSize = IafCompat.dragon(dragon).iaf$getRenderSize();
+            playerMounted = DragonSeats.isOwnerPiloting(dragon);
             hitSurface = live.hitBlock();
             hitNormal = live.hitNormal();
         }
@@ -469,7 +517,7 @@ public final class DragonBreathVfxRenderer {
             return;
         }
 
-        renderLightningBreath(buf, mat, norm, start, end, dir, len, renderSize, fade, hitSurface, hitNormal, camPos, gameTime, boltStep, b.dragonId, corePass);
+        renderLightningBreath(buf, mat, norm, start, end, dir, len, renderSize, fade, hitSurface, hitNormal, camPos, gameTime, boltStep, b.dragonId, corePass, playerMounted);
     }
 
     private static void renderLightningBreath(
@@ -488,17 +536,21 @@ public final class DragonBreathVfxRenderer {
             long gameTime,
             int boltStep,
             int seed,
-            boolean corePass
+            boolean corePass,
+            boolean playerMounted
     ) {
         float sizeFactor = Mth.clamp(renderSize / 3.0F, 0.30F, 2.50F);
-        float wScale = Mth.clamp(0.58F + sizeFactor * 0.60F, 0.68F, 2.05F);
+        float widthMult = playerMounted ? 1.0F : 0.66F;
+        float alphaMult = playerMounted ? 1.0F : 0.62F;
+        float bloomMult = playerMounted ? 1.0F : 0.72F;
+        float wScale = Mth.clamp(0.58F + sizeFactor * 0.60F, 0.68F, 2.05F) * widthMult;
         float startW = (corePass ? 0.068F : 0.165F) * wScale;
         float endW = (corePass ? 0.036F : 0.092F) * wScale;
-        float bloom = corePass ? SHADER_BLOOM_CORE : SHADER_BLOOM_OUTER;
+        float bloom = (corePass ? SHADER_BLOOM_CORE : SHADER_BLOOM_OUTER) * bloomMult;
         float cr = corePass ? 0.90F : 0.56F;
         float cg = corePass ? 0.96F : 0.18F;
         float cb = corePass ? 1.00F : 0.98F;
-        float alpha = fade * (corePass ? 0.98F : 0.62F);
+        float alpha = fade * (corePass ? 0.98F : 0.62F) * alphaMult;
 
         int depth = len < 6.0D ? 3 : (len < 20.0D ? 4 : 5);
         float maxDisp = Mth.clamp((float) (len * 0.044D), 0.18F, 0.92F) * Mth.clamp(0.75F + sizeFactor * 0.22F, 0.75F, 1.25F);
@@ -511,7 +563,10 @@ public final class DragonBreathVfxRenderer {
         Vec3 up = dir.cross(right).normalize();
 
         int secondaryCount = renderSize >= 4.2F ? 4 : (renderSize >= 2.2F ? 3 : 2);
-        float orbitRadius = Mth.clamp((float) (0.20D + len * 0.020D), 0.22F, 0.74F) * Mth.clamp(0.68F + sizeFactor * 0.32F, 0.68F, 1.40F);
+        if (!playerMounted) {
+            secondaryCount = Math.max(1, secondaryCount - 2);
+        }
+        float orbitRadius = Mth.clamp((float) (0.20D + len * 0.020D), 0.22F, 0.74F) * Mth.clamp(0.68F + sizeFactor * 0.32F, 0.68F, 1.40F) * (playerMounted ? 1.0F : 0.78F);
         float twistTurns = Mth.clamp((float) (len * 0.045D), 0.65F, 1.85F);
         int secDepth = len < 8.0D ? 3 : 4;
         float secAlpha = alpha * (corePass ? 0.88F : 0.80F);
@@ -538,6 +593,9 @@ public final class DragonBreathVfxRenderer {
         }
 
         int branches = Mth.clamp((int) (2 + len * 0.11D + sizeFactor * 1.4F), 3, 9);
+        if (!playerMounted) {
+            branches = Math.max(2, branches / 2);
+        }
         for (int i = 0; i < branches; i++) {
             int bSeed = stepSeed + (i + 1) * 191;
             float baseFrac = 0.14F + (i + 0.5F) * (0.74F / branches);
@@ -556,10 +614,10 @@ public final class DragonBreathVfxRenderer {
             emitConnectedBolt(buf, mat, norm, branchPts, startW * 0.42F, startW * 0.08F, camPos, cr, cg, cb, alpha * 0.84F, bloom);
         }
 
-        emitMouthCrackles(buf, mat, norm, start, dir, right, up, sizeFactor, wScale, startW, cr, cg, cb, alpha, bloom, camPos, stepSeed + 211, corePass);
+        emitMouthCrackles(buf, mat, norm, start, dir, right, up, sizeFactor, wScale, startW, cr, cg, cb, alpha, bloom, camPos, stepSeed + 211, corePass, playerMounted);
 
         if (hitSurface) {
-            emitImpactCrackles(buf, mat, norm, end, hitNormal, dir, sizeFactor, wScale, startW, cr, cg, cb, alpha, bloom, camPos, stepSeed + 313, corePass);
+            emitImpactCrackles(buf, mat, norm, end, hitNormal, dir, sizeFactor, wScale, startW, cr, cg, cb, alpha, bloom, camPos, stepSeed + 313, corePass, playerMounted);
         }
     }
 
@@ -605,9 +663,13 @@ public final class DragonBreathVfxRenderer {
             float bloom,
             Vec3 camPos,
             int seed,
-            boolean corePass
+            boolean corePass,
+            boolean playerMounted
     ) {
         int count = Mth.clamp((int) (3 + sizeFactor * 2.4F), 3, 7);
+        if (!playerMounted) {
+            count = Math.max(2, count / 2);
+        }
         for (int i = 0; i < count; i++) {
             float h1 = hash(seed + i * 29);
             float h2 = hash(seed + i * 61 + 7);
@@ -623,7 +685,7 @@ public final class DragonBreathVfxRenderer {
             emitConnectedBolt(buf, mat, norm, pts, baseWidth * 0.38F, baseWidth * 0.06F, camPos, cr, cg, cb, alpha * 0.88F, bloom);
         }
 
-        float flashSize = (corePass ? 0.14F : 0.28F) * wScale;
+        float flashSize = (corePass ? 0.14F : 0.28F) * wScale * (playerMounted ? 1.0F : 0.72F);
         emitBillboardDiamond(buf, mat, norm, mouth, camPos, flashSize, cr, cg, cb, alpha * 0.86F, bloom);
     }
 
@@ -641,13 +703,17 @@ public final class DragonBreathVfxRenderer {
             float bloom,
             Vec3 camPos,
             int seed,
-            boolean corePass
+            boolean corePass,
+            boolean playerMounted
     ) {
         Vec3 axis = hitNormal.lengthSqr() > 0.01D ? hitNormal.normalize() : dir.scale(-1.0D);
         Vec3 tangentA = perpendicular(axis);
         Vec3 tangentB = axis.cross(tangentA).normalize();
 
         int count = Mth.clamp((int) (4 + sizeFactor * 3.0F), 5, 10);
+        if (!playerMounted) {
+            count = Math.max(2, count / 2);
+        }
         for (int i = 0; i < count; i++) {
             float h1 = hash(seed + i * 31);
             float h2 = hash(seed + i * 67 + 13);
@@ -662,7 +728,7 @@ public final class DragonBreathVfxRenderer {
             emitConnectedBolt(buf, mat, norm, pts, baseWidth * 0.42F, baseWidth * 0.07F, camPos, cr, cg, cb, alpha * 0.90F, bloom);
         }
 
-        float flashSize = (corePass ? 0.22F : 0.42F) * wScale;
+        float flashSize = (corePass ? 0.22F : 0.42F) * wScale * (playerMounted ? 1.0F : 0.65F);
         emitBillboardDiamond(buf, mat, norm, impact, camPos, flashSize, cr, cg, cb, alpha * 0.90F, bloom);
     }
 

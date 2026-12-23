@@ -1,6 +1,10 @@
 package com.draconicimpulse.entity;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
+
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -14,8 +18,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import javax.annotation.Nullable;
 
@@ -23,7 +25,7 @@ public final class DragonSpellOrigin {
     public static final float DEFAULT_CIRCLE_FORWARD = 0.55F;
     public static final int BARRAGE_COUNT = 5;
 
-    // Symmetric 5-circle halo flanking and crowning the dragon's shoulders/back (right, up, forward in body scale).
+    // 5-circle halo offsets around shoulders/back (right, up, forward in body scale).
     private static final double[][] BARRAGE_OFFSETS = {
             {-2.60D, 0.85D, 0.60D},
             {-1.55D, 2.00D, 0.30D},

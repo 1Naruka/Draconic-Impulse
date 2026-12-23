@@ -2,8 +2,9 @@ package com.draconicimpulse.item;
 
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.compat.iaf.IafCompat;
-import com.draconicimpulse.entity.DragonPlatformAccess;
 import com.draconicimpulse.entity.DragonPlatform;
+import com.draconicimpulse.entity.DragonPlatformAccess;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -14,9 +15,9 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-import javax.annotation.Nullable;
 import java.util.List;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 @Mod.EventBusSubscriber(modid = DraconicImpulse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DragonWhistleEvents {

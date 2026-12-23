@@ -1,14 +1,16 @@
 package com.draconicimpulse.client.animation;
 
-import com.draconicimpulse.entity.LightMountFlightAccess;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafHippogryph;
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+import com.draconicimpulse.entity.DragonMath;
+import com.draconicimpulse.entity.LightMountFlightAccess;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.TamableAnimal;
 
 import java.util.function.BooleanSupplier;
-import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
 
 public final class HippogryphAnimator {
     @FunctionalInterface
@@ -90,7 +92,7 @@ public final class HippogryphAnimator {
         IafHippogryph hippo = IafCompat.hippogryph(entity);
         boolean dodo = hippo.iaf$isDodo();
         float airBlend = (hippo.iaf$isFlying() || hippo.iaf$isHovering() || hippo.iaf$getAirBorneCounter() > 20) ? 1.0F : 0.0F;
-        float sitBlend = smoothstep(hippo.iaf$getSitProgress() / 20.0F);
+        float sitBlend = DragonMath.smoothstep(hippo.iaf$getSitProgress() / 20.0F);
         float wingPhase = ageInTicks * (dodo ? 0.55F : 0.34F);
         float flapAmp = dodo ? 1.15F : 0.85F;
         float glideFactor = 0.0F;
@@ -110,7 +112,7 @@ public final class HippogryphAnimator {
 
         if (entity instanceof LightMountFlightAccess flight) {
             airBlend = Mth.clamp(flight.draconicimpulse$getAirBlend(pt), 0.0F, 1.0F);
-            sitBlend = smoothstep(flight.draconicimpulse$getSitBlend(pt));
+            sitBlend = DragonMath.smoothstep(flight.draconicimpulse$getSitBlend(pt));
             wingPhase = flight.draconicimpulse$getWingPhase(pt);
             flapAmp = Mth.clamp(flight.draconicimpulse$getFlapAmp(pt), 0.0F, 1.30F);
             glideFactor = Mth.clamp(flight.draconicimpulse$getGlideFactor(pt), 0.0F, 1.0F);
@@ -129,7 +131,7 @@ public final class HippogryphAnimator {
             touchdownSettle = Mth.clamp(flight.draconicimpulse$getTouchdownSettle(pt), 0.0F, 1.0F);
         }
 
-        float airWeight = smoothstep(airBlend) * (1.0F - sitBlend);
+        float airWeight = DragonMath.smoothstep(airBlend) * (1.0F - sitBlend);
         float landWeight = (1.0F - airWeight) * (1.0F - sitBlend);
 
         boolean attacking = hippo.iaf$isAttackAnim();
@@ -187,14 +189,14 @@ public final class HippogryphAnimator {
             boolean dodo,
             boolean attacking
     ) {
-        float flare = smoothstep(landingFlare) * weight;
-        float takeoff = smoothstep(takeoffFactor) * weight * (1.0F - flare);
-        float dive = smoothstep(diveFactor) * (1.0F - flare * 0.90F) * (1.0F - takeoff * 0.85F);
-        float glide = smoothstep(glideFactor) * (1.0F - dive * 0.88F) * (1.0F - flare * 0.88F) * (1.0F - takeoff * 0.90F);
+        float flare = DragonMath.smoothstep(landingFlare) * weight;
+        float takeoff = DragonMath.smoothstep(takeoffFactor) * weight * (1.0F - flare);
+        float dive = DragonMath.smoothstep(diveFactor) * (1.0F - flare * 0.90F) * (1.0F - takeoff * 0.85F);
+        float glide = DragonMath.smoothstep(glideFactor) * (1.0F - dive * 0.88F) * (1.0F - flare * 0.88F) * (1.0F - takeoff * 0.90F);
         float bankRad = bankDeg * Mth.DEG_TO_RAD;
         float pitchRad = pitchDeg * Mth.DEG_TO_RAD;
 
-        // Smooth C-infinity phase warp: fast power downstroke (dw/dp=1.32), lighter recovery upstroke (0.68)
+        // Warp wing phase for a faster downstroke and slower upstroke
         float warped = wingPhase + 0.32F * Mth.sin(wingPhase);
         float powerBeat = Mth.sin(warped);
         float wristBeat = Mth.sin(warped - 0.58F);
@@ -353,8 +355,8 @@ public final class HippogryphAnimator {
             float weight,
             boolean attacking
     ) {
-        float w = smoothstep(walkWeight) * weight;
-        float gallop = smoothstep((walkWeight - 0.42F) / 0.48F);
+        float w = DragonMath.smoothstep(walkWeight) * weight;
+        float gallop = DragonMath.smoothstep((walkWeight - 0.42F) / 0.48F);
 
         if (w > 0.005F && !attacking) {
             float frontLeadOffset = Mth.lerp(gallop, Mth.PI, 0.58F);
@@ -530,10 +532,5 @@ public final class HippogryphAnimator {
         box.di$addPosX(t * (x - box.di$getDefaultPosX()));
         box.di$addPosY(t * (y - box.di$getDefaultPosY()));
         box.di$addPosZ(t * (z - box.di$getDefaultPosZ()));
-    }
-
-    private static float smoothstep(float x) {
-        float t = Mth.clamp(x, 0.0F, 1.0F);
-        return t * t * (3.0F - 2.0F * t);
     }
 }

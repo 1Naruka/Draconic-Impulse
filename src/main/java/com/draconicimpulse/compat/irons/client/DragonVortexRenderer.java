@@ -6,9 +6,14 @@ import com.draconicimpulse.client.DragonPostVfxRenderer;
 import com.draconicimpulse.client.ShaderCompat;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.irons.entity.DragonVortexEntity;
+import com.draconicimpulse.entity.DragonMath;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -17,8 +22,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
 public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
     private static final int FUNNEL_SIDES = 8;
@@ -67,7 +70,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
     private static float computeAlpha(float age, int duration) {
         float inT = Mth.clamp(age / Math.max(1.0F, Math.min(7.0F, duration * 0.25F)), 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / Math.max(1.0F, Math.min(12.0F, duration * 0.30F)), 0.0F, 1.0F);
-        return MagicMesh.smoothstep(inT) * MagicMesh.smoothstep(outT);
+        return DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
     }
 
     private static void applyFollowOffset(DragonVortexEntity entity, float partialTick, PoseStack poseStack) {
@@ -87,7 +90,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
     ) {
         float inT = Mth.clamp(age / Math.max(1.0F, Math.min(7.0F, duration * 0.25F)), 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / Math.max(1.0F, Math.min(12.0F, duration * 0.30F)), 0.0F, 1.0F);
-        float scaleEnv = MagicMesh.easeOutCubic(inT) * MagicMesh.smoothstep(outT);
+        float scaleEnv = MagicMesh.easeOutCubic(inT) * DragonMath.smoothstep(outT);
         if (scaleEnv < 0.05F) {
             return;
         }
@@ -211,7 +214,7 @@ public class DragonVortexRenderer extends EntityRenderer<DragonVortexEntity> {
         float inT = Mth.clamp(age / Math.max(1.0F, Math.min(7.0F, duration * 0.25F)), 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / Math.max(1.0F, Math.min(12.0F, duration * 0.30F)), 0.0F, 1.0F);
         float grow = 0.25F + 0.75F * MagicMesh.easeOutCubic(inT);
-        float shrinkOut = 0.65F + 0.35F * MagicMesh.smoothstep(outT);
+        float shrinkOut = 0.65F + 0.35F * DragonMath.smoothstep(outT);
         float baseR = entity.getBaseRadius() * grow * shrinkOut;
         float topR = entity.getTopRadius() * grow * shrinkOut;
         float height = entity.getVortexHeight() * (0.20F + 0.80F * MagicMesh.easeOutCubic(inT));

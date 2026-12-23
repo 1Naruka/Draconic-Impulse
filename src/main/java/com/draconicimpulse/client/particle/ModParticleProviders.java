@@ -2,6 +2,7 @@ package com.draconicimpulse.client.particle;
 
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.particle.ModParticles;
+
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -13,6 +14,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = DraconicImpulse.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ModParticleProviders {
     private static float nextScale = 1.0F;
+    private static float nextAlpha = 1.0F;
     private static boolean nextTriggerFlare = true;
     private static int nextMaxLifetime = 0;
     private static long lastFlareTick = Long.MIN_VALUE;
@@ -35,6 +37,12 @@ public final class ModParticleProviders {
         return s;
     }
 
+    static float consumeAlpha() {
+        float a = nextAlpha;
+        nextAlpha = 1.0F;
+        return a;
+    }
+
     static boolean consumeTriggerFlare() {
         boolean f = nextTriggerFlare;
         nextTriggerFlare = true;
@@ -49,6 +57,10 @@ public final class ModParticleProviders {
 
     public static void setNextMaxLifetime(int maxTicks) {
         nextMaxLifetime = Math.max(0, maxTicks);
+    }
+
+    public static void setNextAlpha(float alphaScale) {
+        nextAlpha = Mth.clamp(alphaScale, 0.15F, 1.0F);
     }
 
     public static void spawnFireSpark(
@@ -86,6 +98,7 @@ public final class ModParticleProviders {
         nextScale = scale;
         level.addParticle(ModParticles.DRAGON_ICE_MIST.get(), true, x, y, z, vx, vy, vz);
         nextScale = 1.0F;
+        nextAlpha = 1.0F;
         nextMaxLifetime = 0;
     }
 

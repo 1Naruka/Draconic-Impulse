@@ -2,6 +2,7 @@ package com.draconicimpulse.compat.irons.client;
 
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.compat.irons.entity.IronsMagicEntities;
+
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.ModelEvent;

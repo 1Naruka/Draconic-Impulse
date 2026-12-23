@@ -1,8 +1,9 @@
 package com.draconicimpulse.entity;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.compat.iaf.IafCompat;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -16,8 +17,8 @@ import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-import javax.annotation.Nullable;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 @Mod.EventBusSubscriber(modid = DraconicImpulse.MODID)
 public final class DragonFriendlyFire {

@@ -1,14 +1,14 @@
 package com.draconicimpulse.compat.irons.spell.lightning;
 
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.compat.irons.DragonMagic;
 import com.draconicimpulse.compat.irons.PrimitiveSchoolRegistry;
+import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.compat.irons.spell.AbstractPrimitiveDragonSpell;
 import com.draconicimpulse.compat.irons.spell.SpellVfx;
-import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
+
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.AutoSpellConfig;
@@ -17,6 +17,7 @@ import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.util.ParticleHelper;
+
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -28,6 +29,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;

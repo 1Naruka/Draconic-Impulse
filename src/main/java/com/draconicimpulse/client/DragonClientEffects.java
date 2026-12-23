@@ -1,18 +1,18 @@
 package com.draconicimpulse.client;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import com.draconicimpulse.compat.iaf.DragonKind;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.compat.iaf.DragonKind;
+import com.draconicimpulse.compat.iaf.IafCompat;
+import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonMomentumAccess;
 import com.draconicimpulse.entity.DragonPlatform;
-import com.draconicimpulse.entity.DragonSeats;
 import com.draconicimpulse.entity.DragonRescueAccess;
 import com.draconicimpulse.entity.DragonRollAccess;
+import com.draconicimpulse.entity.DragonSeats;
 import com.draconicimpulse.entity.LightMountFlightAccess;
 import com.draconicimpulse.entity.LightMounts;
-import net.minecraft.world.entity.LivingEntity;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -20,11 +20,14 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import org.joml.Matrix4f;
+import org.lwjgl.glfw.GLFW;
+
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.resources.sounds.TickableSoundInstance;
@@ -33,12 +36,15 @@ import net.minecraft.client.sounds.SoundBufferLibrary;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.client.sounds.WeighedSoundEvents;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
-import javax.annotation.Nullable;
-import java.util.concurrent.CompletableFuture;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.ComputeFovModifierEvent;
@@ -52,9 +58,24 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.lwjgl.glfw.GLFW;
+import net.minecraftforge.registries.ForgeRegistries;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import javax.annotation.Nullable;
 
 public final class DragonClientEffects {
+    private static final ResourceLocation SOUND_FIRE_BREATH = ResourceLocation.fromNamespaceAndPath("iceandfire", "firedragon_breath");
+    private static final ResourceLocation SOUND_ICE_BREATH = ResourceLocation.fromNamespaceAndPath("iceandfire", "icedragon_breath");
+    private static final ResourceLocation SOUND_LIGHTNING_BREATH = ResourceLocation.fromNamespaceAndPath("iceandfire", "lightningdragon_breath");
+    private static final float WILD_BREATH_OPENAL_VOLUME = 2.25F;
+    private static final double WILD_BREATH_MAX_DIST = 36.0D;
+    private static final double WILD_BREATH_MAX_DIST_SQR = WILD_BREATH_MAX_DIST * WILD_BREATH_MAX_DIST;
+    private static final float WILD_BREATH_BASE_GAIN = 0.56F;
+
+    private static final Map<Integer, WildDragonBreathSound> WILD_BREATH_SOUNDS = new HashMap<>();
     private static DragonWindSoundInstance windSound = null;
     private static DragonWaterWakeSoundInstance waterWakeSound = null;
     private static DragonWaterWakeSoundInstance waterWakeWindSound = null;
@@ -193,6 +214,193 @@ public final class DragonClientEffects {
         @Override public boolean canPlaySound() { return this.delegate.canPlaySound(); }
         @Override public CompletableFuture<AudioStream> getStream(SoundBufferLibrary buffers, Sound sound, boolean looping) {
             return this.delegate.getStream(buffers, sound, looping);
+        }
+    }
+
+    public static float getBreathSoundVolumeMultiplier(@Nullable SoundInstance sound) {
+        if (sound instanceof WildDragonBreathSound wild) {
+            return wild.getGainMultiplier();
+        }
+        return 1.0F;
+    }
+
+    public static void beginWildBreathAudioTick() {
+        for (WildDragonBreathSound sound : WILD_BREATH_SOUNDS.values()) {
+            sound.activeThisTick = false;
+        }
+    }
+
+    public static void trackWildDragonBreath(TamableAnimal dragon, DragonKind kind, Vec3 mouthPos, Vec3 camPos) {
+        if (mouthPos.distanceToSqr(camPos) >= WILD_BREATH_MAX_DIST_SQR) {
+            return;
+        }
+        int id = dragon.getId();
+        WildDragonBreathSound existing = WILD_BREATH_SOUNDS.get(id);
+        if (existing == null || existing.isStopped() || existing.kind != kind) {
+            if (existing != null && !existing.isStopped()) {
+                existing.forceStop();
+            }
+            SoundEvent event = resolveWildBreathSoundEvent(kind);
+            if (event == null) {
+                return;
+            }
+            existing = new WildDragonBreathSound(id, kind, event, mouthPos);
+            WILD_BREATH_SOUNDS.put(id, existing);
+            Minecraft.getInstance().getSoundManager().play(existing);
+        }
+        existing.refresh(mouthPos);
+    }
+
+    public static void finishWildBreathAudioTick(Minecraft mc) {
+        if (WILD_BREATH_SOUNDS.isEmpty()) {
+            return;
+        }
+        int activeCount = 0;
+        for (WildDragonBreathSound sound : WILD_BREATH_SOUNDS.values()) {
+            if (sound.activeThisTick && !sound.isStopped()) {
+                activeCount++;
+            }
+        }
+        float overlapScale = activeCount > 1 ? (1.0F / Mth.sqrt(activeCount)) : 1.0F;
+        Iterator<WildDragonBreathSound> it = WILD_BREATH_SOUNDS.values().iterator();
+        while (it.hasNext()) {
+            WildDragonBreathSound sound = it.next();
+            if (sound.isStopped()) {
+                it.remove();
+                continue;
+            }
+            if (!sound.activeThisTick) {
+                Entity entity = mc.level != null ? mc.level.getEntity(sound.dragonId) : null;
+                if (!(entity instanceof TamableAnimal dragon)
+                        || !dragon.isAlive()
+                        || dragon.isRemoved()
+                        || !IafCompat.isDragon(dragon)
+                        || IafCompat.dragon(dragon).iaf$isModelDead()
+                        || DragonSeats.isOwnerPiloting(dragon)) {
+                    sound.forceStop();
+                    it.remove();
+                } else {
+                    sound.markInactive();
+                }
+            } else {
+                sound.setOverlapScale(overlapScale);
+            }
+        }
+    }
+
+    public static void stopWildBreathSounds() {
+        for (WildDragonBreathSound sound : WILD_BREATH_SOUNDS.values()) {
+            sound.forceStop();
+        }
+        WILD_BREATH_SOUNDS.clear();
+    }
+
+    @Nullable
+    private static SoundEvent resolveWildBreathSoundEvent(DragonKind kind) {
+        ResourceLocation id = switch (kind) {
+            case ICE -> SOUND_ICE_BREATH;
+            case LIGHTNING -> SOUND_LIGHTNING_BREATH;
+            case FIRE -> SOUND_FIRE_BREATH;
+        };
+        return ForgeRegistries.SOUND_EVENTS.getValue(id);
+    }
+
+    private static final class WildDragonBreathSound extends AbstractTickableSoundInstance {
+        final int dragonId;
+        final DragonKind kind;
+        boolean activeThisTick;
+        private boolean active;
+        private float fade;
+        private float overlapScale = 1.0F;
+        private float gainMult;
+
+        private WildDragonBreathSound(int dragonId, DragonKind kind, SoundEvent sound, Vec3 mouthPos) {
+            super(sound, SoundSource.HOSTILE, RandomSource.create());
+            this.dragonId = dragonId;
+            this.kind = kind;
+            this.looping = true;
+            this.delay = 0;
+            this.relative = false;
+            this.attenuation = Attenuation.LINEAR;
+            // Fixed volume sets OpenAL linear attenuation max distance to 36 blocks.
+            this.volume = WILD_BREATH_OPENAL_VOLUME;
+            this.pitch = 1.0F;
+            this.x = mouthPos.x;
+            this.y = mouthPos.y;
+            this.z = mouthPos.z;
+            this.activeThisTick = true;
+            this.active = true;
+            this.fade = 0.25F;
+            this.gainMult = 0.08F;
+        }
+
+        void refresh(Vec3 mouthPos) {
+            this.x = mouthPos.x;
+            this.y = mouthPos.y;
+            this.z = mouthPos.z;
+            this.activeThisTick = true;
+            this.active = true;
+        }
+
+        void markInactive() {
+            this.active = false;
+        }
+
+        void setOverlapScale(float scale) {
+            this.overlapScale = scale;
+        }
+
+        float getGainMultiplier() {
+            return this.gainMult;
+        }
+
+        void forceStop() {
+            this.active = false;
+            this.activeThisTick = false;
+            this.fade = 0.0F;
+            this.gainMult = 0.0F;
+            this.volume = 0.0F;
+            this.stop();
+        }
+
+        @Override
+        public boolean canStartSilent() {
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null || mc.player == null) {
+                forceStop();
+                return;
+            }
+            if (mc.isPaused()) {
+                return;
+            }
+            if (this.active) {
+                this.fade = Math.min(1.0F, this.fade + 0.34F);
+            } else {
+                this.fade = Math.max(0.0F, this.fade - 0.34F);
+                if (this.fade <= 0.01F) {
+                    forceStop();
+                    return;
+                }
+            }
+            Vec3 camPos = mc.gameRenderer != null
+                    ? mc.gameRenderer.getMainCamera().getPosition()
+                    : mc.player.getEyePosition();
+            double dist = Math.sqrt(camPos.distanceToSqr(this.x, this.y, this.z));
+            if (dist >= WILD_BREATH_MAX_DIST) {
+                this.gainMult = 0.0F;
+                if (!this.active) {
+                    forceStop();
+                }
+                return;
+            }
+            float prox = 1.0F - (float) (dist / WILD_BREATH_MAX_DIST);
+            float distAtten = Mth.lerp(DragonMath.smoothstep(prox), 0.42F, 1.0F);
+            this.gainMult = Mth.clamp(WILD_BREATH_BASE_GAIN * distAtten * this.fade * this.overlapScale, 0.0F, WILD_BREATH_BASE_GAIN);
         }
     }
 
@@ -415,6 +623,7 @@ public final class DragonClientEffects {
         public static void onLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {
             stopWindSound();
             stopWaterWakeSounds();
+            stopWildBreathSounds();
             DragonCameraDynamics.reset();
             wasHoldingForward = false;
             wasRidingDragon = false;
@@ -424,6 +633,7 @@ public final class DragonClientEffects {
         public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
             stopWindSound();
             stopWaterWakeSounds();
+            stopWildBreathSounds();
             DragonCameraDynamics.reset();
             DownwashFX.clear();
             DraconicImpulseConfig.clearSyncedServerConfig();
@@ -438,6 +648,7 @@ public final class DragonClientEffects {
         public static void onPlayerClone(ClientPlayerNetworkEvent.Clone event) {
             stopWindSound();
             stopWaterWakeSounds();
+            stopWildBreathSounds();
             DragonCameraDynamics.reset();
             wasHoldingForward = false;
             wasRidingDragon = false;
@@ -599,6 +810,7 @@ public final class DragonClientEffects {
             if (mc.player == null || mc.level == null) {
                 stopWindSound();
                 stopWaterWakeSounds();
+                stopWildBreathSounds();
                 DragonCameraDynamics.reset();
                 wasHoldingForward = false;
                 wasRidingDragon = false;
@@ -609,6 +821,7 @@ public final class DragonClientEffects {
                 lastLevel = mc.level;
                 stopWindSound();
                 stopWaterWakeSounds();
+                stopWildBreathSounds();
                 DragonCameraDynamics.reset();
                 wasHoldingForward = false;
                 wasRidingDragon = false;

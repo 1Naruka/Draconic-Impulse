@@ -1,11 +1,11 @@
 ![Draconic-Impulse](https://raw.githubusercontent.com/1Naruka/Draconic-Impulse/media/titulo.png)
 
 
-An Ice and Fire addon for Minecraft 1.20.1 (Forge) focused on dragon flight physics, procedural animations, creature overhauls, and optional dragon magic.
+An Ice and Fire: Community Edition addon for Minecraft 1.20.1 (Forge) focused on dragon flight physics, procedural animations, creature overhauls, and optional dragon magic.
 
 ## Requirements
 - **Minecraft:** 1.20.1 (Forge)
-- **Required (pick one):** [Ice and Fire: Dragons](https://www.curseforge.com/minecraft/mc-mods/ice-and-fire-dragons) or [Ice and Fire: Community Edition](https://www.curseforge.com/minecraft/mc-mods/ice-and-fire-ce)
+- **Required:** [Ice and Fire: Community Edition](https://www.curseforge.com/minecraft/mc-mods/ice-and-fire-ce)
 - **Optional:** [Iron's Spells 'n Spellbooks](https://www.curseforge.com/minecraft/mc-mods/irons-spells-n-spellbooks) (unlocks dragon spells and ultimate abilities)
 
 ## Downloads

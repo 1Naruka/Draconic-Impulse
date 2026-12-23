@@ -2,6 +2,7 @@ package com.draconicimpulse.particle;
 
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.compat.iaf.IafCompat;
+
 import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.Mth;

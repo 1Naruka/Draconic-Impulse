@@ -3,6 +3,7 @@ package com.draconicimpulse.compat.irons;
 import com.draconicimpulse.compat.irons.client.DragonMagicClientSetup;
 import com.draconicimpulse.compat.irons.entity.IronsMagicEntities;
 import com.draconicimpulse.compat.irons.spell.SpellEffects;
+
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;

@@ -3,6 +3,8 @@ package com.draconicimpulse.client.animation;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafCyclops;
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+import com.draconicimpulse.entity.DragonMath;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
@@ -201,16 +203,16 @@ public final class CyclopsAnimator {
     private static void applyEatAnimation(Rig m, Mob entity, float t) {
         float ct = Mth.clamp(t, 0.0F, 40.0F);
 
-        float crouch = smoothstep(0.0F, 9.5F, ct) * (1.0F - smoothstep(10.5F, 22.0F, ct));
-        float reach = smoothstep(0.0F, 8.5F, ct) * (1.0F - smoothstep(9.5F, 19.5F, ct));
-        float lift = smoothstep(9.0F, 22.5F, ct) * (1.0F - smoothstep(32.5F, 40.0F, ct));
+        float crouch = DragonMath.smoothstep(0.0F, 9.5F, ct) * (1.0F - DragonMath.smoothstep(10.5F, 22.0F, ct));
+        float reach = DragonMath.smoothstep(0.0F, 8.5F, ct) * (1.0F - DragonMath.smoothstep(9.5F, 19.5F, ct));
+        float lift = DragonMath.smoothstep(9.0F, 22.5F, ct) * (1.0F - DragonMath.smoothstep(32.5F, 40.0F, ct));
 
-        float heavePhase = smoothstep(9.0F, 23.0F, ct);
+        float heavePhase = DragonMath.smoothstep(9.0F, 23.0F, ct);
         float heaveRecoil = (ct > 9.0F && ct < 23.0F) ? Mth.sin(heavePhase * Mth.PI) : 0.0F;
 
-        float headBack = smoothstep(12.0F, 25.0F, ct) * (1.0F - smoothstep(32.5F, 40.0F, ct));
-        float jawOpen = smoothstep(17.5F, 27.0F, ct) * (1.0F - smoothstep(28.5F, 31.8F, ct));
-        float biteLunge = smoothstep(27.5F, 31.5F, ct) * (1.0F - smoothstep(31.8F, 36.8F, ct));
+        float headBack = DragonMath.smoothstep(12.0F, 25.0F, ct) * (1.0F - DragonMath.smoothstep(32.5F, 40.0F, ct));
+        float jawOpen = DragonMath.smoothstep(17.5F, 27.0F, ct) * (1.0F - DragonMath.smoothstep(28.5F, 31.8F, ct));
+        float biteLunge = DragonMath.smoothstep(27.5F, 31.5F, ct) * (1.0F - DragonMath.smoothstep(31.8F, 36.8F, ct));
 
         float chewEnv = 0.0F;
         float chewWave = 0.0F;
@@ -271,10 +273,5 @@ public final class CyclopsAnimator {
 
         m.jaw.di$addRotX(crouch * 0.12F + jawOpen * 1.06F + biteLunge * 0.08F
                 + chewEnv * chewWave * 0.46F);
-    }
-
-    private static float smoothstep(float edge0, float edge1, float x) {
-        float t = Mth.clamp((x - edge0) / (edge1 - edge0), 0.0F, 1.0F);
-        return t * t * (3.0F - 2.0F * t);
     }
 }

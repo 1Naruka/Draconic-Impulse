@@ -6,7 +6,15 @@ import com.draconicimpulse.entity.LightMountFlightAccess;
 import com.draconicimpulse.entity.LightMounts;
 import com.draconicimpulse.entity.ai.AmphithereFlightGoal;
 import com.draconicimpulse.entity.ai.SmoothFlyMoveControl;
+
 import com.iafenvoy.iceandfire.entity.EntityAmphithere;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -21,16 +29,10 @@ import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import javax.annotation.Nullable;
 
 @Mixin(EntityAmphithere.class)
 public abstract class CeEntityAmphithereMixin extends TamableAnimal implements LightMountFlightAccess, IafAmphithere {
@@ -88,7 +90,7 @@ public abstract class CeEntityAmphithereMixin extends TamableAnimal implements L
             return;
         }
         EntityAmphithere self = (EntityAmphithere) (Object) this;
-        if (!((Entity) self).level().isClientSide
+        if (self.isAddedToWorld() && !((Entity) self).level().isClientSide
                 && !(self.getControllingPassenger() instanceof Player)
                 && !self.onGround()
                 && !LightMounts.isTouchingSolidGround(self)

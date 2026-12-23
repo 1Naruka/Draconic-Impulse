@@ -2,16 +2,18 @@ package com.draconicimpulse.mixin.compat.iafce;
 
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.entity.HippocampusSubmersion;
+
 import com.iafenvoy.iceandfire.entity.EntityHippocampus;
 import com.iafenvoy.iceandfire.entity.ai.AquaticAIFindWaterTarget;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.Mob;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Mob;
 
 @Mixin(AquaticAIFindWaterTarget.class)
 public abstract class CeAquaticAIFindWaterTargetMixin {

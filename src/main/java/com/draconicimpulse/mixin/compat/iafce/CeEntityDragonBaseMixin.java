@@ -1,5 +1,8 @@
 package com.draconicimpulse.mixin.compat.iafce;
 
+import com.draconicimpulse.compat.iaf.DragonKind;
+import com.draconicimpulse.compat.iaf.IafCompat;
+import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.compat.irons.IronsCompat;
 import com.draconicimpulse.entity.DragonBankingAccess;
 import com.draconicimpulse.entity.DragonBoneDecay;
@@ -7,30 +10,28 @@ import com.draconicimpulse.entity.DragonBreathMath;
 import com.draconicimpulse.entity.DragonBreathServerHandler;
 import com.draconicimpulse.entity.DragonDeathCrashAccess;
 import com.draconicimpulse.entity.DragonDeathCrashHandler;
-import com.draconicimpulse.entity.ElementalFlight;
 import com.draconicimpulse.entity.DragonFlightAnimAccess;
 import com.draconicimpulse.entity.DragonFlightAnimator;
 import com.draconicimpulse.entity.DragonFlightOrientationAccess;
 import com.draconicimpulse.entity.DragonFlightPhysics;
 import com.draconicimpulse.entity.DragonFoliageBreaker;
-import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonHoverRecallHandler;
 import com.draconicimpulse.entity.DragonIntimidation;
+import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonMomentumAccess;
-import com.draconicimpulse.entity.DragonSeats;
-import com.draconicimpulse.entity.DragonPlatformAccess;
 import com.draconicimpulse.entity.DragonPlatform;
+import com.draconicimpulse.entity.DragonPlatformAccess;
 import com.draconicimpulse.entity.DragonRemount;
 import com.draconicimpulse.entity.DragonRescueAccess;
 import com.draconicimpulse.entity.DragonRescueHandler;
 import com.draconicimpulse.entity.DragonRollAccess;
 import com.draconicimpulse.entity.DragonSacrificeAccess;
 import com.draconicimpulse.entity.DragonSacrificeHandler;
+import com.draconicimpulse.entity.DragonSeats;
 import com.draconicimpulse.entity.DragonWaterPhysics;
+import com.draconicimpulse.entity.ElementalFlight;
 import com.draconicimpulse.entity.SkyDragonBehavior;
-import com.draconicimpulse.compat.iaf.DragonKind;
-import com.draconicimpulse.compat.iaf.IafCompat;
-import com.draconicimpulse.compat.iaf.IafDragon;
+
 import com.iafenvoy.iceandfire.data.DragonType;
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.entity.EntityIceDragon;
@@ -39,7 +40,16 @@ import com.iafenvoy.iceandfire.entity.util.dragon.IafDragonAttacks;
 import com.iafenvoy.iceandfire.registry.IafSounds;
 import com.iafenvoy.uranus.animation.Animation;
 import com.iafenvoy.uranus.animation.IAnimatedEntity;
-import javax.annotation.Nullable;
+import org.joml.Quaternionf;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -55,15 +65,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import javax.annotation.Nullable;
 
 @Mixin(EntityDragonBase.class)
 public abstract class CeEntityDragonBaseMixin
@@ -453,6 +456,15 @@ public abstract class CeEntityDragonBaseMixin
             return;
         }
         EntityDragonBase self = (EntityDragonBase) (Object) this;
+        if (sound == IafSounds.FIREDRAGON_BREATH.get()
+                || sound == IafSounds.ICEDRAGON_BREATH.get()
+                || sound == IafSounds.LIGHTNINGDRAGON_BREATH.get()
+                || sound == IafSounds.LIGHTNINGDRAGON_BREATH_CRACKLE.get()) {
+            if (!DragonSeats.isOwnerPiloting(self)) {
+                ci.cancel();
+            }
+            return;
+        }
         if (sound == IafSounds.DRAGON_FLIGHT.get()) {
             if (!this.draconicimpulse$flightAnimator.shouldPlayWingFlapSound(
                     self, this.draconicimpulse$flightPhysics, this.draconicimpulse$hoverRecall,

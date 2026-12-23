@@ -2,6 +2,7 @@ package com.draconicimpulse.item;
 
 import com.draconicimpulse.compat.iaf.DragonKind;
 import com.draconicimpulse.compat.iaf.IafCompat;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -16,8 +17,8 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
-import javax.annotation.Nullable;
 import java.util.List;
+import javax.annotation.Nullable;
 
 public class DragonTrophyItem extends Item {
     public static final String TAG_DRAGON_NAME = "DragonName";

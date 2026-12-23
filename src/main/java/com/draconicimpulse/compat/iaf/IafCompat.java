@@ -16,12 +16,10 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-import net.minecraftforge.fml.loading.FMLLoader;
-
-import javax.annotation.Nullable;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
+import javax.annotation.Nullable;
 
 public final class IafCompat {
     private static final boolean CE = detectCe();
@@ -30,17 +28,27 @@ public final class IafCompat {
     private IafCompat() {
     }
 
-    private static boolean detectCe() {
+    private static boolean hasClass(String className, String resourcePath) {
         ClassLoader cl = IafCompat.class.getClassLoader();
-        if (cl != null) {
-            if (cl.getResource("com/iafenvoy/iceandfire/entity/EntityDragonBase.class") != null) {
-                return true;
-            }
-            if (cl.getResource("com/github/alexthe666/iceandfire/entity/EntityDragonBase.class") != null) {
-                return false;
-            }
+        if (cl != null && cl.getResource(resourcePath) != null) {
+            return true;
         }
-        return FMLLoader.getLoadingModList().getModFileById("uranus") != null;
+        try {
+            Class.forName(className, false, cl);
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    private static boolean detectCe() {
+        if (hasClass("com.iafenvoy.iceandfire.IceAndFire", "com/iafenvoy/iceandfire/IceAndFire.class")) {
+            return true;
+        }
+        if (hasClass("com.github.alexthe666.iceandfire.IceAndFire", "com/github/alexthe666/iceandfire/IceAndFire.class")) {
+            return false;
+        }
+        throw new IllegalStateException("Neither Ice and Fire: Community Edition nor Ice and Fire was found on the classpath");
     }
 
     private static IafAdapter loadAdapter() {
@@ -256,5 +264,9 @@ public final class IafCompat {
     @Nullable
     public static BlockState transformBreathBlock(DragonKind kind, BlockState in) {
         return ADAPTER.transformBreathBlock(kind, in);
+    }
+
+    public static double getDragonCameraBaseDistance(boolean frontView, float scale) {
+        return ADAPTER.getDragonCameraBaseDistance(frontView, scale);
     }
 }

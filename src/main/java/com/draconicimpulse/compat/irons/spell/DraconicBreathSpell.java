@@ -1,12 +1,12 @@
 package com.draconicimpulse.compat.irons.spell;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulse;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.compat.irons.DragonMagic;
 import com.draconicimpulse.compat.irons.PrimitiveSchoolRegistry;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
+
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.AutoSpellConfig;
@@ -14,6 +14,7 @@ import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -22,15 +23,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
-import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 @AutoSpellConfig
 public class DraconicBreathSpell extends AbstractPrimitiveDragonSpell {

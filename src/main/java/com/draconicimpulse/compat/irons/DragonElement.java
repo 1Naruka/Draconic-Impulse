@@ -2,14 +2,16 @@ package com.draconicimpulse.compat.irons;
 
 import com.draconicimpulse.compat.iaf.DragonKind;
 import com.draconicimpulse.compat.iaf.IafCompat;
+
 import io.redspace.ironsspellbooks.damage.ISSDamageTypes;
+import org.joml.Vector4f;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Entity;
-import org.joml.Vector4f;
 
 import javax.annotation.Nullable;
 
@@ -17,25 +19,25 @@ public enum DragonElement {
     FIRE(
             "fire",
             0xFF6B2B,
-            new Vector4f(1.0f, 0.56f, 0.22f, 1.0f),
-            new Vector4f(0.16f, 0.04f, 0.02f, 0.68f),
-            new Vector4f(0.95f, 0.42f, 0.14f, 0.78f),
+            new Vector4f(1.0F, 0.56F, 0.22F, 1.0F),
+            new Vector4f(0.16F, 0.04F, 0.02F, 0.68F),
+            new Vector4f(0.95F, 0.42F, 0.14F, 0.78F),
             ISSDamageTypes.FIRE_MAGIC
     ),
     ICE(
             "ice",
             0x6CE4FF,
-            new Vector4f(0.55f, 0.90f, 1.0f, 1.0f),
-            new Vector4f(0.02f, 0.08f, 0.14f, 0.68f),
-            new Vector4f(0.35f, 0.78f, 0.95f, 0.78f),
+            new Vector4f(0.55F, 0.90F, 1.0F, 1.0F),
+            new Vector4f(0.02F, 0.08F, 0.14F, 0.68F),
+            new Vector4f(0.35F, 0.78F, 0.95F, 0.78F),
             ISSDamageTypes.ICE_MAGIC
     ),
     LIGHTNING(
             "lightning",
             0xB875FF,
-            new Vector4f(0.76f, 0.50f, 1.0f, 1.0f),
-            new Vector4f(0.09f, 0.03f, 0.16f, 0.68f),
-            new Vector4f(0.68f, 0.36f, 0.95f, 0.78f),
+            new Vector4f(0.76F, 0.50F, 1.0F, 1.0F),
+            new Vector4f(0.09F, 0.03F, 0.16F, 0.68F),
+            new Vector4f(0.68F, 0.36F, 0.95F, 0.78F),
             ISSDamageTypes.LIGHTNING_MAGIC
     );
 

@@ -5,6 +5,7 @@ import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.irons.spell.AbstractPrimitiveDragonSpell;
 import com.draconicimpulse.compat.irons.spell.AbstractUltimateDragonSpell;
 import com.draconicimpulse.compat.irons.spell.DraconicBreathSpell;
+
 import io.redspace.ironsspellbooks.api.events.InscribeSpellEvent;
 import io.redspace.ironsspellbooks.api.events.SpellOnCastEvent;
 import io.redspace.ironsspellbooks.api.events.SpellPreCastEvent;
@@ -13,6 +14,7 @@ import io.redspace.ironsspellbooks.api.magic.SpellSelectionManager;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.SpellData;
 import io.redspace.ironsspellbooks.api.util.Utils;
+
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;

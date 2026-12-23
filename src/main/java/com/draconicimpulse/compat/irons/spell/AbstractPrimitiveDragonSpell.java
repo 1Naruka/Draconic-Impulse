@@ -1,8 +1,7 @@
 package com.draconicimpulse.compat.irons.spell;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.compat.irons.DragonMagic;
 import com.draconicimpulse.compat.irons.DragonMagicTier;
@@ -12,16 +11,20 @@ import com.draconicimpulse.compat.irons.entity.DragonLanceEntity;
 import com.draconicimpulse.compat.irons.entity.DragonVortexEntity;
 import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.entity.DragonFriendlyFire;
-import com.draconicimpulse.entity.DragonMath;
-import com.draconicimpulse.entity.DragonSpellOrigin;
 import com.draconicimpulse.entity.DragonMagicBeamEntity;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
+import com.draconicimpulse.entity.DragonMath;
+import com.draconicimpulse.entity.DragonSpellOrigin;
+
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.CastResult;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import io.redspace.ironsspellbooks.api.util.AnimationHolder;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
@@ -30,6 +33,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -37,12 +41,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import javax.annotation.Nullable;
 
 public abstract class AbstractPrimitiveDragonSpell extends AbstractSpell {
     public static final double DRAGON_MANA_COST_MULTIPLIER = 2.8D;

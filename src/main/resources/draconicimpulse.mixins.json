@@ -31,6 +31,7 @@
     "compat.iafce.CeEntityHippocampusMixin",
     "compat.iafce.CeEntityHippogryphMixin",
     "compat.iafce.CeEntityPixieMixin",
+    "compat.iafce.CeEpicFightMixin",
     "compat.iafce.CeHippoMoveControlMixin",
     "compat.iafce.CeSirenDataMixin",
     "compat.irons.ArcaneAnvilMenuMixin",

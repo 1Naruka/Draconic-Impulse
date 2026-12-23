@@ -3,18 +3,19 @@ package com.draconicimpulse.entity.ai;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.AerialKinematics;
 import com.draconicimpulse.entity.LightMounts;
-import net.minecraft.world.entity.TamableAnimal;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-import javax.annotation.Nullable;
 import java.util.EnumSet;
+import javax.annotation.Nullable;
 
 public final class AmphithereFlightGoal extends Goal {
     private enum Phase {

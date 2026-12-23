@@ -3,6 +3,7 @@ package com.draconicimpulse.entity;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafCyclops;
+
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -69,7 +70,7 @@ public final class CyclopsEyeLaser {
         float yawRad = headYaw * Mth.DEG_TO_RAD;
         float bodyYawRad = bodyYaw * Mth.DEG_TO_RAD;
 
-        // Forward kinematics matching ModelCyclops theropod spine (scale 2.25)
+        // Match ModelCyclops spine offsets (scale 2.25)
         boolean hunched = DraconicImpulseConfig.isCyclopsAnimationOverhaulEnabled();
         double eyeHeight;
         double bodyFwd;

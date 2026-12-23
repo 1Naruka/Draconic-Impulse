@@ -1,9 +1,9 @@
 package com.draconicimpulse.compat.irons.client;
 
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.compat.irons.DragonMagic;
 import com.draconicimpulse.compat.irons.DragonMagicTier;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -11,12 +11,14 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import org.joml.Matrix4f;
 import io.redspace.ironsspellbooks.api.magic.SpellSelectionManager;
 import io.redspace.ironsspellbooks.api.spells.SpellData;
 import io.redspace.ironsspellbooks.gui.overlays.SpellWheelOverlay;
 import io.redspace.ironsspellbooks.player.ClientMagicData;
 import io.redspace.ironsspellbooks.util.TooltipsUtils;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -27,16 +29,16 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
-import org.joml.Vector4f;
 
-import javax.annotation.Nullable;
 import java.util.List;
+import javax.annotation.Nullable;
 
 public final class DragonDualWheelOverlay {
-    private static final Vector4f PLAYER_LINE_COLOR = new Vector4f(1.0f, 0.85f, 0.70f, 1.0f);
-    private static final Vector4f PLAYER_BG_COLOR = new Vector4f(0.04f, 0.03f, 0.01f, 0.62f);
-    private static final Vector4f PLAYER_HIGHLIGHT_COLOR = new Vector4f(0.82f, 0.70f, 0.52f, 0.76f);
+    private static final Vector4f PLAYER_LINE_COLOR = new Vector4f(1.0F, 0.85F, 0.70F, 1.0F);
+    private static final Vector4f PLAYER_BG_COLOR = new Vector4f(0.04F, 0.03F, 0.01F, 0.62F);
+    private static final Vector4f PLAYER_HIGHLIGHT_COLOR = new Vector4f(0.82F, 0.70F, 0.52F, 0.76F);
 
     private static int pendingGlobalSelection = -1;
 
@@ -245,7 +247,7 @@ public final class DragonDualWheelOverlay {
             return;
         }
 
-        float alphaScale = wheelFocused ? 1.0f : 0.55f;
+        float alphaScale = wheelFocused ? 1.0F : 0.55F;
         Vector4f effLine = new Vector4f(lineColor.x(), lineColor.y(), lineColor.z(), lineColor.w() * alphaScale);
         Vector4f effBg = new Vector4f(bgColor.x(), bgColor.y(), bgColor.z(), bgColor.w() * alphaScale);
         Vector4f effHighlight = new Vector4f(highlightColor.x(), highlightColor.y(), highlightColor.z(), highlightColor.w());
@@ -257,7 +259,7 @@ public final class DragonDualWheelOverlay {
             Matrix4f poseMatrix = guiGraphics.pose().last().pose();
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             try {
                 buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
@@ -271,15 +273,15 @@ public final class DragonDualWheelOverlay {
                 if (buffer.building()) {
                     buffer.endOrDiscardIfEmpty();
                 }
-                RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
                 RenderSystem.defaultBlendFunc();
                 RenderSystem.disableBlend();
             }
         }
 
         double radiansPerSpell = (2.0D * Math.PI) / count;
-        float iconScale = Mth.lerp(Mth.clamp(count / 12.0f, 0.0f, 1.0f), 1.25f, 0.85f) * (float) (outerRadius / 78.0D);
-        iconScale = Mth.clamp(iconScale, 0.72f, 1.35f);
+        float iconScale = Mth.lerp(Mth.clamp(count / 12.0F, 0.0F, 1.0F), 1.25F, 0.85F) * (float) (outerRadius / 78.0D);
+        iconScale = Mth.clamp(iconScale, 0.72F, 1.35F);
         double iconOrbit = ((innerRadius + outerRadius) * 0.50D) / iconScale;
         int currentGlobalSelection = swsm.getGlobalSelectionIndex();
 
@@ -301,7 +303,7 @@ public final class DragonDualWheelOverlay {
 
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, wheelFocused ? 1.0f : 0.78f);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, wheelFocused ? 1.0F : 0.78F);
 
             guiGraphics.blit(iconTexture, (int) rx - 8, (int) ry - 8, 0, 0, 16, 16, 16, 16);
 
@@ -309,12 +311,12 @@ public final class DragonDualWheelOverlay {
             guiGraphics.blit(SpellWheelOverlay.TEXTURE, (int) rx - 16, (int) ry - 16, isSelectedOrHovered ? 32 : 0, 106, 32, 32);
 
             float cd = ClientMagicData.getCooldownPercent(spellData.getSpell());
-            if (cd > 0.0f) {
-                int pixels = (int) (16 * cd + 1.0f);
+            if (cd > 0.0F) {
+                int pixels = (int) (16 * cd + 1.0F);
                 guiGraphics.blit(SpellWheelOverlay.TEXTURE, (int) rx - 8, (int) ry + 8 - pixels, 47, 87, 16, pixels);
             }
 
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             RenderSystem.defaultBlendFunc();
             RenderSystem.disableBlend();
             poseStack.popPose();
@@ -432,8 +434,8 @@ public final class DragonDualWheelOverlay {
 
             buffer.vertex(matrix, (float) (centerX + x1i), (float) (centerY + y1i), 0.0F).color(col.x(), col.y(), col.z(), col.w()).endVertex();
             buffer.vertex(matrix, (float) (centerX + x2i), (float) (centerY + y2i), 0.0F).color(col.x(), col.y(), col.z(), col.w()).endVertex();
-            buffer.vertex(matrix, (float) (centerX + x2o), (float) (centerY + y2o), 0.0F).color(col.x(), col.y(), col.z(), 0.0f).endVertex();
-            buffer.vertex(matrix, (float) (centerX + x1o), (float) (centerY + y1o), 0.0F).color(col.x(), col.y(), col.z(), 0.0f).endVertex();
+            buffer.vertex(matrix, (float) (centerX + x2o), (float) (centerY + y2o), 0.0F).color(col.x(), col.y(), col.z(), 0.0F).endVertex();
+            buffer.vertex(matrix, (float) (centerX + x1o), (float) (centerY + y1o), 0.0F).color(col.x(), col.y(), col.z(), 0.0F).endVertex();
 
             double ringOuter = innerRadius + 2.0D;
             double x1r = Math.cos(beginRad) * ringOuter;
@@ -484,8 +486,8 @@ public final class DragonDualWheelOverlay {
 
             buffer.vertex(matrix, (float) (centerX + x1i), (float) (centerY + y1i), 0.0F).color(lineColor.x(), lineColor.y(), lineColor.z(), lineColor.w()).endVertex();
             buffer.vertex(matrix, (float) (centerX + x2i), (float) (centerY + y2i), 0.0F).color(lineColor.x(), lineColor.y(), lineColor.z(), lineColor.w()).endVertex();
-            buffer.vertex(matrix, (float) (centerX + x2o), (float) (centerY + y2o), 0.0F).color(lineColor.x(), lineColor.y(), lineColor.z(), 0.0f).endVertex();
-            buffer.vertex(matrix, (float) (centerX + x1o), (float) (centerY + y1o), 0.0F).color(lineColor.x(), lineColor.y(), lineColor.z(), 0.0f).endVertex();
+            buffer.vertex(matrix, (float) (centerX + x2o), (float) (centerY + y2o), 0.0F).color(lineColor.x(), lineColor.y(), lineColor.z(), 0.0F).endVertex();
+            buffer.vertex(matrix, (float) (centerX + x1o), (float) (centerY + y1o), 0.0F).color(lineColor.x(), lineColor.y(), lineColor.z(), 0.0F).endVertex();
         }
     }
 

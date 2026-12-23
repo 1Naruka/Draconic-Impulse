@@ -7,7 +7,9 @@ import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.network.ModNetworking;
 import com.draconicimpulse.network.S2CLightningChainPacket;
+
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceKey;
@@ -42,7 +44,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.PacketDistributor;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -50,6 +51,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 @Mod.EventBusSubscriber(modid = DraconicImpulse.MODID)
 public final class DragonBreathServerHandler {

@@ -3,6 +3,7 @@ package com.draconicimpulse.mixin.compat.iafce.client;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.client.animation.CyclopsAnimator;
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+
 import com.iafenvoy.iceandfire.entity.EntityCyclops;
 import com.iafenvoy.iceandfire.render.model.ModelCyclops;
 import org.spongepowered.asm.mixin.Mixin;

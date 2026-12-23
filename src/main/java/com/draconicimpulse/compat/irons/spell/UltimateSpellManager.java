@@ -1,14 +1,15 @@
 package com.draconicimpulse.compat.irons.spell;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.irons.entity.DragonLanceEntity;
 import com.draconicimpulse.compat.irons.entity.DragonUltimateEntity;
 import com.draconicimpulse.entity.DragonFriendlyFire;
 import com.draconicimpulse.network.ModNetworking;
 import com.draconicimpulse.network.S2CCameraShakePacket;
+
 import io.redspace.ironsspellbooks.util.ParticleHelper;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -26,6 +27,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.BaseFireBlock;

@@ -6,6 +6,7 @@ import com.draconicimpulse.compat.irons.DragonMagic;
 import com.draconicimpulse.compat.irons.IronsCompat;
 import com.draconicimpulse.network.CancelDragonCastPacket;
 import com.draconicimpulse.network.ModNetworking;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import io.redspace.ironsspellbooks.api.magic.SpellSelectionManager;
 import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
@@ -15,6 +16,7 @@ import io.redspace.ironsspellbooks.config.ClientConfigs;
 import io.redspace.ironsspellbooks.gui.overlays.ManaBarOverlay;
 import io.redspace.ironsspellbooks.gui.overlays.SpellWheelOverlay;
 import io.redspace.ironsspellbooks.player.ClientMagicData;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -28,9 +30,9 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import javax.annotation.Nullable;
 
 public final class DragonMagicClientEvents {
     private static final String IRONS_KEY_PREFIX = "key.irons_spellbooks.";

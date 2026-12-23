@@ -4,10 +4,15 @@ import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.DragonMagicBeamEntity;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
+import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.ModEntities;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -19,8 +24,6 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
 @Mod.EventBusSubscriber(modid = DraconicImpulse.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntity> {
@@ -126,13 +129,13 @@ public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntit
         float fadeOut = style == DragonMagicBeamEntity.STYLE_RAPID ? Math.min(5.0F, duration * 0.55F) : Math.min(7.0F, duration * 0.30F);
         float inT = Mth.clamp(age / Math.max(0.5F, fadeIn), 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / Math.max(1.0F, fadeOut), 0.0F, 1.0F);
-        float alpha = smoothstep(inT) * smoothstep(outT);
+        float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
         if (alpha < 0.008F) {
             return;
         }
 
         float pulse = 1.0F + 0.07F * Mth.sin(age * 1.4F);
-        float r = baseRadius * (0.35F + 0.65F * easeOutCubic(inT)) * (0.30F + 0.70F * smoothstep(outT)) * pulse;
+        float r = baseRadius * (0.35F + 0.65F * easeOutCubic(inT)) * (0.30F + 0.70F * DragonMath.smoothstep(outT)) * pulse;
 
         poseStack.pushPose();
         try {
@@ -201,7 +204,7 @@ public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntit
             }
 
             if (entity.shouldShowImpact() && extendT > 0.75F) {
-                float impAlpha = alpha * smoothstep((extendT - 0.75F) / 0.25F);
+                float impAlpha = alpha * DragonMath.smoothstep((extendT - 0.75F) / 0.25F);
                 float impSize = r * (style == DragonMagicBeamEntity.STYLE_PILLAR ? 2.5F : 2.1F);
                 emitDoubleSidedXYRing(poseStack, ringBuf, impSize, length - 0.06F, -age * 11.0F,
                         primaryRgb[0], primaryRgb[1], primaryRgb[2], impAlpha * (fire ? 0.86F : 0.94F));
@@ -231,10 +234,10 @@ public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntit
         for (int i = 0; i < 4; i++) {
             int j = (i + 1) & 3;
             float nx = normals[i][0], ny = normals[i][1];
-            emitVertex(buf, mat, nm, corners[i][0], corners[i][1], 0.0F, cr, cg, cb, ca, 0.0F, vStart, nx, ny, 0.0F);
-            emitVertex(buf, mat, nm, corners[j][0], corners[j][1], 0.0F, cr, cg, cb, ca, 1.0F, vStart, nx, ny, 0.0F);
-            emitVertex(buf, mat, nm, corners[j][0], corners[j][1], length, cr, cg, cb, ca, 1.0F, vEnd, nx, ny, 0.0F);
-            emitVertex(buf, mat, nm, corners[i][0], corners[i][1], length, cr, cg, cb, ca, 0.0F, vEnd, nx, ny, 0.0F);
+            DraconicRenderTypes.emitVfxVertex(buf, mat, nm, corners[i][0], corners[i][1], 0.0F, cr, cg, cb, ca, 0.0F, vStart, nx, ny, 0.0F, BEAM_SHADER_BLOOM);
+            DraconicRenderTypes.emitVfxVertex(buf, mat, nm, corners[j][0], corners[j][1], 0.0F, cr, cg, cb, ca, 1.0F, vStart, nx, ny, 0.0F, BEAM_SHADER_BLOOM);
+            DraconicRenderTypes.emitVfxVertex(buf, mat, nm, corners[j][0], corners[j][1], length, cr, cg, cb, ca, 1.0F, vEnd, nx, ny, 0.0F, BEAM_SHADER_BLOOM);
+            DraconicRenderTypes.emitVfxVertex(buf, mat, nm, corners[i][0], corners[i][1], length, cr, cg, cb, ca, 0.0F, vEnd, nx, ny, 0.0F, BEAM_SHADER_BLOOM);
         }
         poseStack.popPose();
     }
@@ -252,15 +255,15 @@ public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntit
         Matrix4f mat = pose.pose();
         Matrix3f nm = pose.normal();
 
-        emitVertex(buf, mat, nm, -halfW, 0.0F, 0.0F, cr, cg, cb, ca, 0.0F, vStart, 0.0F, 1.0F, 0.0F);
-        emitVertex(buf, mat, nm,  halfW, 0.0F, 0.0F, cr, cg, cb, ca, 1.0F, vStart, 0.0F, 1.0F, 0.0F);
-        emitVertex(buf, mat, nm,  halfW, 0.0F, length, cr, cg, cb, ca, 1.0F, vEnd, 0.0F, 1.0F, 0.0F);
-        emitVertex(buf, mat, nm, -halfW, 0.0F, length, cr, cg, cb, ca, 0.0F, vEnd, 0.0F, 1.0F, 0.0F);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -halfW, 0.0F, 0.0F, cr, cg, cb, ca, 0.0F, vStart, 0.0F, 1.0F, 0.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  halfW, 0.0F, 0.0F, cr, cg, cb, ca, 1.0F, vStart, 0.0F, 1.0F, 0.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  halfW, 0.0F, length, cr, cg, cb, ca, 1.0F, vEnd, 0.0F, 1.0F, 0.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -halfW, 0.0F, length, cr, cg, cb, ca, 0.0F, vEnd, 0.0F, 1.0F, 0.0F, BEAM_SHADER_BLOOM);
 
-        emitVertex(buf, mat, nm, 0.0F, -halfW, 0.0F, cr, cg, cb, ca, 0.0F, vStart, 1.0F, 0.0F, 0.0F);
-        emitVertex(buf, mat, nm, 0.0F,  halfW, 0.0F, cr, cg, cb, ca, 1.0F, vStart, 1.0F, 0.0F, 0.0F);
-        emitVertex(buf, mat, nm, 0.0F,  halfW, length, cr, cg, cb, ca, 1.0F, vEnd, 1.0F, 0.0F, 0.0F);
-        emitVertex(buf, mat, nm, 0.0F, -halfW, length, cr, cg, cb, ca, 0.0F, vEnd, 1.0F, 0.0F, 0.0F);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, 0.0F, -halfW, 0.0F, cr, cg, cb, ca, 0.0F, vStart, 1.0F, 0.0F, 0.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, 0.0F,  halfW, 0.0F, cr, cg, cb, ca, 1.0F, vStart, 1.0F, 0.0F, 0.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, 0.0F,  halfW, length, cr, cg, cb, ca, 1.0F, vEnd, 1.0F, 0.0F, 0.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, 0.0F, -halfW, length, cr, cg, cb, ca, 0.0F, vEnd, 1.0F, 0.0F, 0.0F, BEAM_SHADER_BLOOM);
         poseStack.popPose();
     }
 
@@ -278,29 +281,16 @@ public class DragonMagicBeamRenderer extends EntityRenderer<DragonMagicBeamEntit
         Matrix4f mat = pose.pose();
         Matrix3f nm = pose.normal();
 
-        emitVertex(buf, mat, nm, -radius, -radius,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F);
-        emitVertex(buf, mat, nm,  radius, -radius,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, 0.0F, 1.0F);
-        emitVertex(buf, mat, nm,  radius,  radius,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F);
-        emitVertex(buf, mat, nm, -radius,  radius,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -radius, -radius,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  radius, -radius,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, 0.0F, 1.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  radius,  radius,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -radius,  radius,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, BEAM_SHADER_BLOOM);
 
-        emitVertex(buf, mat, nm, -radius,  radius, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, 0.0F, -1.0F);
-        emitVertex(buf, mat, nm,  radius,  radius, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, 0.0F, -1.0F);
-        emitVertex(buf, mat, nm,  radius, -radius, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, 0.0F, -1.0F);
-        emitVertex(buf, mat, nm, -radius, -radius, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, 0.0F, -1.0F);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -radius,  radius, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, 0.0F, -1.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  radius,  radius, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, 0.0F, -1.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  radius, -radius, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, 0.0F, -1.0F, BEAM_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -radius, -radius, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, 0.0F, -1.0F, BEAM_SHADER_BLOOM);
         poseStack.popPose();
-    }
-
-    private static void emitVertex(
-            VertexConsumer buf, Matrix4f mat, Matrix3f nm,
-            float x, float y, float z, float r, float g, float b, float a,
-            float u, float v, float nx, float ny, float nz
-    ) {
-        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, x, y, z, r, g, b, a, u, v, nx, ny, nz, BEAM_SHADER_BLOOM);
-    }
-
-    private static float smoothstep(float t) {
-        float c = Mth.clamp(t, 0.0F, 1.0F);
-        return c * c * (3.0F - 2.0F * c);
     }
 
     private static float easeOutCubic(float t) {

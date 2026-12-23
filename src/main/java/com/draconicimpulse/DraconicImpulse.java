@@ -12,7 +12,10 @@ import com.draconicimpulse.network.ModNetworking;
 import com.draconicimpulse.network.S2CDragonSkillConfigPacket;
 import com.draconicimpulse.particle.ModParticles;
 import com.draconicimpulse.world.SkyDragonSpawner;
+
 import com.mojang.logging.LogUtils;
+import org.slf4j.Logger;
+
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.api.distmarker.Dist;
@@ -28,7 +31,6 @@ import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.server.ServerLifecycleHooks;
-import org.slf4j.Logger;
 
 @Mod(DraconicImpulse.MODID)
 public class DraconicImpulse {

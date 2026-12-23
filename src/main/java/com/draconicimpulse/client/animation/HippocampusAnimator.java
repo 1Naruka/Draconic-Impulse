@@ -3,7 +3,9 @@ package com.draconicimpulse.client.animation;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafHippocampus;
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.HippocampusSwimAccess;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.TamableAnimal;
@@ -110,8 +112,8 @@ public final class HippocampusAnimator {
         applyLandAndSitPoses(m, entity, hippo);
 
         float sitBlend = Mth.clamp(hippo.iaf$getSitProgress() / 20.0F, 0.0F, 1.0F);
-        float waterWeight = smoothstep(swimFactor) * (1.0F - sitBlend * 0.85F);
-        float landWeight = (1.0F - smoothstep(swimFactor)) * (1.0F - sitBlend);
+        float waterWeight = DragonMath.smoothstep(swimFactor) * (1.0F - sitBlend * 0.85F);
+        float landWeight = (1.0F - DragonMath.smoothstep(swimFactor)) * (1.0F - sitBlend);
 
         if (waterWeight > 0.004F) {
             applyFluidSwim(m, swimPhase, swimSpeed, turnBank, swimPitch, waterWeight);
@@ -256,10 +258,5 @@ public final class HippocampusAnimator {
         box.di$addPosX(frac * (x - box.di$getDefaultPosX()));
         box.di$addPosY(frac * (y - box.di$getDefaultPosY()));
         box.di$addPosZ(frac * (z - box.di$getDefaultPosZ()));
-    }
-
-    private static float smoothstep(float x) {
-        float t = Mth.clamp(x, 0.0F, 1.0F);
-        return t * t * (3.0F - 2.0F * t);
     }
 }

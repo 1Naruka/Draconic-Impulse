@@ -1,11 +1,12 @@
 package com.draconicimpulse.entity;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulse;
+import com.draconicimpulse.compat.iaf.IafCompat;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.SnowLayerBlock;
@@ -154,7 +155,6 @@ public final class AerialRescue {
         return new Vec3(vx, vy, vz);
     }
 
-    // IaF 2.1.13's IafCompat.dragon(TamableAnimal).iaf$isChained() is inverted (returns getChainedTo().isEmpty()).
     public static boolean isDragonActuallyChained(TamableAnimal dragon) {
         if (dragon == null) {
             return false;

@@ -7,8 +7,10 @@ import com.draconicimpulse.compat.iaf.ModelBoxAccess;
 import com.draconicimpulse.compat.iaf.TabulaModelAccess;
 import com.draconicimpulse.entity.DragonRescueAccess;
 import com.draconicimpulse.entity.DragonSeats;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HorseModel;
@@ -22,8 +24,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 
-import javax.annotation.Nullable;
 import java.util.List;
+import javax.annotation.Nullable;
 
 public final class DragonRiderRenderer {
     public interface LayerHooks {
@@ -88,7 +90,7 @@ public final class DragonRiderRenderer {
                     matrixStackIn.mulPose(Axis.ZP.rotationDegrees(180.0F));
                     matrixStackIn.mulPose(Axis.YP.rotationDegrees(dragonBodyYaw + 180.0F));
                     matrixStackIn.scale(1.0F / dragonSize, 1.0F / dragonSize, 1.0F / dragonSize);
-                    // Player hips sit ~0.703b above feet; -0.62b puts pelvis flush on the dorsal anchor across all tiers
+                    // Player hips are ~0.70b above feet; -0.62b seats them on the back anchor
                     matrixStackIn.translate(0.0F, -SEAT_DROP_Y, 0.0F);
 
                     if (passenger instanceof LivingEntity living) {

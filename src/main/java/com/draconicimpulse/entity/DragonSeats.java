@@ -1,7 +1,7 @@
 package com.draconicimpulse.entity;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
+
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -9,6 +9,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -22,7 +23,8 @@ public final class DragonSeats {
     }
 
     public static boolean isOwnerPiloting(@Nullable TamableAnimal dragon) {
-        if (dragon == null || !dragon.isAlive() || dragon.isRemoved() || IafCompat.dragon(dragon).iaf$isModelDead() || IafCompat.dragon(dragon).iaf$isSleeping()) {
+        if (dragon == null || !dragon.isAlive() || dragon.isRemoved() || IafCompat.dragon(dragon).iaf$isModelDead()
+                || IafCompat.dragon(dragon).iaf$isSleeping() || DragonSacrificeAccess.isSacrificing(dragon)) {
             return false;
         }
         if (!dragon.isTame()) {
@@ -65,7 +67,8 @@ public final class DragonSeats {
         if (!player.isAlive() || player.isSpectator() || player.isPassenger() || player.isShiftKeyDown()) {
             return false;
         }
-        if (!dragon.isAlive() || dragon.isRemoved() || IafCompat.dragon(dragon).iaf$isModelDead() || IafCompat.dragon(dragon).iaf$isSleeping()) {
+        if (!dragon.isAlive() || dragon.isRemoved() || IafCompat.dragon(dragon).iaf$isModelDead()
+                || IafCompat.dragon(dragon).iaf$isSleeping() || DragonSacrificeAccess.isSacrificing(dragon)) {
             return false;
         }
         if (IafCompat.dragon(dragon).iaf$getDragonStage() < 3 || !isOwnerPiloting(dragon)) {
@@ -105,6 +108,9 @@ public final class DragonSeats {
     }
 
     public static Boolean canAddPassenger(TamableAnimal self, Entity passenger) {
+        if (DragonSacrificeAccess.isSacrificing(self)) {
+            return Boolean.FALSE;
+        }
         if (passenger instanceof Player player && self.isTame() && !IafCompat.dragon(self).iaf$isModelDead() && self.getTarget() != player) {
             if (self.isOwnedBy(player)) {
                 return self.getPassengers().size() < MAX_DRAGON_PASSENGERS;
@@ -159,7 +165,7 @@ public final class DragonSeats {
             return false;
         }
 
-        if (IafCompat.dragon(self).iaf$isModelDead()) {
+        if (IafCompat.dragon(self).iaf$isModelDead() || DragonSacrificeAccess.isSacrificing(self)) {
             passenger.stopRiding();
             return true;
         }

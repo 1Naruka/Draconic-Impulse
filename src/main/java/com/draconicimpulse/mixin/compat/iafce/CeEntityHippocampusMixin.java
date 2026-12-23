@@ -4,15 +4,17 @@ import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafHippocampus;
 import com.draconicimpulse.entity.HippocampusSubmersion;
 import com.draconicimpulse.entity.HippocampusSwimAccess;
+
 import com.iafenvoy.iceandfire.entity.EntityHippocampus;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 @Mixin(EntityHippocampus.class)
 public abstract class CeEntityHippocampusMixin implements HippocampusSwimAccess, IafHippocampus {

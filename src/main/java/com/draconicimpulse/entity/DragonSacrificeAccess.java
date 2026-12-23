@@ -19,4 +19,8 @@ public interface DragonSacrificeAccess {
     void draconicimpulse$applyClientSacrificeState(boolean sacrificing, int ticksElapsed);
 
     void draconicimpulse$syncSacrificeTo(ServerPlayer player);
+
+    static boolean isSacrificing(@Nullable Object entity) {
+        return entity instanceof DragonSacrificeAccess sac && sac.draconicimpulse$isSacrificing();
+    }
 }

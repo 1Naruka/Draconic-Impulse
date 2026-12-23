@@ -2,6 +2,7 @@ package com.draconicimpulse.item;
 
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.compat.iaf.DragonKind;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;

@@ -14,10 +14,10 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-import javax.annotation.Nullable;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
+import javax.annotation.Nullable;
 
 public interface IafAdapter {
     List<TamableAnimal> getDragons(Level level, AABB box, Predicate<TamableAnimal> filter);
@@ -67,4 +67,6 @@ public interface IafAdapter {
 
     @Nullable
     BlockState transformBreathBlock(DragonKind kind, BlockState in);
+
+    double getDragonCameraBaseDistance(boolean frontView, float scale);
 }

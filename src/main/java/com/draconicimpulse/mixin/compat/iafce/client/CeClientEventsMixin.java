@@ -1,22 +1,22 @@
 package com.draconicimpulse.mixin.compat.iafce.client;
 
-import com.draconicimpulse.client.DragonCameraOverride;
 import com.draconicimpulse.client.DragonClientEffects;
 import com.draconicimpulse.compat.irons.IronsCompat;
 import com.draconicimpulse.entity.DragonSeats;
+
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.event.ClientEvents;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 
 @Mixin(ClientEvents.class)
 public abstract class CeClientEventsMixin {
@@ -74,17 +74,5 @@ public abstract class CeClientEventsMixin {
             return false;
         }
         return true;
-    }
-
-    @Inject(
-            method = "onCameraSetup(Lnet/minecraft/client/Camera;)V",
-            at = @At("HEAD"),
-            cancellable = true,
-            remap = false
-    )
-    private static void draconicimpulse$overrideDragonCamera(Camera camera, CallbackInfo ci) {
-        if (DragonCameraOverride.applyThirdPersonDragonCamera(camera, ClientEvents.currentView)) {
-            ci.cancel();
-        }
     }
 }

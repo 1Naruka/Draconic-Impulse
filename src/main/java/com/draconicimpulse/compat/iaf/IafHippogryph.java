@@ -9,6 +9,7 @@ public interface IafHippogryph {
     void iaf$setFlying(boolean flying);
     boolean iaf$isHovering();
     void iaf$setHovering(boolean hovering);
+    void iaf$clearFlightState();
     boolean iaf$isGoingUp();
     boolean iaf$isGoingDown();
     boolean iaf$canMove();

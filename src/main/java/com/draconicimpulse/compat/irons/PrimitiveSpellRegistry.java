@@ -5,9 +5,9 @@ import com.draconicimpulse.compat.irons.spell.DraconicBreathSpell;
 import com.draconicimpulse.compat.irons.spell.fire.CataclysmicPillarSpell;
 import com.draconicimpulse.compat.irons.spell.fire.DraconicSupernovaSpell;
 import com.draconicimpulse.compat.irons.spell.fire.EmberBrandSpell;
+import com.draconicimpulse.compat.irons.spell.fire.FlameCycloneSpell;
 import com.draconicimpulse.compat.irons.spell.fire.FlameVortexSpell;
 import com.draconicimpulse.compat.irons.spell.fire.MagmaLobSpell;
-import com.draconicimpulse.compat.irons.spell.fire.FlameCycloneSpell;
 import com.draconicimpulse.compat.irons.spell.fire.ScorchingBarrageSpell;
 import com.draconicimpulse.compat.irons.spell.fire.SearingLanceSpell;
 import com.draconicimpulse.compat.irons.spell.fire.ThermalImplosionSpell;
@@ -35,8 +35,10 @@ import com.draconicimpulse.compat.irons.spell.lightning.StaticGaleSpell;
 import com.draconicimpulse.compat.irons.spell.lightning.StormDashSpell;
 import com.draconicimpulse.compat.irons.spell.lightning.TempestCageSpell;
 import com.draconicimpulse.compat.irons.spell.lightning.ThunderSpearSpell;
+
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
+
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.RegistryObject;

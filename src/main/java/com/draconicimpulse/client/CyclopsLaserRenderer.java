@@ -4,9 +4,14 @@ import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.CyclopsEyeLaser;
 import com.draconicimpulse.entity.CyclopsLaserAccess;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -20,9 +25,6 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Quaternionf;
 
 @Mod.EventBusSubscriber(modid = DraconicImpulse.MODID, value = Dist.CLIENT)
 public final class CyclopsLaserRenderer {

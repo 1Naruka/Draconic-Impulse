@@ -6,9 +6,13 @@ import com.draconicimpulse.client.DragonPostVfxRenderer;
 import com.draconicimpulse.client.ShaderCompat;
 import com.draconicimpulse.compat.irons.entity.DragonConstructEntity;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
+import com.draconicimpulse.entity.DragonMath;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import org.joml.Vector3f;
+
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -16,7 +20,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntity> {
     public DragonConstructRenderer(EntityRendererProvider.Context context) {
@@ -121,7 +124,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         boolean solar = entity.getExtraInt() == 1;
         float inT = Mth.clamp(age / 2.0F, 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / 3.0F, 0.0F, 1.0F);
-        if (MagicMesh.smoothstep(inT) * MagicMesh.smoothstep(outT) < 0.05F) {
+        if (DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT) < 0.05F) {
             return;
         }
         float curR = radius * (0.45F + 0.55F * MagicMesh.easeOutCubic(inT));
@@ -187,7 +190,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         boolean solar = entity.getExtraInt() == 1;
         float inT = Mth.clamp(age / 2.0F, 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / 3.0F, 0.0F, 1.0F);
-        float alpha = MagicMesh.smoothstep(inT) * MagicMesh.smoothstep(outT);
+        float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
         if (alpha < 0.01F) {
             return;
         }
@@ -299,7 +302,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         int hoverTicks = Math.max(4, entity.getExtraInt());
         float formT = Mth.clamp(age / Math.min(7.0F, hoverTicks * 0.6F), 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / 4.0F, 0.0F, 1.0F);
-        float alpha = MagicMesh.smoothstep(formT) * MagicMesh.smoothstep(outT);
+        float alpha = DragonMath.smoothstep(formT) * DragonMath.smoothstep(outT);
         if (alpha < 0.01F) {
             return;
         }
@@ -332,7 +335,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         int seed = entity.getVisualSeed();
         float inT = Mth.clamp(age / 3.5F, 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / 5.0F, 0.0F, 1.0F);
-        float alpha = MagicMesh.smoothstep(inT) * MagicMesh.smoothstep(outT);
+        float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
         if (alpha < 0.01F) {
             return;
         }
@@ -385,7 +388,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         if (outT < 0.05F) {
             return;
         }
-        float curH = pillarH * MagicMesh.easeOutBack(riseT) * (0.25F + 0.75F * MagicMesh.smoothstep(outT));
+        float curH = pillarH * MagicMesh.easeOutBack(riseT) * (0.25F + 0.75F * DragonMath.smoothstep(outT));
         float pR = Math.max(0.28F, cageR * 0.058F);
 
         VertexConsumer pylonBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_PYLON_LIGHTNING));
@@ -418,7 +421,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
 
         float riseT = Mth.clamp(age / 6.0F, 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / 10.0F, 0.0F, 1.0F);
-        float alpha = MagicMesh.smoothstep(Mth.clamp(age / 3.0F, 0.0F, 1.0F)) * MagicMesh.smoothstep(outT);
+        float alpha = DragonMath.smoothstep(Mth.clamp(age / 3.0F, 0.0F, 1.0F)) * DragonMath.smoothstep(outT);
         if (alpha < 0.01F) {
             return;
         }
@@ -446,7 +449,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         }
 
         if (riseT > 0.40F) {
-            float arcAlpha = alpha * MagicMesh.smoothstep((riseT - 0.40F) / 0.60F);
+            float arcAlpha = alpha * DragonMath.smoothstep((riseT - 0.40F) / 0.60F);
             int phase = Mth.floor(age * 0.50F);
             float arcW = Math.max(0.11F, cageR * 0.022F);
             float jitter = Math.max(0.30F, cageR * 0.08F);
@@ -468,7 +471,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         float inT = Mth.clamp(age, 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / Math.max(2.0F, duration * 0.65F), 0.0F, 1.0F);
         float flicker = 0.84F + 0.16F * Mth.sin(age * 5.0F);
-        float alpha = inT * MagicMesh.smoothstep(outT) * flicker;
+        float alpha = inT * DragonMath.smoothstep(outT) * flicker;
         if (alpha < 0.01F) {
             return;
         }
@@ -485,7 +488,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
             return;
         }
 
-        float width = Math.max(0.12F, entity.getRadius() * 1.55F) * (0.45F + 0.55F * MagicMesh.smoothstep(outT));
+        float width = Math.max(0.12F, entity.getRadius() * 1.55F) * (0.45F + 0.55F * DragonMath.smoothstep(outT));
         int segments = Mth.clamp((int) (dist * 0.55F), 4, 14);
         float jitter = Mth.clamp(dist * 0.075F, 0.35F, 2.2F);
         int branches = entity.getExtraInt();
@@ -563,7 +566,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
 
         if (age < suctionTicks) {
             float progress = Mth.clamp(age / (float) suctionTicks, 0.0F, 1.0F);
-            float inAlpha = MagicMesh.smoothstep(Mth.clamp(age / 3.0F, 0.0F, 1.0F));
+            float inAlpha = DragonMath.smoothstep(Mth.clamp(age / 3.0F, 0.0F, 1.0F));
             float shrinkR = Mth.lerp(progress * progress, maxR * 1.05F, maxR * 0.18F);
 
             VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
@@ -601,7 +604,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         float t = Mth.clamp(blastAge / blastDur, 0.0F, 1.0F);
         float inv = 1.0F - t;
         float expand = MagicMesh.easeOutCubic(t);
-        float alpha = MagicMesh.smoothstep(Mth.clamp(t * 9.0F, 0.0F, 1.0F)) * MagicMesh.smoothstep(inv);
+        float alpha = DragonMath.smoothstep(Mth.clamp(t * 9.0F, 0.0F, 1.0F)) * DragonMath.smoothstep(inv);
         if (alpha < 0.01F) {
             return;
         }
@@ -639,7 +642,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
     ) {
         float t = Mth.clamp(age / (float) duration, 0.0F, 1.0F);
         float inT = Mth.clamp(age / 3.0F, 0.0F, 1.0F);
-        float alpha = MagicMesh.smoothstep(inT);
+        float alpha = DragonMath.smoothstep(inT);
         if (alpha < 0.01F) {
             return;
         }
@@ -735,7 +738,7 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
     ) {
         float inT = Mth.clamp(age / 2.5F, 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / 4.0F, 0.0F, 1.0F);
-        float alpha = MagicMesh.smoothstep(inT) * MagicMesh.smoothstep(outT);
+        float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
         if (alpha < 0.01F) {
             return;
         }

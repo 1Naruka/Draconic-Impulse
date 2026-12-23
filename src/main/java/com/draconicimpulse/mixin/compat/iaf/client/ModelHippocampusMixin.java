@@ -3,6 +3,7 @@ package com.draconicimpulse.mixin.compat.iaf.client;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.client.animation.HippocampusAnimator;
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+
 import com.github.alexthe666.iceandfire.client.model.ModelHippocampus;
 import com.github.alexthe666.iceandfire.entity.EntityHippocampus;
 import org.spongepowered.asm.mixin.Mixin;

@@ -1,9 +1,10 @@
 package com.draconicimpulse.entity;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.compat.iaf.IafCompat;
+import com.draconicimpulse.compat.iaf.IafDragon;
+
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;

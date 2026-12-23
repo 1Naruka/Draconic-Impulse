@@ -1,12 +1,12 @@
 package com.draconicimpulse.entity;
 
-import java.util.UUID;
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.item.DragonWhistleItem;
 import com.draconicimpulse.network.C2SRemountDragonPacket;
 import com.draconicimpulse.network.ModNetworking;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -88,9 +88,10 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
-import javax.annotation.Nullable;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
+import javax.annotation.Nullable;
 
 @Mod.EventBusSubscriber(modid = DraconicImpulse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DragonRemount {
@@ -116,12 +117,20 @@ public final class DragonRemount {
             return;
         }
         Player player = event.getEntity();
-        if (player == null || player.isShiftKeyDown() || player.isPassenger() || player.isSpectator()) {
+        if (player == null || player.isSpectator()) {
             return;
         }
 
         TamableAnimal dragon = resolveDragonFromTarget(target);
-        if (dragon == null || !canPlayerRemountDragon(player, dragon)) {
+        if (dragon == null) {
+            return;
+        }
+        if (DragonSacrificeAccess.isSacrificing(dragon)) {
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.CONSUME);
+            return;
+        }
+        if (player.isShiftKeyDown() || player.isPassenger() || !canPlayerRemountDragon(player, dragon)) {
             return;
         }
 
@@ -305,7 +314,8 @@ public final class DragonRemount {
             return false;
         }
         IafDragon data = IafCompat.dragon(dragon);
-        if (!dragon.isAlive() || dragon.isRemoved() || data.iaf$isModelDead() || data.iaf$isSleeping()) {
+        if (!dragon.isAlive() || dragon.isRemoved() || data.iaf$isModelDead() || data.iaf$isSleeping()
+                || DragonSacrificeAccess.isSacrificing(dragon)) {
             return false;
         }
         if (!dragon.isTame() || data.iaf$getDragonStage() < 3) {

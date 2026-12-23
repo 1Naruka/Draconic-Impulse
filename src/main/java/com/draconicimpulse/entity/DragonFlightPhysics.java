@@ -1,15 +1,19 @@
 package com.draconicimpulse.entity;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.network.C2SAerialSprintPacket;
 import com.draconicimpulse.network.ModNetworking;
+
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
@@ -18,8 +22,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 public final class DragonFlightPhysics {
     public static final float MAX_BANK_ANGLE = 38.0F;
@@ -221,8 +223,8 @@ public final class DragonFlightPhysics {
             Vector3f fwd = new Vector3f(0.0F, 0.0F, 1.0F).rotate(q);
             Vector3f up = new Vector3f(0.0F, 1.0F, 0.0F).rotate(q);
 
-            float uprightWeight = smoothstep((up.y() - 0.25F) / 0.55F);
-            float poleSafety = smoothstep((0.88F - Math.abs(fwd.y())) / 0.30F);
+            float uprightWeight = DragonMath.smoothstep((up.y() - 0.25F) / 0.55F);
+            float poleSafety = DragonMath.smoothstep((0.88F - Math.abs(fwd.y())) / 0.30F);
             float worldYawWeight = uprightWeight * poleSafety;
 
             if (worldYawWeight > 0.001F) {
@@ -1240,10 +1242,5 @@ public final class DragonFlightPhysics {
             return 0.0F;
         }
         return next;
-    }
-
-    public static float smoothstep(float x) {
-        float c = Mth.clamp(x, 0.0F, 1.0F);
-        return c * c * (3.0F - 2.0F * c);
     }
 }

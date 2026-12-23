@@ -1,6 +1,5 @@
 package com.draconicimpulse.compat.irons.spell.fire;
 
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.compat.irons.DragonMagic;
 import com.draconicimpulse.compat.irons.entity.DragonConstructEntity;
@@ -14,7 +13,9 @@ import com.draconicimpulse.entity.DragonMagicBeamEntity;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
 import com.draconicimpulse.entity.DragonSpellOrigin;
 import com.draconicimpulse.particle.ModParticles;
+
 import io.redspace.ironsspellbooks.util.ParticleHelper;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -27,6 +28,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.BaseFireBlock;
@@ -35,10 +37,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-import javax.annotation.Nullable;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 public final class FireSpells {
     private FireSpells() {

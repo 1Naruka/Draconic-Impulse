@@ -1,9 +1,11 @@
 package com.draconicimpulse.compat.irons;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
+
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
+
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.TamableAnimal;
 
 import javax.annotation.Nullable;
 

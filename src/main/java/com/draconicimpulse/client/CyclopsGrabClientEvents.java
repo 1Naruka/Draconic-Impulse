@@ -2,6 +2,7 @@ package com.draconicimpulse.client;
 
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.entity.CyclopsGrab;
+
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;

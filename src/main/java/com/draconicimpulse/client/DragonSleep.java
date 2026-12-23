@@ -1,15 +1,17 @@
 package com.draconicimpulse.client;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import com.draconicimpulse.compat.iaf.DragonKind;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.compat.iaf.DragonKind;
+import com.draconicimpulse.compat.iaf.IafCompat;
+import com.draconicimpulse.entity.DragonMath;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.TamableAnimal;
 
 public final class DragonSleep {
     public static final float BREATH_CYCLE_TICKS = 80.0F;
@@ -183,7 +185,7 @@ public final class DragonSleep {
         double bodyRightX = -Mth.cos(yawRad);
         double bodyRightZ = -Mth.sin(yawRad);
 
-        // 2D forward kinematics matching the curled sleeping neck/head pose in DragonTabulaModelAnimatorMixin.
+        // Match the curled sleeping neck/head pose from DragonTabulaModelAnimatorMixin.
         double angle = SLEEP_BODY_UPPER_YAW;
         double localFwd = 0.51D;
         double localRight = 0.0D;
@@ -288,13 +290,13 @@ public final class DragonSleep {
 
     private static float evaluateBreathEnvelope(float phase) {
         if (phase < 0.38F) {
-            return smoothstep(phase / 0.38F);
+            return DragonMath.smoothstep(phase / 0.38F);
         }
         if (phase < 0.46F) {
             return 1.0F - 0.04F * ((phase - 0.38F) / 0.08F);
         }
         if (phase < 0.88F) {
-            return 0.96F * (1.0F - smoothstep((phase - 0.46F) / 0.42F));
+            return 0.96F * (1.0F - DragonMath.smoothstep((phase - 0.46F) / 0.42F));
         }
         return 0.0F;
     }
@@ -302,10 +304,5 @@ public final class DragonSleep {
     private static float positiveMod(float value, float modulus) {
         float r = value % modulus;
         return r < 0.0F ? r + modulus : r;
-    }
-
-    private static float smoothstep(float x) {
-        float c = Mth.clamp(x, 0.0F, 1.0F);
-        return c * c * (3.0F - 2.0F * c);
     }
 }

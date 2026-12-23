@@ -1,10 +1,11 @@
 package com.draconicimpulse.mixin;
 
-import net.minecraftforge.fml.loading.FMLLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import org.spongepowered.asm.service.MixinService;
+
+import net.minecraftforge.fml.loading.FMLLoader;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,19 +14,18 @@ import java.util.Set;
 
 public class DraconicMixinPlugin implements IMixinConfigPlugin {
     private boolean ironsLoaded;
+    private boolean epicFightLoaded;
     private boolean ceIafLoaded;
     private boolean legacyIafLoaded;
 
     @Override
     public void onLoad(String mixinPackage) {
-        this.ironsLoaded = FMLLoader.getLoadingModList().getModFileById("irons_spellbooks") != null;
-        this.ceIafLoaded = hasClassResource("com/iafenvoy/iceandfire/entity/EntityDragonBase.class");
-        this.legacyIafLoaded = hasClassResource("com/github/alexthe666/iceandfire/entity/EntityDragonBase.class");
-        if (!this.ceIafLoaded && !this.legacyIafLoaded) {
-            boolean uranus = FMLLoader.getLoadingModList().getModFileById("uranus") != null;
-            this.ceIafLoaded = uranus;
-            this.legacyIafLoaded = !uranus;
-        }
+        var mods = FMLLoader.getLoadingModList();
+        this.ironsLoaded = mods.getModFileById("irons_spellbooks") != null;
+        this.epicFightLoaded = mods.getModFileById("epicfight") != null;
+        this.ceIafLoaded = hasClassResource("com/iafenvoy/iceandfire/IceAndFire.class");
+        this.legacyIafLoaded = !this.ceIafLoaded
+                && hasClassResource("com/github/alexthe666/iceandfire/IceAndFire.class");
     }
 
     private static boolean hasClassResource(String resourcePath) {
@@ -48,6 +48,9 @@ public class DraconicMixinPlugin implements IMixinConfigPlugin {
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (mixinClassName.startsWith("com.draconicimpulse.mixin.compat.irons.")) {
             return this.ironsLoaded;
+        }
+        if (mixinClassName.equals("com.draconicimpulse.mixin.compat.iafce.CeEpicFightMixin")) {
+            return this.ceIafLoaded && this.epicFightLoaded;
         }
         if (mixinClassName.startsWith("com.draconicimpulse.mixin.compat.iafce.")) {
             return this.ceIafLoaded;

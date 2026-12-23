@@ -1,6 +1,7 @@
 package com.draconicimpulse.client.particle;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
+
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;

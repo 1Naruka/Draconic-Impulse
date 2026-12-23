@@ -1,11 +1,13 @@
 package com.draconicimpulse.entity;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.DragonKind;
-import net.minecraft.world.entity.TamableAnimal;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.item.DragonTrophyItem;
 import com.draconicimpulse.network.ModNetworking;
 import com.draconicimpulse.network.S2CDragonSacrificeStatePacket;
+
+import org.joml.Vector3f;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
@@ -22,17 +24,17 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.PacketDistributor;
-import org.joml.Vector3f;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 public final class DragonSacrificeHandler {
     private static final String TAG_SACRIFICING = "DraconicSacrificing";

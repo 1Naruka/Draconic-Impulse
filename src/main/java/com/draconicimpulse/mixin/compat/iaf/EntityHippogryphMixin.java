@@ -7,8 +7,18 @@ import com.draconicimpulse.entity.LightMounts;
 import com.draconicimpulse.entity.WildAirspaceGuard;
 import com.draconicimpulse.entity.ai.HippogryphFlightGoal;
 import com.draconicimpulse.entity.ai.HippogryphHuntDiveGoal;
+
 import com.github.alexthe666.iceandfire.entity.EntityHippogryph;
 import com.github.alexthe666.iceandfire.enums.EnumHippogryphTypes;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -22,18 +32,10 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import javax.annotation.Nullable;
 
 @Mixin(EntityHippogryph.class)
 public abstract class EntityHippogryphMixin implements LightMountFlightAccess, IafHippogryph {
@@ -73,7 +75,7 @@ public abstract class EntityHippogryphMixin implements LightMountFlightAccess, I
         this.draconicimpulse$huntGoal = new HippogryphHuntDiveGoal(self);
         this.draconicimpulse$flightGoal = new HippogryphFlightGoal(self);
         self.goalSelector.addGoal(2, this.draconicimpulse$huntGoal);
-        self.goalSelector.addGoal(6, this.draconicimpulse$flightGoal);
+        self.goalSelector.addGoal(3, this.draconicimpulse$flightGoal);
         self.goalSelector.addGoal(8, new WaterAvoidingRandomStrollGoal(self, 1.0D) {
             @Override
             public boolean canUse() {
@@ -98,7 +100,7 @@ public abstract class EntityHippogryphMixin implements LightMountFlightAccess, I
     @Inject(method = "setHovering(Z)V", at = @At("HEAD"), cancellable = true, remap = false)
     private void draconicimpulse$preventWildAirHoverLock(boolean hovering, CallbackInfo ci) {
         EntityHippogryph self = (EntityHippogryph) (Object) this;
-        if (!hovering || self.level().isClientSide || self.isVehicle()) {
+        if (!hovering || !self.isAddedToWorld() || self.level().isClientSide || self.isVehicle()) {
             return;
         }
         if (draconicimpulse$isAiControllingFlight()
@@ -253,6 +255,13 @@ public abstract class EntityHippogryphMixin implements LightMountFlightAccess, I
                 this.draconicimpulse$wildAirStallTicks = 0;
             }
 
+            if (!ridden && !self.isVehicle() && !draconicimpulse$isAiHoldingFlight()
+                    && (self.isFlying() || self.isHovering())
+                    && (self.onGround() || LightMounts.isTouchingSolidGround(self))) {
+                iaf$clearFlightState();
+                airborne = false;
+            }
+
             if (!ridden && !self.isVehicle() && airborne) {
                 if (HippogryphFlightGoal.enforceWildCeiling(self, self.isHovering())) {
                     this.hoverTicks = 0;
@@ -277,6 +286,11 @@ public abstract class EntityHippogryphMixin implements LightMountFlightAccess, I
                 ? this.draconicimpulse$kinematics.resolveServerMode(
                         self, airborne, true, self.isGoingUp(), self.isGoingDown(), false, dodo, AerialKinematics.MODE_GROUND)
                 : self.getEntityData().get(DRACONICIMPULSE_FLIGHT_MODE);
+
+        if (!ridden && !self.isFlying() && !self.isHovering() && mode == AerialKinematics.MODE_GROUND) {
+            airborne = false;
+            self.airBorneCounter = 0;
+        }
 
         this.draconicimpulse$kinematics.tickClient(
                 self, airborne, ridden, self.isOrderedToSit(), dodo, false, self.isHovering(), mode
@@ -358,6 +372,18 @@ public abstract class EntityHippogryphMixin implements LightMountFlightAccess, I
     @Override public void iaf$setFlying(boolean flying) { ((EntityHippogryph) (Object) this).setFlying(flying); }
     @Override public boolean iaf$isHovering() { return ((EntityHippogryph) (Object) this).isHovering(); }
     @Override public void iaf$setHovering(boolean hovering) { ((EntityHippogryph) (Object) this).setHovering(hovering); }
+    @Override
+    public void iaf$clearFlightState() {
+        EntityHippogryph self = (EntityHippogryph) (Object) this;
+        self.getNavigation().stop();
+        self.airBorneCounter = 0;
+        this.flyTicks = 0;
+        this.hoverTicks = 0;
+        self.setNoGravity(false);
+        self.setFlying(false);
+        self.setHovering(false);
+        self.fallDistance = 0.0F;
+    }
     @Override public boolean iaf$isGoingUp() { return ((EntityHippogryph) (Object) this).isGoingUp(); }
     @Override public boolean iaf$isGoingDown() { return ((EntityHippogryph) (Object) this).isGoingDown(); }
     @Override public boolean iaf$canMove() { return ((EntityHippogryph) (Object) this).canMove(); }

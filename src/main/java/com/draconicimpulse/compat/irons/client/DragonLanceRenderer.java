@@ -5,16 +5,19 @@ import com.draconicimpulse.client.DragonClientEffects;
 import com.draconicimpulse.client.DragonPostVfxRenderer;
 import com.draconicimpulse.client.ShaderCompat;
 import com.draconicimpulse.compat.irons.entity.DragonLanceEntity;
+import com.draconicimpulse.entity.DragonMath;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import org.joml.Vector3f;
+
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import org.joml.Vector3f;
 
 public class DragonLanceRenderer extends EntityRenderer<DragonLanceEntity> {
     public DragonLanceRenderer(EntityRendererProvider.Context context) {
@@ -148,7 +151,7 @@ public class DragonLanceRenderer extends EntityRenderer<DragonLanceEntity> {
         if (outT < 0.04F) {
             return;
         }
-        float shrinkOut = 0.25F + 0.75F * MagicMesh.smoothstep(outT);
+        float shrinkOut = 0.25F + 0.75F * DragonMath.smoothstep(outT);
         float ySlide = Mth.lerp(riseFrac, -height * 0.98F, 0.0F) - (1.0F - shrinkOut) * height * 0.35F;
         int light = LightTexture.pack(Math.max(12, LightTexture.block(packedLight)), Math.max(12, LightTexture.sky(packedLight)));
 
@@ -207,7 +210,7 @@ public class DragonLanceRenderer extends EntityRenderer<DragonLanceEntity> {
         if (entity.getMode() == DragonLanceEntity.MODE_GROUND_ERUPT) {
             if (age < 10.0F) {
                 float t = age / 10.0F;
-                float alpha = MagicMesh.smoothstep(1.0F - t) * 0.82F;
+                float alpha = DragonMath.smoothstep(1.0F - t) * 0.82F;
                 float r = entity.getLanceRadius() * Mth.lerp(MagicMesh.easeOutCubic(t), 0.7F, 2.8F);
                 float[] rgb = MagicMesh.getPrimaryRgb(element);
                 VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
@@ -223,7 +226,7 @@ public class DragonLanceRenderer extends EntityRenderer<DragonLanceEntity> {
         float inT = Mth.clamp(age / 1.8F, 0.0F, 1.0F);
         float outTicks = embedded ? Math.min(4.0F, Math.max(2.0F, (duration - impactTick) * 0.45F)) : 3.0F;
         float outT = Mth.clamp((duration - age) / outTicks, 0.0F, 1.0F);
-        float alpha = MagicMesh.smoothstep(inT) * MagicMesh.smoothstep(outT);
+        float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
         if (alpha < 0.01F) {
             return;
         }

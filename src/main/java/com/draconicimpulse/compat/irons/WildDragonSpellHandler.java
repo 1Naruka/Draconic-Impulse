@@ -1,9 +1,8 @@
 package com.draconicimpulse.compat.irons;
 
+import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
-import net.minecraft.world.entity.TamableAnimal;
-import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.irons.entity.DragonVortexEntity;
 import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.compat.irons.spell.AbstractPrimitiveDragonSpell;
@@ -16,11 +15,13 @@ import com.draconicimpulse.entity.DragonMagicBeamEntity;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
 import com.draconicimpulse.entity.DragonSacrificeAccess;
 import com.draconicimpulse.entity.DragonSpellOrigin;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -28,13 +29,13 @@ import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 public final class WildDragonSpellHandler {
     private static final Map<UUID, Long> NEXT_CAST_TIME = new HashMap<>();

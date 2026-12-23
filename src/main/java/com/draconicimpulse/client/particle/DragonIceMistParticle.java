@@ -11,6 +11,7 @@ import net.minecraft.util.Mth;
 
 public final class DragonIceMistParticle extends TextureSheetParticle {
     private final float baseSize;
+    private final float baseAlpha;
     private final float spinSpeed;
     private boolean spreadOnImpact;
 
@@ -19,7 +20,8 @@ public final class DragonIceMistParticle extends TextureSheetParticle {
             double x, double y, double z,
             double vx, double vy, double vz,
             SpriteSet sprites,
-            float breathScale
+            float breathScale,
+            float alphaScale
     ) {
         super(level, x, y, z, vx, vy, vz);
         float scale = Mth.clamp(breathScale, 0.35F, 2.4F);
@@ -35,8 +37,9 @@ public final class DragonIceMistParticle extends TextureSheetParticle {
             this.lifetime = Math.min(this.lifetime, maxLife);
         }
         this.baseSize = (0.28F + this.random.nextFloat() * 0.22F) * scale;
+        this.baseAlpha = 0.90F * Mth.clamp(alphaScale, 0.15F, 1.0F);
         this.quadSize = this.baseSize * 0.72F;
-        this.alpha = 0.90F;
+        this.alpha = this.baseAlpha;
         this.roll = this.random.nextFloat() * Mth.TWO_PI;
         this.oRoll = this.roll;
         this.spinSpeed = (this.random.nextFloat() - 0.5F) * 0.08F;
@@ -62,7 +65,7 @@ public final class DragonIceMistParticle extends TextureSheetParticle {
         }
         float progress = this.age / (float) Math.max(1, this.lifetime);
         this.quadSize = this.baseSize * Mth.lerp(progress, 0.72F, 1.65F);
-        this.alpha = progress < 0.55F ? 0.90F : Mth.lerp((progress - 0.55F) / 0.45F, 0.90F, 0.0F);
+        this.alpha = progress < 0.55F ? this.baseAlpha : Mth.lerp((progress - 0.55F) / 0.45F, this.baseAlpha, 0.0F);
     }
 
     @Override
@@ -84,7 +87,8 @@ public final class DragonIceMistParticle extends TextureSheetParticle {
                 double vx, double vy, double vz
         ) {
             float scale = ModParticleProviders.consumeScale();
-            return new DragonIceMistParticle(level, x, y, z, vx, vy, vz, this.sprites, scale);
+            float alphaScale = ModParticleProviders.consumeAlpha();
+            return new DragonIceMistParticle(level, x, y, z, vx, vy, vz, this.sprites, scale, alphaScale);
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.draconicimpulse.client;
 
+import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.entity.DragonFlightOrientationAccess;
@@ -7,37 +8,41 @@ import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonRescueAccess;
 import com.draconicimpulse.entity.DragonSeats;
 import com.draconicimpulse.mixin.client.CameraAccessor;
+
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
+@Mod.EventBusSubscriber(modid = DraconicImpulse.MODID, value = Dist.CLIENT)
 public final class DragonCameraOverride {
     private DragonCameraOverride() {
     }
 
-    public static boolean applyThirdPersonDragonCamera(Camera camera, int view) {
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void applyThirdPersonDragonCamera(ViewportEvent.ComputeCameraAngles event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !mc.player.isAlive() || mc.player.isDeadOrDying()) {
-            return false;
+        Camera camera = event.getCamera();
+        CameraType cameraType = mc.options.getCameraType();
+        if (cameraType.isFirstPerson() || mc.player == null || camera.getEntity() != mc.player
+                || !mc.player.isAlive() || mc.player.isDeadOrDying()) {
+            return;
         }
         TamableAnimal dragon = IafCompat.asDragon(mc.player.getVehicle());
         if (dragon == null
                 || IafCompat.dragon(dragon).iaf$isModelDead()
                 || !DragonSeats.isPlayerSeatPassenger(dragon, mc.player)) {
-            return false;
-        }
-        if (camera.getEntity() != mc.player) {
-            return false;
-        }
-
-        CameraType cameraType = mc.options.getCameraType();
-        if (cameraType.isFirstPerson()) {
-            return true;
+            return;
         }
 
         float partialTick = mc.getPartialTick();
@@ -91,7 +96,7 @@ public final class DragonCameraOverride {
                 spinePivot.y + bodyUp.y() * baseUpOffset + bodyFwd.y() * pivotFwdDist,
                 spinePivot.z + bodyUp.z() * baseUpOffset + bodyFwd.z() * pivotFwdDist
         );
-        if (!frontView && DragonSeats.isPlayerSeatPassenger(dragon, mc.player)) {
+        if (!frontView) {
             double backLift = DragonCameraDynamics.getInterpolatedBackLift(partialTick);
             if (backLift > 1.0E-4D) {
                 // Clip upward before getMaxZoom so the raised pivot never enters low ceilings.
@@ -104,29 +109,7 @@ public final class DragonCameraOverride {
             }
         }
 
-        double baseDistance;
-        if (frontView) {
-            if (view == 0) {
-                baseDistance = 4.2D + scale * 1.85D;
-            } else if (view == 1) {
-                baseDistance = 5.0D + scale * 2.15D;
-            } else if (view == 3) {
-                baseDistance = 6.8D + scale * 2.95D;
-            } else {
-                baseDistance = 5.8D + scale * 2.50D;
-            }
-        } else {
-            if (view == 0) {
-                baseDistance = 3.4D + scale * 0.92D;
-            } else if (view == 1) {
-                baseDistance = 4.2D + scale * 1.18D;
-            } else if (view == 3) {
-                baseDistance = 5.8D + scale * 1.90D;
-            } else {
-                baseDistance = 4.8D + scale * 1.48D;
-            }
-        }
-
+        double baseDistance = IafCompat.getDragonCameraBaseDistance(frontView, scale);
         double springDist = DragonCameraDynamics.getInterpolatedDistanceOffset(partialTick);
         double springLat = DragonCameraDynamics.getInterpolatedLateralOffset(partialTick);
         double springVert = DragonCameraDynamics.getInterpolatedVerticalOffset(partialTick);
@@ -156,6 +139,5 @@ public final class DragonCameraOverride {
                 ? DragonCameraDynamics.clipCameraPosition(camAccess.draconicimpulse$getLevel(), mc.player, anchorPos, desiredPos)
                 : desiredPos;
         camAccess.draconicimpulse$setPosition(safePos.x, safePos.y, safePos.z);
-        return true;
     }
 }

@@ -1,6 +1,7 @@
 package com.draconicimpulse.mixin.compat.iaf.client;
 
 import com.draconicimpulse.client.DragonAerobaticRenderer;
+
 import com.github.alexthe666.iceandfire.client.render.entity.RenderDragonBase;
 import com.github.alexthe666.iceandfire.entity.EntityDragonBase;
 import com.mojang.blaze3d.vertex.PoseStack;

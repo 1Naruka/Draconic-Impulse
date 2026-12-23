@@ -1,6 +1,7 @@
 package com.draconicimpulse.world;
 
 import com.draconicimpulse.DraconicImpulseConfig;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ChunkPos;

@@ -3,6 +3,7 @@ package com.draconicimpulse.entity;
 import com.draconicimpulse.compat.iaf.IafAmphithere;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafHippogryph;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
@@ -15,8 +16,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import javax.annotation.Nullable;
 import java.util.List;
+import javax.annotation.Nullable;
 
 public final class LightMounts {
     public static final float RIDDEN_STEP_HEIGHT = 1.25F;

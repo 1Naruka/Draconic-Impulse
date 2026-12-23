@@ -650,47 +650,74 @@ public final class AerialKinematics {
         BlockPos best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
 
-        for (int i = 0; i < 14; i++) {
+        for (int i = 0; i < 24; i++) {
+            double dist = (i == 0 && minRadius == 0)
+                    ? 0.0D
+                    : minRadius + rand.nextDouble() * (maxRadius - minRadius);
             double angle = rand.nextDouble() * Mth.TWO_PI;
-            double dist = minRadius + rand.nextDouble() * (maxRadius - minRadius);
             int x = center.getX() + Mth.floor(Math.cos(angle) * dist);
             int z = center.getZ() + Mth.floor(Math.sin(angle) * dist);
-            if (!WildAirspaceGuard.hasSafeMargin(level, x + 0.5D, z + 0.5D)) {
+            if (!WildAirspaceGuard.isTicking(level, x + 0.5D, z + 0.5D)) {
                 continue;
             }
             int y = avoidLeaves ? groundY(level, x, z) : surfaceY(level, x, z);
             if (y <= level.getMinBuildHeight() + 2 || y >= level.getMaxBuildHeight() - 8) {
                 continue;
             }
-            BlockPos stand = new BlockPos(x, y, z);
-            BlockPos below = stand.below();
-            BlockState belowState = level.getBlockState(below);
-            if (!belowState.getFluidState().isEmpty() || belowState.getCollisionShape(level, below).isEmpty()) {
+            BlockPos below = null;
+            BlockState belowState = null;
+            for (int step = 0; step < 6 && y > level.getMinBuildHeight() + 2; step++) {
+                BlockPos probe = new BlockPos(x, y - 1, z);
+                BlockState state = level.getBlockState(probe);
+                if (!state.getFluidState().isEmpty()) {
+                    below = null;
+                    break;
+                }
+                if (state.isAir() || state.getCollisionShape(level, probe).isEmpty()) {
+                    y--;
+                    continue;
+                }
+                below = probe;
+                belowState = state;
+                break;
+            }
+            if (below == null || belowState == null) {
                 continue;
             }
             if (avoidLeaves && belowState.is(BlockTags.LEAVES)) {
                 continue;
             }
+            BlockPos stand = below.above();
             if (!level.getFluidState(stand).isEmpty() || !isAirClear(level, stand)) {
                 continue;
             }
-            boolean openSky = level.canSeeSky(stand.above());
-            if (!openSky) {
+            if (!level.canSeeSky(stand.above())) {
                 continue;
             }
-            int openNeighbors = 0;
+            int flatNeighbors = 0;
+            int clearNeighbors = 0;
             for (int ox = -1; ox <= 1; ox += 2) {
-                if (isAirClear(level, stand.offset(ox, 0, 0))) {
-                    openNeighbors++;
+                BlockPos nx = stand.offset(ox, 0, 0);
+                if (isAirClear(level, nx)) {
+                    flatNeighbors++;
+                    clearNeighbors++;
+                } else if (isAirClear(level, nx.above())) {
+                    clearNeighbors++;
                 }
-                if (isAirClear(level, stand.offset(0, 0, ox))) {
-                    openNeighbors++;
+                BlockPos nz = stand.offset(0, 0, ox);
+                if (isAirClear(level, nz)) {
+                    flatNeighbors++;
+                    clearNeighbors++;
+                } else if (isAirClear(level, nz.above())) {
+                    clearNeighbors++;
                 }
             }
-            if (openNeighbors < 3) {
+            if (clearNeighbors < 3 || flatNeighbors < 1) {
                 continue;
             }
-            double score = openNeighbors * 4.0D + (preferHigh ? y * 0.45D : -Math.abs(y - entity.getY()) * 0.15D)
+            double marginBonus = WildAirspaceGuard.hasSafeMargin(level, x + 0.5D, z + 0.5D) ? 10.0D : 0.0D;
+            double score = marginBonus + flatNeighbors * 4.0D + clearNeighbors * 1.5D
+                    + (preferHigh ? stand.getY() * 0.45D : -Math.abs(stand.getY() - entity.getY()) * 0.15D)
                     - Math.abs(dist - (minRadius + maxRadius) * 0.5D) * 0.1D;
             if (score > bestScore) {
                 bestScore = score;

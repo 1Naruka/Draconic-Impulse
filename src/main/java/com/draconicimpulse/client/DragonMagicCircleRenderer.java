@@ -4,10 +4,15 @@ import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
+import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.ModEntities;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -19,8 +24,6 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
 @Mod.EventBusSubscriber(modid = DraconicImpulse.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleEntity> {
@@ -171,7 +174,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
     ) {
         float inT = Mth.clamp(age / Math.min(3.5F, duration * 0.25F), 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.30F), 0.0F, 1.0F);
-        float alpha = smoothstep(inT) * smoothstep(outT) * opacity;
+        float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT) * opacity;
         if (alpha < 0.008F) {
             return;
         }
@@ -195,7 +198,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
     ) {
         float inT = Mth.clamp(age / Math.min(6.0F, duration * 0.22F), 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / Math.min(9.0F, duration * 0.26F), 0.0F, 1.0F);
-        float alpha = smoothstep(inT) * smoothstep(outT) * opacity;
+        float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT) * opacity;
         if (alpha < 0.008F) {
             return;
         }
@@ -218,7 +221,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
         float inv = 1.0F - t;
         float expand = 1.0F - inv * inv * inv;
         float rOuter = Mth.lerp(expand, targetRadius * 0.14F, targetRadius);
-        float mainAlpha = smoothstep(Mth.clamp(t * 8.0F, 0.0F, 1.0F)) * smoothstep(inv) * opacity;
+        float mainAlpha = DragonMath.smoothstep(Mth.clamp(t * 8.0F, 0.0F, 1.0F)) * DragonMath.smoothstep(inv) * opacity;
 
         if (mainAlpha > 0.008F) {
             float y = 0.12F + 0.10F * expand;
@@ -230,7 +233,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
 
         if (t < 0.55F) {
             float ft = t / 0.55F;
-            float flashAlpha = smoothstep(1.0F - ft) * opacity * 0.75F;
+            float flashAlpha = DragonMath.smoothstep(1.0F - ft) * opacity * 0.75F;
             emitEmissiveXZQuad(poseStack, bufferSource, circleTex, rOuter * 0.72F, 0.18F, -age * 5.0F,
                     circleTint[0], circleTint[1], circleTint[2], flashAlpha);
         }
@@ -242,7 +245,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
             float opacity, float age, int duration
     ) {
         float outT = Mth.clamp((duration - age) / Math.min(10.0F, duration * 0.28F), 0.0F, 1.0F);
-        float globalAlpha = smoothstep(outT) * opacity;
+        float globalAlpha = DragonMath.smoothstep(outT) * opacity;
         if (globalAlpha < 0.008F) {
             return;
         }
@@ -257,7 +260,7 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
             float inT = Mth.clamp(localAge / 5.0F, 0.0F, 1.0F);
             float frac = i / (float) (ringCount - 1);
             float scale = easeOutBack(inT) * (1.06F - 0.18F * Mth.sin(frac * Mth.PI)) * targetRadius;
-            float alpha = smoothstep(inT) * globalAlpha * 0.88F;
+            float alpha = DragonMath.smoothstep(inT) * globalAlpha * 0.88F;
             float y = 0.14F + safeH * frac;
             float spin = age * (i % 2 == 0 ? 3.2F : -4.4F) + i * 45.0F;
 
@@ -308,42 +311,29 @@ public class DragonMagicCircleRenderer extends EntityRenderer<DragonMagicCircleE
     private static void emitDoubleSidedXY(
             VertexConsumer buf, Matrix4f mat, Matrix3f nm, float r, float cr, float cg, float cb, float ca
     ) {
-        emitVertex(buf, mat, nm, -r, -r,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F);
-        emitVertex(buf, mat, nm,  r, -r,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, 0.0F, 1.0F);
-        emitVertex(buf, mat, nm,  r,  r,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F);
-        emitVertex(buf, mat, nm, -r,  r,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -r, -r,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  r, -r,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, 0.0F, 1.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  r,  r,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, 0.0F, 1.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -r,  r,  DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, CIRCLE_SHADER_BLOOM);
 
-        emitVertex(buf, mat, nm, -r,  r, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, 0.0F, -1.0F);
-        emitVertex(buf, mat, nm,  r,  r, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, 0.0F, -1.0F);
-        emitVertex(buf, mat, nm,  r, -r, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, 0.0F, -1.0F);
-        emitVertex(buf, mat, nm, -r, -r, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, 0.0F, -1.0F);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -r,  r, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, 0.0F, -1.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  r,  r, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, 0.0F, -1.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  r, -r, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, 0.0F, -1.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -r, -r, -DOUBLE_FACE_EPS, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, 0.0F, -1.0F, CIRCLE_SHADER_BLOOM);
     }
 
     private static void emitDoubleSidedXZ(
             VertexConsumer buf, Matrix4f mat, Matrix3f nm, float r, float cr, float cg, float cb, float ca
     ) {
-        emitVertex(buf, mat, nm, -r,  DOUBLE_FACE_EPS, -r, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F);
-        emitVertex(buf, mat, nm, -r,  DOUBLE_FACE_EPS,  r, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, 1.0F, 0.0F);
-        emitVertex(buf, mat, nm,  r,  DOUBLE_FACE_EPS,  r, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, 1.0F, 0.0F);
-        emitVertex(buf, mat, nm,  r,  DOUBLE_FACE_EPS, -r, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -r,  DOUBLE_FACE_EPS, -r, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -r,  DOUBLE_FACE_EPS,  r, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, 1.0F, 0.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  r,  DOUBLE_FACE_EPS,  r, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, 1.0F, 0.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  r,  DOUBLE_FACE_EPS, -r, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, 1.0F, 0.0F, CIRCLE_SHADER_BLOOM);
 
-        emitVertex(buf, mat, nm,  r, -DOUBLE_FACE_EPS, -r, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, -1.0F, 0.0F);
-        emitVertex(buf, mat, nm,  r, -DOUBLE_FACE_EPS,  r, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, -1.0F, 0.0F);
-        emitVertex(buf, mat, nm, -r, -DOUBLE_FACE_EPS,  r, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, -1.0F, 0.0F);
-        emitVertex(buf, mat, nm, -r, -DOUBLE_FACE_EPS, -r, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, -1.0F, 0.0F);
-    }
-
-    private static void emitVertex(
-            VertexConsumer buf, Matrix4f mat, Matrix3f nm,
-            float x, float y, float z, float r, float g, float b, float a,
-            float u, float v, float nx, float ny, float nz
-    ) {
-        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, x, y, z, r, g, b, a, u, v, nx, ny, nz, CIRCLE_SHADER_BLOOM);
-    }
-
-    private static float smoothstep(float t) {
-        float c = Mth.clamp(t, 0.0F, 1.0F);
-        return c * c * (3.0F - 2.0F * c);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  r, -DOUBLE_FACE_EPS, -r, cr, cg, cb, ca, 1.0F, 0.0F, 0.0F, -1.0F, 0.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm,  r, -DOUBLE_FACE_EPS,  r, cr, cg, cb, ca, 1.0F, 1.0F, 0.0F, -1.0F, 0.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -r, -DOUBLE_FACE_EPS,  r, cr, cg, cb, ca, 0.0F, 1.0F, 0.0F, -1.0F, 0.0F, CIRCLE_SHADER_BLOOM);
+        DraconicRenderTypes.emitVfxVertex(buf, mat, nm, -r, -DOUBLE_FACE_EPS, -r, cr, cg, cb, ca, 0.0F, 0.0F, 0.0F, -1.0F, 0.0F, CIRCLE_SHADER_BLOOM);
     }
 
     private static float easeOutBack(float t) {

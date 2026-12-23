@@ -3,6 +3,7 @@ package com.draconicimpulse.client.animation;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
 import com.draconicimpulse.entity.PixieMotionAccess;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;

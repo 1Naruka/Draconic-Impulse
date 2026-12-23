@@ -1,7 +1,8 @@
 package com.draconicimpulse.client;
 
-import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.DraconicImpulseConfig.SkillHudAnchor;
+import com.draconicimpulse.DraconicImpulseConfig;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;

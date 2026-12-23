@@ -1,7 +1,7 @@
 package com.draconicimpulse.entity;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
+
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -11,6 +11,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -224,7 +225,7 @@ public class DragonMagicBeamEntity extends Entity {
 
                     double range = getMaxRange();
                     Vec3 rayEnd = origin.add(aim.scale(range));
-                    Player pilot = findDragonPilot(dragon);
+                    Player pilot = DragonSpellOrigin.findDragonPilot(dragon);
                     BlockHitResult hit = this.level().clip(new ClipContext(
                             origin, rayEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
                             pilot != null ? pilot : dragon
@@ -266,7 +267,7 @@ public class DragonMagicBeamEntity extends Entity {
     public float raycastLengthClient(TamableAnimal dragon, Vec3 origin, Vec3 aim) {
         double range = getMaxRange();
         Vec3 rayEnd = origin.add(aim.scale(range));
-        Player pilot = findDragonPilot(dragon);
+        Player pilot = DragonSpellOrigin.findDragonPilot(dragon);
         BlockHitResult hit = this.level().clip(new ClipContext(
                 origin, rayEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
                 pilot != null ? pilot : dragon
@@ -275,19 +276,6 @@ public class DragonMagicBeamEntity extends Entity {
             return (float) Math.max(0.5D, origin.distanceTo(hit.getLocation()));
         }
         return (float) range;
-    }
-
-    @Nullable
-    private static Player findDragonPilot(TamableAnimal dragon) {
-        if (dragon.getControllingPassenger() instanceof Player p) {
-            return p;
-        }
-        for (Entity passenger : dragon.getPassengers()) {
-            if (passenger instanceof Player p) {
-                return p;
-            }
-        }
-        return null;
     }
 
     @Override

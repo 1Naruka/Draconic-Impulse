@@ -1,6 +1,7 @@
 package com.draconicimpulse.network;
 
 import com.draconicimpulse.compat.iaf.DragonKind;
+
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;

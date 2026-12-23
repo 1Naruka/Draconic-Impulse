@@ -1,11 +1,14 @@
 package com.draconicimpulse.client;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.DragonKind;
-import net.minecraft.world.entity.TamableAnimal;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonSacrificeAccess;
+
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -19,10 +22,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 public final class DragonSacrificeClientHandler {
     private static final double PARTICLE_MAX_DIST_SQR = 224.0D * 224.0D;
@@ -291,7 +293,7 @@ public final class DragonSacrificeClientHandler {
         }
     }
 
-    // Cutout armor/male-spot layers ignore vertex alpha in vanilla cutout shaders; collapse quads deterministically as dissolve rises
+    // Cutout armor/spot layers ignore vertex alpha, so collapse quads as dissolve rises
     private static final class DissolveVertexConsumer extends VertexConsumerWrapper {
         private final float threshold;
         private final int seed;

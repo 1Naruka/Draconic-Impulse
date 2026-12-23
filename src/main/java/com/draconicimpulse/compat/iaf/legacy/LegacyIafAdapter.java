@@ -3,6 +3,7 @@ package com.draconicimpulse.compat.iaf.legacy;
 import com.draconicimpulse.compat.iaf.DragonKind;
 import com.draconicimpulse.compat.iaf.IafAdapter;
 import com.draconicimpulse.compat.iaf.IafCompat;
+
 import com.github.alexthe666.iceandfire.IceAndFire;
 import com.github.alexthe666.iceandfire.api.FoodUtils;
 import com.github.alexthe666.iceandfire.block.IDragonProof;
@@ -21,6 +22,7 @@ import com.github.alexthe666.iceandfire.entity.props.EntityData;
 import com.github.alexthe666.iceandfire.entity.props.EntityDataProvider;
 import com.github.alexthe666.iceandfire.entity.util.DragonUtils;
 import com.github.alexthe666.iceandfire.message.MessageStartRidingMob;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
@@ -38,12 +40,12 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
+import javax.annotation.Nullable;
 
 public final class LegacyIafAdapter implements IafAdapter {
     @Override
@@ -206,6 +208,17 @@ public final class LegacyIafAdapter implements IafAdapter {
             case FIRE -> IafDragonDestructionManager.transformBlockFire(in);
             case ICE -> IafDragonDestructionManager.transformBlockIce(in);
             case LIGHTNING -> IafDragonDestructionManager.transformBlockLightning(in);
+        };
+    }
+
+    @Override
+    public double getDragonCameraBaseDistance(boolean frontView, float scale) {
+        int view = IceAndFire.PROXY.getDragon3rdPersonView();
+        return switch (view) {
+            case 0 -> frontView ? 4.2D + scale * 1.85D : 3.4D + scale * 0.92D;
+            case 1 -> frontView ? 5.0D + scale * 2.15D : 4.2D + scale * 1.18D;
+            case 3 -> frontView ? 6.8D + scale * 2.95D : 5.8D + scale * 1.90D;
+            default -> frontView ? 5.8D + scale * 2.50D : 4.8D + scale * 1.48D;
         };
     }
 }

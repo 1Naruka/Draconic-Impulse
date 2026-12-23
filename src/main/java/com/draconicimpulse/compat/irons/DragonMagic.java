@@ -5,6 +5,7 @@ import com.draconicimpulse.compat.irons.client.DragonMagicClientEvents;
 import com.draconicimpulse.compat.irons.spell.DraconicBreathSpell;
 import com.draconicimpulse.entity.DragonSacrificeAccess;
 import com.draconicimpulse.entity.DragonSeats;
+
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.magic.SpellSelectionManager;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
@@ -12,18 +13,19 @@ import io.redspace.ironsspellbooks.api.spells.SpellData;
 import io.redspace.ironsspellbooks.gui.overlays.SpellSelection;
 import io.redspace.ironsspellbooks.item.CastingItem;
 import io.redspace.ironsspellbooks.item.SpellBook;
+
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 public final class DragonMagic {
     public static final String DRAGON_SPELL_SLOT = "draconicimpulse_dragon";

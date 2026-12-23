@@ -3,11 +3,11 @@ package com.draconicimpulse.mixin.compat.iaf.client;
 import com.draconicimpulse.client.animation.DragonProceduralAnimator;
 import com.draconicimpulse.compat.iaf.DragonPoseKind;
 import com.draconicimpulse.compat.iaf.TabulaModelAccess;
+
 import com.github.alexthe666.citadel.client.model.TabulaModel;
 import com.github.alexthe666.iceandfire.client.model.animator.DragonTabulaModelAnimator;
 import com.github.alexthe666.iceandfire.client.model.util.EnumDragonPoses;
 import com.github.alexthe666.iceandfire.entity.EntityDragonBase;
-import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -15,6 +15,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Minecraft;
 
 @Mixin(DragonTabulaModelAnimator.class)
 public abstract class DragonTabulaModelAnimatorMixin<T extends EntityDragonBase> {

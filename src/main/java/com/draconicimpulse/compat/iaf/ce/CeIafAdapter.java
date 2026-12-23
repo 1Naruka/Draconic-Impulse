@@ -3,6 +3,7 @@ package com.draconicimpulse.compat.iaf.ce;
 import com.draconicimpulse.compat.iaf.DragonKind;
 import com.draconicimpulse.compat.iaf.IafAdapter;
 import com.draconicimpulse.compat.iaf.IafCompat;
+
 import com.iafenvoy.iceandfire.StaticVariables;
 import com.iafenvoy.iceandfire.api.IafEvents;
 import com.iafenvoy.iceandfire.data.DragonColor;
@@ -23,6 +24,7 @@ import com.iafenvoy.iceandfire.registry.tag.IafBiomeTags;
 import com.iafenvoy.uranus.network.PacketBufferUtils;
 import com.iafenvoy.uranus.object.item.FoodUtils;
 import dev.architectury.networking.NetworkManager;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -44,11 +46,11 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
+import javax.annotation.Nullable;
 
 public final class CeIafAdapter implements IafAdapter {
     // Fallback tag keys for IaF:CE versions that split roost biome tags from structure_gen/{fire,ice,lightning}.
@@ -58,6 +60,7 @@ public final class CeIafAdapter implements IafAdapter {
             TagKey.create(Registries.BIOME, new ResourceLocation("iceandfire", "structure_gen/ice_roost"));
     private static final TagKey<Biome> CE_LIGHTNING_ROOST_TAG =
             TagKey.create(Registries.BIOME, new ResourceLocation("iceandfire", "structure_gen/lightning_roost"));
+
     @Override
     public List<TamableAnimal> getDragons(Level level, AABB box, Predicate<TamableAnimal> filter) {
         List<EntityDragonBase> raw = level.getEntitiesOfClass(EntityDragonBase.class, box, filter::test);
@@ -229,5 +232,10 @@ public final class CeIafAdapter implements IafAdapter {
             case ICE -> IafDragonDestructionManager.transformBlockIce(in);
             case LIGHTNING -> IafDragonDestructionManager.transformBlockLightning(in);
         };
+    }
+
+    @Override
+    public double getDragonCameraBaseDistance(boolean frontView, float scale) {
+        return CeDragonCamera.baseDistance(frontView, scale);
     }
 }

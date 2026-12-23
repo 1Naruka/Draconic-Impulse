@@ -1,7 +1,8 @@
 package com.draconicimpulse.entity;
 
-import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+
+import net.minecraft.world.phys.Vec3;
 
 public interface DragonFlightOrientationAccess {
     boolean draconicimpulse$isFreeFlightOrientationActive();

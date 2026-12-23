@@ -1,13 +1,13 @@
 package com.draconicimpulse.item;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulseConfig;
-import com.draconicimpulse.entity.DragonPlatformAccess;
-import com.draconicimpulse.entity.DragonPlatform;
-import com.draconicimpulse.entity.DragonRescueAccess;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.AerialRescue;
+import com.draconicimpulse.entity.DragonPlatform;
+import com.draconicimpulse.entity.DragonPlatformAccess;
+import com.draconicimpulse.entity.DragonRescueAccess;
 import com.draconicimpulse.entity.DragonSacrificeAccess;
+
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -20,6 +20,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -27,10 +28,10 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
-import javax.annotation.Nullable;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 public class DragonWhistleItem extends Item {
     public static final String TAG_BOUND_UUID = "BoundDragonUUID";

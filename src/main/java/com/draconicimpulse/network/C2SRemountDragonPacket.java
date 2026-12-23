@@ -1,11 +1,13 @@
 package com.draconicimpulse.network;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.entity.DragonRemount;
+import com.draconicimpulse.entity.DragonSacrificeAccess;
+
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
@@ -39,6 +41,9 @@ public final class C2SRemountDragonPacket {
             }
             Entity entity = player.level().getEntity(msg.dragonEntityId);
             if (!(IafCompat.asDragonObj(entity) instanceof TamableAnimal dragon)) {
+                return;
+            }
+            if (DragonSacrificeAccess.isSacrificing(dragon)) {
                 return;
             }
             if (!DragonRemount.canPlayerRemountDragon(player, dragon)) {

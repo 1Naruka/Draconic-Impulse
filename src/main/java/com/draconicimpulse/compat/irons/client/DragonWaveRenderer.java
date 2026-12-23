@@ -8,9 +8,13 @@ import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
 import com.draconicimpulse.entity.DragonMath;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -19,8 +23,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
     public DragonWaveRenderer(EntityRendererProvider.Context context) {
@@ -112,7 +114,7 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
         float t = Mth.clamp(age / (float) duration, 0.0F, 1.0F);
         float inv = 1.0F - t;
         float expand = MagicMesh.easeOutCubic(t);
-        float alpha = MagicMesh.smoothstep(Mth.clamp(t * 7.5F, 0.0F, 1.0F)) * MagicMesh.smoothstep(inv);
+        float alpha = DragonMath.smoothstep(Mth.clamp(t * 7.5F, 0.0F, 1.0F)) * DragonMath.smoothstep(inv);
         if (alpha < 0.008F) {
             return;
         }
@@ -146,7 +148,7 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
                     fire ? 1.00F : primaryRgb[0], fire ? 0.78F : primaryRgb[1], fire ? 0.42F : primaryRgb[2], alpha * (fire ? 0.56F : 0.52F));
             poseStack.popPose();
 
-            float burstFade = MagicMesh.smoothstep(Mth.clamp((0.68F - t) / 0.42F, 0.0F, 1.0F)) * alpha;
+            float burstFade = DragonMath.smoothstep(Mth.clamp((0.68F - t) / 0.42F, 0.0F, 1.0F)) * alpha;
             if (burstFade > 0.015F) {
                 ResourceLocation spikeTex = switch (element) {
                     case DragonWaveEntity.ELEMENT_ICE -> MagicMesh.TEX_LANCE_ICE;
@@ -176,7 +178,7 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
     ) {
         float inT = Mth.clamp(age / 7.0F, 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / 12.0F, 0.0F, 1.0F);
-        float env = MagicMesh.smoothstep(inT) * MagicMesh.smoothstep(outT);
+        float env = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
         if (env < 0.05F) {
             return;
         }
@@ -253,7 +255,7 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
     ) {
         float inT = Mth.clamp(age / 7.0F, 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / 12.0F, 0.0F, 1.0F);
-        float alpha = MagicMesh.smoothstep(inT) * MagicMesh.smoothstep(outT);
+        float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
         if (alpha < 0.008F) {
             return;
         }
@@ -337,7 +339,7 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
         float t = Mth.clamp(age / (float) duration, 0.0F, 1.0F);
         float inv = 1.0F - t;
         float progress = MagicMesh.easeOutCubic(t);
-        float alpha = MagicMesh.smoothstep(Mth.clamp(t * 7.0F, 0.0F, 1.0F)) * MagicMesh.smoothstep(inv);
+        float alpha = DragonMath.smoothstep(Mth.clamp(t * 7.0F, 0.0F, 1.0F)) * DragonMath.smoothstep(inv);
         if (alpha < 0.008F) {
             return;
         }
@@ -400,7 +402,7 @@ public class DragonWaveRenderer extends EntityRenderer<DragonWaveEntity> {
     ) {
         float inT = Mth.clamp(age / Math.max(1.0F, Math.min(4.0F, duration * 0.20F)), 0.0F, 1.0F);
         float outT = Mth.clamp((duration - age) / Math.max(1.0F, Math.min(9.0F, duration * 0.30F)), 0.0F, 1.0F);
-        float alpha = MagicMesh.smoothstep(inT) * MagicMesh.smoothstep(outT);
+        float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
         if (alpha < 0.008F) {
             return;
         }

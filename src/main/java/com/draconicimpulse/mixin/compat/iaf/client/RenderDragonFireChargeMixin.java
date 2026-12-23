@@ -1,16 +1,18 @@
 package com.draconicimpulse.mixin.compat.iaf.client;
 
 import com.draconicimpulse.client.DragonBreathVfxRenderer;
+
 import com.github.alexthe666.iceandfire.client.render.entity.RenderDragonFireCharge;
 import com.github.alexthe666.iceandfire.entity.EntityDragonIceCharge;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.projectile.Fireball;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Fireball;
 
 @Mixin(RenderDragonFireCharge.class)
 public abstract class RenderDragonFireChargeMixin {

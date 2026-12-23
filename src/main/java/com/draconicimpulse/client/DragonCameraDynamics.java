@@ -1,27 +1,29 @@
 package com.draconicimpulse.client;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.DragonBankingAccess;
 import com.draconicimpulse.entity.DragonFlightAnimAccess;
 import com.draconicimpulse.entity.DragonFlightOrientationAccess;
 import com.draconicimpulse.entity.DragonMomentumAccess;
-import com.draconicimpulse.entity.DragonSeats;
 import com.draconicimpulse.entity.DragonRescueAccess;
 import com.draconicimpulse.entity.DragonRollAccess;
+import com.draconicimpulse.entity.DragonSeats;
 import com.draconicimpulse.entity.LightMountFlightAccess;
 import com.draconicimpulse.entity.LightMounts;
+
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 public final class DragonCameraDynamics {
     private static double distOffset = 0.0D;

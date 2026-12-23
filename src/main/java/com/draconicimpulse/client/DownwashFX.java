@@ -1,15 +1,14 @@
 package com.draconicimpulse.client;
 
+import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
-import net.minecraft.world.entity.TamableAnimal;
-import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.entity.DragonFlightAnimAccess;
 import com.draconicimpulse.entity.DragonMomentumAccess;
 import com.draconicimpulse.entity.DragonPlatformAccess;
 import com.draconicimpulse.entity.LightMountFlightAccess;
 import com.draconicimpulse.entity.LightMounts;
-import net.minecraft.world.entity.LivingEntity;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -22,6 +21,8 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;

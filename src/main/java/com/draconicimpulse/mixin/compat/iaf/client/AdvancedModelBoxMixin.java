@@ -1,6 +1,7 @@
 package com.draconicimpulse.mixin.compat.iaf.client;
 
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+
 import com.github.alexthe666.citadel.client.model.AdvancedModelBox;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;

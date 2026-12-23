@@ -1,14 +1,16 @@
 package com.draconicimpulse.client.animation;
 
-import com.draconicimpulse.entity.LightMountFlightAccess;
 import com.draconicimpulse.compat.iaf.IafAmphithere;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+import com.draconicimpulse.entity.DragonMath;
+import com.draconicimpulse.entity.LightMountFlightAccess;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.TamableAnimal;
 
 import java.util.function.BooleanSupplier;
-import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
 
 public final class AmphithereAnimator {
     @FunctionalInterface
@@ -80,7 +82,7 @@ public final class AmphithereAnimator {
         float pt = Minecraft.getInstance().getPartialTick();
         IafAmphithere amp = IafCompat.amphithere(entity);
         float airBlend = amp.iaf$isFlying() && !entity.onGround() ? 1.0F : 0.0F;
-        float sitBlend = smoothstep(amp.iaf$getSitProgress() / 20.0F);
+        float sitBlend = DragonMath.smoothstep(amp.iaf$getSitProgress() / 20.0F);
         float wingPhase = ageInTicks * 0.30F;
         float flapAmp = IafCompat.amphithere(entity).iaf$isFlapping() ? 0.92F : 0.55F;
         float glideFactor = 0.0F;
@@ -102,7 +104,7 @@ public final class AmphithereAnimator {
 
         if (entity instanceof LightMountFlightAccess flight) {
             airBlend = Mth.clamp(flight.draconicimpulse$getAirBlend(pt), 0.0F, 1.0F);
-            sitBlend = smoothstep(flight.draconicimpulse$getSitBlend(pt));
+            sitBlend = DragonMath.smoothstep(flight.draconicimpulse$getSitBlend(pt));
             wingPhase = flight.draconicimpulse$getWingPhase(pt);
             flapAmp = Mth.clamp(flight.draconicimpulse$getFlapAmp(pt), 0.0F, 1.25F);
             glideFactor = Mth.clamp(flight.draconicimpulse$getGlideFactor(pt), 0.0F, 1.0F);
@@ -123,7 +125,7 @@ public final class AmphithereAnimator {
             touchdownSettle = Mth.clamp(flight.draconicimpulse$getTouchdownSettle(pt), 0.0F, 1.0F);
         }
 
-        float airSmooth = smoothstep(airBlend);
+        float airSmooth = DragonMath.smoothstep(airBlend);
         float airWeight = airSmooth * (1.0F - sitBlend);
         float groundWeight = (1.0F - airSmooth) * (1.0F - sitBlend);
         boolean wingBlast = amp.iaf$isWingBlastAnim();
@@ -131,7 +133,7 @@ public final class AmphithereAnimator {
 
         float groundPose = 1.0F - airSmooth;
         if (diveFactor * airWeight > 0.004F && !wingBlast) {
-            applyDivePose(model, smoothstep(diveFactor) * airWeight);
+            applyDivePose(model, DragonMath.smoothstep(diveFactor) * airWeight);
         }
         if (groundPose > 0.004F) {
             applyGroundPose(model, groundPose);
@@ -183,11 +185,11 @@ public final class AmphithereAnimator {
             boolean wingBlast,
             boolean biting
     ) {
-        float flare = smoothstep(landingFlare) * weight * (wingBlast ? 0.0F : 1.0F);
-        float takeoff = smoothstep(takeoffFactor) * weight * (1.0F - flare) * (wingBlast ? 0.0F : 1.0F);
-        float effDive = smoothstep(diveFactor) * (1.0F - flare * 0.90F) * (1.0F - takeoff * 0.85F);
+        float flare = DragonMath.smoothstep(landingFlare) * weight * (wingBlast ? 0.0F : 1.0F);
+        float takeoff = DragonMath.smoothstep(takeoffFactor) * weight * (1.0F - flare) * (wingBlast ? 0.0F : 1.0F);
+        float effDive = DragonMath.smoothstep(diveFactor) * (1.0F - flare * 0.90F) * (1.0F - takeoff * 0.85F);
         float strokeWeight = weight * (1.0F - effDive * 0.88F) * (wingBlast ? 0.14F : 1.0F);
-        float glideWeight = smoothstep(glideFactor) * weight * (1.0F - effDive * 0.88F) * (1.0F - flare * 0.88F)
+        float glideWeight = DragonMath.smoothstep(glideFactor) * weight * (1.0F - effDive * 0.88F) * (1.0F - flare * 0.88F)
                 * (1.0F - takeoff * 0.90F) * (wingBlast ? 0.0F : 1.0F);
         float bankRad = bankDeg * Mth.DEG_TO_RAD;
         float pitchRad = pitchDeg * Mth.DEG_TO_RAD;
@@ -329,7 +331,7 @@ public final class AmphithereAnimator {
             float weight,
             boolean biting
     ) {
-        float w = smoothstep(walkWeight) * weight;
+        float w = DragonMath.smoothstep(walkWeight) * weight;
 
         if (w > 0.005F) {
             float slither0 = Mth.sin(gaitPhase);
@@ -462,10 +464,5 @@ public final class AmphithereAnimator {
         box.di$addPosX(t * (x - box.di$getDefaultPosX()));
         box.di$addPosY(t * (y - box.di$getDefaultPosY()));
         box.di$addPosZ(t * (z - box.di$getDefaultPosZ()));
-    }
-
-    private static float smoothstep(float x) {
-        float t = Mth.clamp(x, 0.0F, 1.0F);
-        return t * t * (3.0F - 2.0F * t);
     }
 }

@@ -1,6 +1,7 @@
 package com.draconicimpulse.mixin.compat.iafce.client;
 
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+
 import com.iafenvoy.uranus.client.model.AdvancedModelBox;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;

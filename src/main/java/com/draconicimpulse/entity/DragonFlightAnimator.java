@@ -1,8 +1,12 @@
 package com.draconicimpulse.entity;
 
+import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
-import com.draconicimpulse.DraconicImpulseConfig;
+
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -17,8 +21,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 
 import java.util.List;
 
@@ -755,7 +757,7 @@ public final class DragonFlightAnimator {
 
             if (upright && physics.getRollTicks() <= 0
                     && dy <= 0.08D && horiz < 0.90D && pitch < 28.0F) {
-                double groundDist = findSolidGroundDistance(self, 5);
+                double groundDist = DragonPlatform.findSolidGroundDistance(self, 5);
                 if (groundDist >= 0.0D && groundDist <= 5.2D) {
                     float prox = Mth.clamp((float) (1.0D - groundDist / 5.2D), 0.0F, 1.0F);
                     float descentBias = (dy < -0.015D || IafCompat.dragon(self).iaf$isGoingDown() || !holdingForward) ? 1.0F : 0.65F;
@@ -962,7 +964,7 @@ public final class DragonFlightAnimator {
             baseTailRoll = Mth.clamp(bankNormAll * 0.75F + yawDeltaNorm * 0.25F, -1.15F, 1.15F);
         }
 
-        // Propagate from Tail1 -> Club using previous-tick parent values for continuous inertial lag
+        // Pass previous-tick parent angles down Tail1..Club for tail lag
         this.tailSegYaw[0] = Mth.lerp(0.36F, this.prevTailSegYaw[0], baseTailYaw);
         this.tailSegPitch[0] = Mth.lerp(0.32F, this.prevTailSegPitch[0], baseTailPitch);
         this.tailSegRoll[0] = Mth.lerp(0.34F, this.prevTailSegRoll[0], baseTailRoll);
@@ -1138,21 +1140,6 @@ public final class DragonFlightAnimator {
         }
         int stage = Mth.clamp(IafCompat.dragon(self).iaf$getDragonStage(), 1, 5);
         return Math.min(volume, 1.40F + (stage - 1) * 0.45F);
-    }
-
-    private static double findSolidGroundDistance(TamableAnimal self, int maxBlocks) {
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int bx = Mth.floor(self.getX());
-        int bz = Mth.floor(self.getZ());
-        int startY = Mth.floor(self.getY());
-        for (int dy = 0; dy <= maxBlocks; dy++) {
-            pos.set(bx, startY - dy, bz);
-            BlockState state = self.level().getBlockState(pos);
-            if (!state.isAir() && state.getFluidState().isEmpty() && !state.getCollisionShape(self.level(), pos).isEmpty()) {
-                return self.getY() - (pos.getY() + 1.0D);
-            }
-        }
-        return -1.0D;
     }
 
     public float getWingFold() {

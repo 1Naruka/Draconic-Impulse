@@ -1,12 +1,13 @@
 package com.draconicimpulse.network;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.entity.DragonMomentumAccess;
 import com.draconicimpulse.entity.DragonSeats;
+
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;

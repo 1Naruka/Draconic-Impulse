@@ -11,11 +11,13 @@ import com.draconicimpulse.entity.DragonBankingAccess;
 import com.draconicimpulse.entity.DragonDeathCrashAccess;
 import com.draconicimpulse.entity.DragonFlightAnimAccess;
 import com.draconicimpulse.entity.DragonFlightOrientationAccess;
+import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonMomentumAccess;
 import com.draconicimpulse.entity.DragonPlatformAccess;
 import com.draconicimpulse.entity.DragonRescueAccess;
 import com.draconicimpulse.entity.DragonRollAccess;
 import com.draconicimpulse.entity.DragonSacrificeAccess;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.TamableAnimal;
@@ -90,7 +92,7 @@ public final class DragonProceduralAnimator {
             return;
         }
         IafDragon dragon = IafCompat.dragon(entity);
-        // Citadel's ModelBoxAccess.resetToDefaultPose() does not reset scaleX/scaleY/scaleZ.
+        // Uranus's AdvancedModelBox.resetToDefaultPose() leaves scale unchanged.
         ModelBoxAccess resetBodyUpper = model.di$getCube("BodyUpper");
         if (resetBodyUpper != null) {
             resetBodyUpper.di$setScale(1.0F, 1.0F, 1.0F);
@@ -120,7 +122,7 @@ public final class DragonProceduralAnimator {
                 blendBoneList(model, basePose, TAIL_BONES, 0.85F);
                 blendBoneList(model, basePose, NECK_BONES, 0.80F);
             }
-            float channelWeight = 1.0F - smoothstep(Mth.clamp((sacAge - 60.0F) / 30.0F, 0.0F, 1.0F));
+            float channelWeight = 1.0F - DragonMath.smoothstep(Mth.clamp((sacAge - 60.0F) / 30.0F, 0.0F, 1.0F));
             ModelBoxAccess bodyUpper = model.di$getCube("BodyUpper");
             if (bodyUpper != null) {
                 bodyUpper.di$addPosY(-(Mth.sin(ageInTicks * 0.09F) * (airborne ? 0.35F : 0.12F)));
@@ -229,7 +231,7 @@ public final class DragonProceduralAnimator {
                 maxAirProg / 20.0F,
                 Math.max(animAirBlend, syncedAirborne ? 0.45F : ((dragon.iaf$isFlying() || dragon.iaf$isHovering()) ? 0.25F : 0.0F))
         );
-        float airBlend = smoothstep(Mth.clamp(rawAirBlend, 0.0F, 1.0F));
+        float airBlend = DragonMath.smoothstep(Mth.clamp(rawAirBlend, 0.0F, 1.0F));
         if (airBlend < 0.005F) {
             return;
         }
@@ -298,7 +300,7 @@ public final class DragonProceduralAnimator {
                 blendBoneList(model, flyingPose, LEG_BONES, airBlend * 0.90F);
                 blendBoneList(model, flyingPose, TAIL_BONES, airBlend);
                 stabilizeAirborneTorso(model, flyingPose, airBlend);
-                float rescueDiveWeight = Math.max(smoothstep(fold), 0.92F) * airBlend;
+                float rescueDiveWeight = Math.max(DragonMath.smoothstep(fold), 0.92F) * airBlend;
                 if (divingPose != null) {
                     blendBoneList(model, divingPose, WING_BONES, rescueDiveWeight);
                 }
@@ -311,9 +313,9 @@ public final class DragonProceduralAnimator {
             }
 
             boolean hoverPlatform = entity instanceof DragonPlatformAccess p && p.draconicimpulse$isHoverPlatformMode();
-            float uHover = Math.max(smoothstep(hover), hoverPlatform ? 0.95F : 0.0F) * airBlend;
-            float uGlide = smoothstep(glide) * airBlend;
-            float uClimb = smoothstep(climb) * airBlend;
+            float uHover = Math.max(DragonMath.smoothstep(hover), hoverPlatform ? 0.95F : 0.0F) * airBlend;
+            float uGlide = DragonMath.smoothstep(glide) * airBlend;
+            float uClimb = DragonMath.smoothstep(climb) * airBlend;
             float uFlap = Math.max(flapAmp, hoverPlatform ? 0.72F : 0.45F) * airBlend * (1.0F - uGlide * 0.65F);
 
             blendBoneList(model, flyingPose, WING_BONES, airBlend);
@@ -363,13 +365,13 @@ public final class DragonProceduralAnimator {
             return;
         }
 
-        float easedHover = smoothstep(hover) * airBlend;
-        float easedGlide = smoothstep(glide) * airBlend;
-        float easedDive = smoothstep(fold) * airBlend;
-        float easedFlare = smoothstep(flare) * airBlend;
-        float easedClimb = smoothstep(climb) * airBlend;
-        float easedLanding = smoothstep(landing) * airBlend;
-        float easedBreath = smoothstep(breath);
+        float easedHover = DragonMath.smoothstep(hover) * airBlend;
+        float easedGlide = DragonMath.smoothstep(glide) * airBlend;
+        float easedDive = DragonMath.smoothstep(fold) * airBlend;
+        float easedFlare = DragonMath.smoothstep(flare) * airBlend;
+        float easedClimb = DragonMath.smoothstep(climb) * airBlend;
+        float easedLanding = DragonMath.smoothstep(landing) * airBlend;
+        float easedBreath = DragonMath.smoothstep(breath);
 
         float rescueCatchDip = 0.0F;
         float rescuePullFlapBoost = 0.0F;
@@ -527,31 +529,31 @@ public final class DragonProceduralAnimator {
 
         float prevSit = IafCompat.dragon(entity).iaf$getPrevAnimProgress(0, IafCompat.dragon(entity).iaf$getSitProgress());
         float interpSitProg = Mth.lerp(partialTicks, prevSit, IafCompat.dragon(entity).iaf$getSitProgress());
-        float sitFade = 1.0F - smoothstep(Mth.clamp(interpSitProg / 6.0F, 0.0F, 1.0F));
-        float airFade = 1.0F - smoothstep(Mth.clamp(maxAirProg / 5.0F, 0.0F, 1.0F));
-        float sleepFade = 1.0F - smoothstep(Mth.clamp(rawSleep * 5.0F, 0.0F, 1.0F));
-        float easedGroundBody = smoothstep(groundBodyBlend) * sitFade * airFade * sleepFade;
+        float sitFade = 1.0F - DragonMath.smoothstep(Mth.clamp(interpSitProg / 6.0F, 0.0F, 1.0F));
+        float airFade = 1.0F - DragonMath.smoothstep(Mth.clamp(maxAirProg / 5.0F, 0.0F, 1.0F));
+        float sleepFade = 1.0F - DragonMath.smoothstep(Mth.clamp(rawSleep * 5.0F, 0.0F, 1.0F));
+        float easedGroundBody = DragonMath.smoothstep(groundBodyBlend) * sitFade * airFade * sleepFade;
 
         TabulaModelAccess groundPose = poseLookup.apply(DragonPoseKind.GROUND);
         TabulaModelAccess flyingPose = poseLookup.apply(DragonPoseKind.FLYING);
-        float easedBreath = smoothstep(breath);
+        float easedBreath = DragonMath.smoothstep(breath);
 
         if (easedGroundBody > 0.004F && groundPose != null) {
             float crouchEnvelope = 0.0F;
             if (touchingDown) {
                 float p = Mth.clamp(touchdownProgress, 0.0F, 1.0F);
                 if (p < 0.24F) {
-                    crouchEnvelope = smoothstep(p / 0.24F);
+                    crouchEnvelope = DragonMath.smoothstep(p / 0.24F);
                 } else {
                     float rec = (p - 0.24F) / 0.76F;
-                    float easeOut = 1.0F - smoothstep(rec);
+                    float easeOut = 1.0F - DragonMath.smoothstep(rec);
                     float settleBounce = -Mth.sin(rec * Mth.PI) * 0.09F * (1.0F - rec);
                     crouchEnvelope = Math.max(-0.09F, easeOut + settleBounce);
                 }
             }
 
             boolean customWalkEnabled = DraconicImpulseConfig.isDragonWalkAnimationOverhaulEnabled();
-            float walkBlend = customWalkEnabled ? smoothstep(walkWeight) * easedGroundBody : 0.0F;
+            float walkBlend = customWalkEnabled ? DragonMath.smoothstep(walkWeight) * easedGroundBody : 0.0F;
             float walkEff = walkBlend * Mth.clamp(1.0F - Math.max(0.0F, crouchEnvelope) * 0.65F, 0.25F, 1.0F);
 
             if (customWalkEnabled) {
@@ -614,11 +616,11 @@ public final class DragonProceduralAnimator {
 
         float prevSit = IafCompat.dragon(entity).iaf$getPrevAnimProgress(0, IafCompat.dragon(entity).iaf$getSitProgress());
         float sitBlend = (sittingPose != null)
-                ? smoothstep(Mth.clamp(Mth.lerp(partialTicks, prevSit, IafCompat.dragon(entity).iaf$getSitProgress()) / 20.0F, 0.0F, 1.0F))
+                ? DragonMath.smoothstep(Mth.clamp(Mth.lerp(partialTicks, prevSit, IafCompat.dragon(entity).iaf$getSitProgress()) / 20.0F, 0.0F, 1.0F))
                 : 0.0F;
 
-        float sleepBlend = smoothstep(rawSleep);
-        float takeover = smoothstep(Mth.clamp(rawSleep * 3.2F, 0.0F, 1.0F));
+        float sleepBlend = DragonMath.smoothstep(rawSleep);
+        float takeover = DragonMath.smoothstep(Mth.clamp(rawSleep * 3.2F, 0.0F, 1.0F));
 
         DragonSleep.SleepRhythm rhythm = DragonSleep.evaluateRhythm(entity, ageInTicks);
         float chestBreath = rhythm.chestBreath;
@@ -702,7 +704,7 @@ public final class DragonProceduralAnimator {
             );
         }
 
-        // Tabula forward kinematics: +rotX pitches forward (-Z) down toward the ground plane.
+        // Tabula: +rotX pitches forward (-Z) toward the ground.
         float[] neckTargetX = {
                 0.14F - chestBreath * 0.030F,
                 0.07F - chestBreath * 0.018F,
@@ -1025,10 +1027,10 @@ public final class DragonProceduralAnimator {
         if (flyingPose != null) {
             float wingBalance;
             if (p < 0.22F) {
-                wingBalance = Mth.lerp(smoothstep(p / 0.22F), 0.36F, 0.62F);
+                wingBalance = Mth.lerp(DragonMath.smoothstep(p / 0.22F), 0.36F, 0.62F);
             } else {
                 float foldT = (p - 0.22F) / 0.78F;
-                wingBalance = 0.62F * (1.0F - smoothstep(foldT));
+                wingBalance = 0.62F * (1.0F - DragonMath.smoothstep(foldT));
             }
             wingBalance *= strength;
 
@@ -2004,7 +2006,7 @@ public final class DragonProceduralAnimator {
         }
         if (bodyLower != null && flyBodyLower != null) {
             bodyLower.di$setRotX(lerpAngleRad(bodyLower.di$getRotX(), flyBodyLower.di$getRotX(), airBlend * 0.90F));
-            // Also neutralize Citadel/Uranus tail_buffer yaw/roll on BodyLower so it stays seamless with Tail1..Club
+            // Counter tail_buffer yaw and roll to keep BodyLower aligned with Tail1.
             bodyLower.di$setRotY(lerpAngleRad(bodyLower.di$getRotY(), flyBodyLower.di$getRotY(), airBlend * 0.92F));
             bodyLower.di$setRotZ(lerpAngleRad(bodyLower.di$getRotZ(), flyBodyLower.di$getRotZ(), airBlend * 0.92F));
         }
@@ -2112,10 +2114,5 @@ public final class DragonProceduralAnimator {
                 leg.di$addRotX(-0.28F * progress + flutter * 0.35F);
             }
         }
-    }
-
-    private static float smoothstep(float x) {
-        float c = Mth.clamp(x, 0.0F, 1.0F);
-        return c * c * (3.0F - 2.0F * c);
     }
 }

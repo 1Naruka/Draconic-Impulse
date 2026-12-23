@@ -7,11 +7,13 @@ import com.draconicimpulse.entity.DragonDeathCrashAccess;
 import com.draconicimpulse.entity.DragonFlightOrientationAccess;
 import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonRollAccess;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import org.joml.Quaternionf;
+
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.TamableAnimal;
-import org.joml.Quaternionf;
 
 public final class DragonAerobaticRenderer {
     private DragonAerobaticRenderer() {

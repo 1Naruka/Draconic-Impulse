@@ -1,19 +1,13 @@
 package com.draconicimpulse.mixin.client;
 
-import com.draconicimpulse.compat.iaf.IafCompat;
-import net.minecraft.world.entity.TamableAnimal;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.client.DragonCameraAccess;
 import com.draconicimpulse.client.DragonCameraDynamics;
+import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonSeats;
 import com.draconicimpulse.entity.LightMounts;
-import net.minecraft.client.Camera;
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.phys.Vec3;
+
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Final;
@@ -23,6 +17,14 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.Vec3;
 
 @Mixin(Camera.class)
 public abstract class CameraMixin implements DragonCameraAccess {

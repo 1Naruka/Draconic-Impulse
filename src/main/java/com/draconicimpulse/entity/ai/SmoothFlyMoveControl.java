@@ -3,6 +3,7 @@ package com.draconicimpulse.entity.ai;
 import com.draconicimpulse.compat.iaf.IafAmphithere;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.AerialKinematics;
+
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.control.MoveControl;

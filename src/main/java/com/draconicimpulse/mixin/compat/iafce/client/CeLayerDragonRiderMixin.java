@@ -3,14 +3,12 @@ package com.draconicimpulse.mixin.compat.iafce.client;
 import com.draconicimpulse.client.DragonRiderRenderer;
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
 import com.draconicimpulse.compat.iaf.TabulaModelAccess;
+
 import com.iafenvoy.iceandfire.entity.EntityDragonBase;
 import com.iafenvoy.iceandfire.render.entity.layer.LayerDragonRider;
 import com.iafenvoy.uranus.client.model.AdvancedModelBox;
 import com.iafenvoy.uranus.client.model.TabulaModel;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.MobRenderer;
-import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -18,6 +16,10 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.world.entity.Entity;
 
 @Mixin(LayerDragonRider.class)
 public abstract class CeLayerDragonRiderMixin {
@@ -77,7 +79,7 @@ public abstract class CeLayerDragonRiderMixin {
             CeLayerDragonRiderMixin.this.renderEntity(passenger, 0, 0, 0, 0.0F, partialTicks, stack, buffer, packedLight);
         }
 
-        // CE's PlayerEntityRendererMixin hides riders unless present in renderingRiders (opposite of legacy currentDragonRiders)
+        // CE's PlayerEntityRendererMixin hides riders missing from renderingRiders.
         @Override
         public void beginRiderRender(Entity passenger) {
             if (!LayerDragonRider.renderingRiders.contains(passenger)) {
@@ -92,15 +94,16 @@ public abstract class CeLayerDragonRiderMixin {
     };
 
     @Inject(
-            method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V",
+            method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILcom/iafenvoy/iceandfire/entity/EntityDragonBase;FFFFFF)V",
             at = @At("HEAD"),
-            cancellable = true
+            cancellable = true,
+            remap = false
     )
     private void draconicimpulse$renderMultiRiderSeats(
             PoseStack matrixStackIn,
             MultiBufferSource bufferIn,
             int packedLightIn,
-            Entity entity,
+            EntityDragonBase dragon,
             float limbSwing,
             float limbSwingAmount,
             float partialTicks,
@@ -109,10 +112,9 @@ public abstract class CeLayerDragonRiderMixin {
             float headPitch,
             CallbackInfo ci
     ) {
-        if (!(entity instanceof EntityDragonBase dragon)) {
+        if (!(this.render.getModel() instanceof TabulaModelAccess tabulaModel)) {
             return;
         }
-        TabulaModelAccess tabulaModel = (TabulaModelAccess) (Object) this.render.getModel();
         if (DragonRiderRenderer.renderMultiRiderSeats(
                 matrixStackIn, bufferIn, packedLightIn, dragon, partialTicks,
                 tabulaModel, this.excludeDreadQueenMob, this.draconicimpulse$hooks
