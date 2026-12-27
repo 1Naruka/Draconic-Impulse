@@ -7,7 +7,6 @@ import com.draconicimpulse.compat.irons.PrimitiveSchoolRegistry;
 import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.compat.irons.spell.AbstractPrimitiveDragonSpell;
 import com.draconicimpulse.compat.irons.spell.SpellVfx;
-import com.draconicimpulse.entity.DragonMagicCircleEntity;
 
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
@@ -119,7 +118,6 @@ public class StaticGaleSpell extends AbstractPrimitiveDragonSpell {
                         1.5F * scale, (float) (radius * 0.72D), (float) (radius * 0.82D), 14);
                 spawnGustArc(serverLevel, chest, dir.scale(0.35D).subtract(right.scale(0.94D)).normalize(), DragonWaveEntity.ELEMENT_LIGHTNING,
                         1.5F * scale, (float) (radius * 0.72D), (float) (radius * 0.82D), 14);
-                spawnExpandingRing(serverLevel, chest, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) radius, 16, -1);
                 spawnLightningBolt(serverLevel, wings[0], wings[1], 0.14F + 0.05F * scale, 10, 2);
 
                 for (Vec3 wing : wings) {

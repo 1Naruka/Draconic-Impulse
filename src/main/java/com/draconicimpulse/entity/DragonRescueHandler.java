@@ -386,8 +386,8 @@ public final class DragonRescueHandler {
         this.prevRescueWindBurst = this.rescueWindBurst;
 
         if (this.aerialRescueDiving) {
-            this.rescueWindBurst = approach(this.rescueWindBurst, 0.96F, 0.35F);
-            this.rescueFlare = approach(this.rescueFlare, 0.0F, 0.30F);
+            this.rescueWindBurst = DragonMath.approach(this.rescueWindBurst, 0.96F, 0.35F);
+            this.rescueFlare = DragonMath.approach(this.rescueFlare, 0.0F, 0.30F);
             return;
         }
 
@@ -447,8 +447,8 @@ public final class DragonRescueHandler {
             this.rescueCatchProgress = 0.0F;
             this.rescueSeatTicks = 0;
             this.rescueSeatProgress = 1.0F;
-            this.rescueFlare = approach(this.rescueFlare, 0.0F, 0.28F);
-            this.rescueWindBurst = approach(this.rescueWindBurst, 0.0F, 0.24F);
+            this.rescueFlare = DragonMath.approach(this.rescueFlare, 0.0F, 0.28F);
+            this.rescueWindBurst = DragonMath.approach(this.rescueWindBurst, 0.0F, 0.24F);
         }
     }
 
@@ -597,13 +597,5 @@ public final class DragonRescueHandler {
         }
         float seatP = Mth.lerp(partialTicks, this.prevRescueSeatProgress, this.rescueSeatProgress);
         return AerialRescue.computeRescueCatchDip(seatP);
-    }
-
-    private static float approach(float current, float target, float rate) {
-        float next = Mth.lerp(rate, current, target);
-        if (target == 0.0F && Math.abs(next) < 0.004F) {
-            return 0.0F;
-        }
-        return next;
     }
 }

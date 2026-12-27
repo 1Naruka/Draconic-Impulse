@@ -1,6 +1,7 @@
 package com.draconicimpulse.client.animation;
 
 import com.draconicimpulse.compat.iaf.ModelBoxAccess;
+import com.draconicimpulse.entity.DragonMath;
 
 import net.minecraft.util.Mth;
 
@@ -42,16 +43,16 @@ public final class TrollAttackAnimator {
             return;
         }
 
-        float windup = smooth(0.0F, 6.2F, t) * (1.0F - smooth(6.8F, 9.5F, t));
-        float drop = smooth(7.2F, 12.0F, t);
-        float recovery = 1.0F - smooth(13.0F, 19.6F, t);
+        float windup = DragonMath.smoothstep(0.0F, 6.2F, t) * (1.0F - DragonMath.smoothstep(6.8F, 9.5F, t));
+        float drop = DragonMath.smoothstep(7.2F, 12.0F, t);
+        float recovery = 1.0F - DragonMath.smoothstep(13.0F, 19.6F, t);
         float slam = drop * drop * drop * recovery;
-        float crouch = smooth(10.5F, 12.2F, t) * (1.0F - smooth(13.5F, 19.2F, t));
+        float crouch = DragonMath.smoothstep(10.5F, 12.2F, t) * (1.0F - DragonMath.smoothstep(13.5F, 19.2F, t));
 
         float vib = 0.0F;
         if (t > 11.8F) {
             float dt = t - 11.8F;
-            vib = Mth.sin(dt * 3.2F) * (float) Math.exp(-dt * 0.75F) * (1.0F - smooth(15.5F, 18.0F, t));
+            vib = Mth.sin(dt * 3.2F) * (float) Math.exp(-dt * 0.75F) * (1.0F - DragonMath.smoothstep(15.5F, 18.0F, t));
         }
 
         m.body.di$addPosY(-0.85F * windup + 2.1F * crouch + 0.35F * vib);
@@ -85,9 +86,9 @@ public final class TrollAttackAnimator {
             return;
         }
 
-        float coil = smooth(0.0F, 8.8F, t) * (1.0F - smooth(9.5F, 12.2F, t));
-        float drive = smooth(9.6F, 14.6F, t);
-        float sweep = drive * drive * (1.0F - smooth(14.8F, 19.7F, t));
+        float coil = DragonMath.smoothstep(0.0F, 8.8F, t) * (1.0F - DragonMath.smoothstep(9.5F, 12.2F, t));
+        float drive = DragonMath.smoothstep(9.6F, 14.6F, t);
+        float sweep = drive * drive * (1.0F - DragonMath.smoothstep(14.8F, 19.7F, t));
         float apex = Mth.sin(Mth.clamp((t - 10.5F) / 6.0F, 0.0F, 1.0F) * Mth.PI);
 
         m.body.di$addPosY(0.65F * coil + 1.15F * apex);
@@ -123,10 +124,5 @@ public final class TrollAttackAnimator {
         m.leftLeg2.di$addRotX(0.10F * coil + 0.26F * apex);
         m.rightLeg.di$addRotX(-0.10F * coil - 0.10F * apex);
         m.rightLeg2.di$addRotX(0.16F * coil + 0.16F * apex);
-    }
-
-    private static float smooth(float e0, float e1, float x) {
-        float u = Mth.clamp((x - e0) / (e1 - e0), 0.0F, 1.0F);
-        return u * u * (3.0F - 2.0F * u);
     }
 }

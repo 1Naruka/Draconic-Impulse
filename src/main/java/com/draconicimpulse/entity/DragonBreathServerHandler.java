@@ -7,14 +7,28 @@ import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.network.ModNetworking;
 import com.draconicimpulse.network.S2CLightningChainPacket;
+import com.draconicimpulse.network.S2CSpellAreaPacket;
+import com.draconicimpulse.particle.ModParticles;
 
 import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
@@ -44,15 +58,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.network.PacketDistributor;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
-import javax.annotation.Nullable;
-
 @Mod.EventBusSubscriber(modid = DraconicImpulse.MODID)
 public final class DragonBreathServerHandler {
     private static final double CHAIN_RADIUS = 8.0D;
@@ -64,8 +69,11 @@ public final class DragonBreathServerHandler {
     private static final int BREATH_BLOCK_INTERVAL = 2;
     private static final long BLOCK_COOLDOWN_TICKS = 20L;
     private static final double CHAIN_BROADCAST_RANGE = 224.0D;
+    private static final double ICE_IMPACT_BROADCAST_RANGE_SQ = 128.0D * 128.0D;
+    private static final long ICE_ENTITY_IMPACT_COOLDOWN_TICKS = 4L;
 
     private static final Map<UUID, Long> LAST_CHAIN_TICK = new HashMap<>();
+    private static final Map<UUID, Long> LAST_ICE_ENTITY_IMPACT = new HashMap<>();
     private static final Map<ResourceKey<Level>, Long2LongOpenHashMap> BLOCK_COOLDOWN = new HashMap<>();
     private static final Map<UUID, BreathStroke> LAST_STROKE = new HashMap<>();
     private static final ThreadLocal<Boolean> PROPAGATING_CHAIN = ThreadLocal.withInitial(() -> Boolean.FALSE);
@@ -160,12 +168,32 @@ public final class DragonBreathServerHandler {
             LAST_STROKE.entrySet().removeIf(e -> (now - e.getValue().lastBlockTick) > 200L);
         }
 
+        DragonKind kind = iaf.iaf$getDragonKind();
+        Vec3 impactVec = null;
+        if (ray.hitBlock()) {
+            impactVec = ray.end().subtract(ray.hitNormal().scale(0.15D));
+        } else if (directTarget != null) {
+            BlockHitResult directHit = level.clip(new ClipContext(
+                    ray.start(), directTarget, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, dragon));
+            if (directHit.getType() == HitResult.Type.BLOCK) {
+                Vec3 normal = Vec3.atLowerCornerOf(directHit.getDirection().getNormal());
+                impactVec = directHit.getLocation().subtract(normal.scale(0.15D));
+            } else {
+                BlockPos tp = BlockPos.containing(directTarget);
+                if (level.isLoaded(tp)) {
+                    BlockState targetState = level.getBlockState(tp);
+                    if (!targetState.isAir()) {
+                        impactVec = directTarget;
+                    }
+                }
+            }
+        }
+
         if (!IafCompat.canDragonGrief(dragon)) {
             return;
         }
 
         int stage = Mth.clamp(iaf.iaf$getDragonStage(), 1, 5);
-        DragonKind kind = iaf.iaf$getDragonKind();
         float radius = switch (stage) {
             case 1 -> 1.5F;
             case 2 -> 2.0F;
@@ -183,22 +211,6 @@ public final class DragonBreathServerHandler {
         if (cooldown.size() > 4096) {
             long cutoff = now - BLOCK_COOLDOWN_TICKS * 2L;
             cooldown.long2LongEntrySet().removeIf(e -> e.getLongValue() < cutoff);
-        }
-
-        Vec3 impactVec = null;
-        if (ray.hitBlock()) {
-            impactVec = ray.end().subtract(ray.hitNormal().scale(0.15D));
-        } else if (directTarget != null) {
-            BlockHitResult directHit = level.clip(new ClipContext(
-                    ray.start(), directTarget, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, dragon));
-            if (directHit.getType() == HitResult.Type.BLOCK) {
-                impactVec = directHit.getLocation().subtract(Vec3.atLowerCornerOf(directHit.getDirection().getNormal()).scale(0.15D));
-            } else {
-                BlockPos tp = BlockPos.containing(directTarget);
-                if (level.isLoaded(tp) && !level.getBlockState(tp).isAir()) {
-                    impactVec = directTarget;
-                }
-            }
         }
 
         // Ice breath also hits surface water even though ray.hitBlock uses Fluid.NONE
@@ -533,10 +545,13 @@ public final class DragonBreathServerHandler {
                 APPLYING_EXTENDED_BREATH.set(Boolean.FALSE);
             }
             if (hurt) {
+                S2CSpellAreaPacket.send(level, kind.ordinal(), S2CSpellAreaPacket.Shape.IMPACT,
+                        closest, closest, radius, 0.0D, kind == DragonKind.LIGHTNING ? List.of(center) : List.of());
                 if (kind == DragonKind.FIRE) {
                     target.setSecondsOnFire(4 + stage);
                 } else if (kind == DragonKind.ICE) {
                     target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 100, target.getTicksFrozen() + 60));
+                    emitIceEntityImpact(level, dragon, target, ray.scale());
                 }
             }
         }
@@ -572,7 +587,14 @@ public final class DragonBreathServerHandler {
             originalDamage *= breathMult;
             event.setAmount(originalDamage);
         }
-        if (iaf.iaf$getDragonKind() != DragonKind.LIGHTNING) {
+        DragonKind kind = iaf.iaf$getDragonKind();
+        if (kind == DragonKind.ICE) {
+            if (!APPLYING_EXTENDED_BREATH.get() && isNativeBreathDamage(source)) {
+                emitIceEntityImpact(serverLevel, dragon, primaryTarget, DragonBreathMath.getBreathScale(dragon));
+            }
+            return;
+        }
+        if (kind != DragonKind.LIGHTNING) {
             return;
         }
         if (!isLightningBreathHit(dragon, iaf, source)) {
@@ -711,9 +733,52 @@ public final class DragonBreathServerHandler {
         return null;
     }
 
+    private static void emitIceEntityImpact(
+            ServerLevel level,
+            TamableAnimal dragon,
+            LivingEntity target,
+            float scale
+    ) {
+        long now = level.getGameTime();
+        Long last = LAST_ICE_ENTITY_IMPACT.get(target.getUUID());
+        if (last != null && (now - last) < ICE_ENTITY_IMPACT_COOLDOWN_TICKS) {
+            return;
+        }
+        LAST_ICE_ENTITY_IMPACT.put(target.getUUID(), now);
+        if (LAST_ICE_ENTITY_IMPACT.size() > 256) {
+            LAST_ICE_ENTITY_IMPACT.entrySet().removeIf(entry -> (now - entry.getValue()) > 100L);
+        }
+
+        boolean mounted = dragon.getControllingPassenger() != null;
+        Vec3 center = target.getBoundingBox().getCenter();
+        double sx = Mth.clamp(target.getBbWidth() * 0.35D, 0.18D, 0.65D);
+        double sy = Mth.clamp(target.getBbHeight() * 0.28D, 0.18D, 0.65D);
+        int sparks = mounted
+                ? Mth.clamp((int) (4 + scale * 2.0F), 4, 7)
+                : Mth.clamp((int) (2 + scale * 1.0F), 2, 4);
+        sendIceImpactParticles(level, ModParticles.DRAGON_ICE_SPARK.get(),
+                center.x, center.y, center.z, sparks, sx, sy, sx, 0.12D);
+    }
+
+    private static void sendIceImpactParticles(
+            ServerLevel level,
+            ParticleOptions particle,
+            double x, double y, double z,
+            int count,
+            double dx, double dy, double dz,
+            double speed
+    ) {
+        for (ServerPlayer viewer : level.players()) {
+            if (viewer.distanceToSqr(x, y, z) <= ICE_IMPACT_BROADCAST_RANGE_SQ) {
+                level.sendParticles(viewer, particle, true, x, y, z, count, dx, dy, dz, speed);
+            }
+        }
+    }
+
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
         LAST_CHAIN_TICK.clear();
+        LAST_ICE_ENTITY_IMPACT.clear();
         BLOCK_COOLDOWN.clear();
         LAST_STROKE.clear();
     }

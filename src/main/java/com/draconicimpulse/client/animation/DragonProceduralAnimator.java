@@ -278,8 +278,10 @@ public final class DragonProceduralAnimator {
         }
 
         float inversion = 0.0F;
+        boolean freeFlightActive = false;
         if (entity instanceof DragonFlightOrientationAccess orientation) {
             inversion = orientation.draconicimpulse$getInversionFactor(partialTicks);
+            freeFlightActive = orientation.draconicimpulse$isFreeFlightOrientationActive();
         }
 
         float rollTuck = 0.0F;
@@ -329,8 +331,8 @@ public final class DragonProceduralAnimator {
                     ModelBoxAccess cube = model.di$getCube(neckName);
                     ModelBoxAccess targetCube = flyingPose.di$getCube(neckName);
                     if (cube != null && targetCube != null) {
-                        cube.di$setRotX(lerpAngleRad(cube.di$getRotX(), targetCube.di$getRotX(), airBlend * 0.78F));
-                        cube.di$setRotZ(lerpAngleRad(cube.di$getRotZ(), targetCube.di$getRotZ(), airBlend * 0.85F));
+                        cube.di$setRotX(DragonMath.lerpAngleRad(cube.di$getRotX(), targetCube.di$getRotX(), airBlend * 0.78F));
+                        cube.di$setRotZ(DragonMath.lerpAngleRad(cube.di$getRotZ(), targetCube.di$getRotZ(), airBlend * 0.85F));
                     }
                 }
             }
@@ -389,10 +391,8 @@ public final class DragonProceduralAnimator {
             }
         }
 
-        boolean upright = inversion < 0.35F;
-        float dyClimbBoost = (upright && realDy > 0.045D)
-                ? Mth.clamp((float) ((realDy - 0.045D) / 0.28D), 0.0F, 1.0F) * airBlend
-                : 0.0F;
+        float upright = 1.0F - DragonMath.smoothstep(0.20F, 0.50F, inversion);
+        float dyClimbBoost = Mth.clamp((float) ((realDy - 0.045D) / 0.28D), 0.0F, 1.0F) * airBlend * upright;
         float climbEffort = Math.max(
                 easedClimb,
                 Math.max(dragon.iaf$isGoingUp() ? 0.96F * airBlend : 0.0F, dyClimbBoost)
@@ -418,15 +418,16 @@ public final class DragonProceduralAnimator {
         if (hasActiveAirAnim) {
             blendBoneList(model, flyingPose, NECK_BONES, airBlend * 0.18F);
         } else {
+            float neckYawBlend = freeFlightActive ? 0.96F : 0.45F;
             for (String neckName : NECK_BONES) {
                 ModelBoxAccess cube = model.di$getCube(neckName);
                 ModelBoxAccess targetCube = flyingPose.di$getCube(neckName);
                 if (cube == null || targetCube == null) {
                     continue;
                 }
-                cube.di$setRotX(lerpAngleRad(cube.di$getRotX(), targetCube.di$getRotX(), airBlend * 0.82F));
-                cube.di$setRotY(lerpAngleRad(cube.di$getRotY(), targetCube.di$getRotY(), airBlend * 0.45F));
-                cube.di$setRotZ(lerpAngleRad(cube.di$getRotZ(), targetCube.di$getRotZ(), airBlend * 0.85F));
+                cube.di$setRotX(DragonMath.lerpAngleRad(cube.di$getRotX(), targetCube.di$getRotX(), airBlend * 0.82F));
+                cube.di$setRotY(DragonMath.lerpAngleRad(cube.di$getRotY(), targetCube.di$getRotY(), airBlend * neckYawBlend));
+                cube.di$setRotZ(DragonMath.lerpAngleRad(cube.di$getRotZ(), targetCube.di$getRotZ(), airBlend * 0.85F));
             }
         }
 
@@ -802,17 +803,17 @@ public final class DragonProceduralAnimator {
         if (cube == null || groundCube == null) {
             return;
         }
-        float baseX = sitCube != null ? lerpAngleRad(groundCube.di$getRotX(), sitCube.di$getRotX(), sitBlend) : groundCube.di$getRotX();
-        float baseY = sitCube != null ? lerpAngleRad(groundCube.di$getRotY(), sitCube.di$getRotY(), sitBlend) : groundCube.di$getRotY();
-        float baseZ = sitCube != null ? lerpAngleRad(groundCube.di$getRotZ(), sitCube.di$getRotZ(), sitBlend) : groundCube.di$getRotZ();
+        float baseX = sitCube != null ? DragonMath.lerpAngleRad(groundCube.di$getRotX(), sitCube.di$getRotX(), sitBlend) : groundCube.di$getRotX();
+        float baseY = sitCube != null ? DragonMath.lerpAngleRad(groundCube.di$getRotY(), sitCube.di$getRotY(), sitBlend) : groundCube.di$getRotY();
+        float baseZ = sitCube != null ? DragonMath.lerpAngleRad(groundCube.di$getRotZ(), sitCube.di$getRotZ(), sitBlend) : groundCube.di$getRotZ();
 
-        float desiredX = lerpAngleRad(baseX, sleepX, sleepBlend);
-        float desiredY = lerpAngleRad(baseY, sleepY, sleepBlend);
-        float desiredZ = lerpAngleRad(baseZ, sleepZ, sleepBlend);
+        float desiredX = DragonMath.lerpAngleRad(baseX, sleepX, sleepBlend);
+        float desiredY = DragonMath.lerpAngleRad(baseY, sleepY, sleepBlend);
+        float desiredZ = DragonMath.lerpAngleRad(baseZ, sleepZ, sleepBlend);
 
-        cube.di$setRotX(lerpAngleRad(cube.di$getRotX(), desiredX, takeover));
-        cube.di$setRotY(lerpAngleRad(cube.di$getRotY(), desiredY, takeover));
-        cube.di$setRotZ(lerpAngleRad(cube.di$getRotZ(), desiredZ, takeover));
+        cube.di$setRotX(DragonMath.lerpAngleRad(cube.di$getRotX(), desiredX, takeover));
+        cube.di$setRotY(DragonMath.lerpAngleRad(cube.di$getRotY(), desiredY, takeover));
+        cube.di$setRotZ(DragonMath.lerpAngleRad(cube.di$getRotZ(), desiredZ, takeover));
     }
     private static void blendSleepWingSide(
             TabulaModelAccess model,
@@ -1112,14 +1113,14 @@ public final class DragonProceduralAnimator {
         ModelBoxAccess gClawL = groundPose.di$getCube("ClawL");
         ModelBoxAccess gClawR = groundPose.di$getCube("ClawR");
         if (clawL != null && gClawL != null) {
-            clawL.di$setRotX(lerpAngleRad(clawL.di$getRotX(), gClawL.di$getRotX(), walkWeight));
-            clawL.di$setRotY(lerpAngleRad(clawL.di$getRotY(), gClawL.di$getRotY(), walkWeight));
-            clawL.di$setRotZ(lerpAngleRad(clawL.di$getRotZ(), gClawL.di$getRotZ(), walkWeight));
+            clawL.di$setRotX(DragonMath.lerpAngleRad(clawL.di$getRotX(), gClawL.di$getRotX(), walkWeight));
+            clawL.di$setRotY(DragonMath.lerpAngleRad(clawL.di$getRotY(), gClawL.di$getRotY(), walkWeight));
+            clawL.di$setRotZ(DragonMath.lerpAngleRad(clawL.di$getRotZ(), gClawL.di$getRotZ(), walkWeight));
         }
         if (clawR != null && gClawR != null) {
-            clawR.di$setRotX(lerpAngleRad(clawR.di$getRotX(), gClawR.di$getRotX(), walkWeight));
-            clawR.di$setRotY(lerpAngleRad(clawR.di$getRotY(), gClawR.di$getRotY(), walkWeight));
-            clawR.di$setRotZ(lerpAngleRad(clawR.di$getRotZ(), gClawR.di$getRotZ(), walkWeight));
+            clawR.di$setRotX(DragonMath.lerpAngleRad(clawR.di$getRotX(), gClawR.di$getRotX(), walkWeight));
+            clawR.di$setRotY(DragonMath.lerpAngleRad(clawR.di$getRotY(), gClawR.di$getRotY(), walkWeight));
+            clawR.di$setRotZ(DragonMath.lerpAngleRad(clawR.di$getRotZ(), gClawR.di$getRotZ(), walkWeight));
         }
 
         ModelBoxAccess bodyUpper = model.di$getCube("BodyUpper");
@@ -1129,14 +1130,14 @@ public final class DragonProceduralAnimator {
 
         if (bodyUpper != null && gBodyUpper != null) {
             bodyUpper.di$setPosY(Mth.lerp(walkWeight, bodyUpper.di$getPosY(), gBodyUpper.di$getPosY()));
-            bodyUpper.di$setRotX(lerpAngleRad(bodyUpper.di$getRotX(), gBodyUpper.di$getRotX(), walkWeight * 0.94F));
-            bodyUpper.di$setRotY(lerpAngleRad(bodyUpper.di$getRotY(), gBodyUpper.di$getRotY(), walkWeight * 0.94F));
-            bodyUpper.di$setRotZ(lerpAngleRad(bodyUpper.di$getRotZ(), gBodyUpper.di$getRotZ(), walkWeight * 0.94F));
+            bodyUpper.di$setRotX(DragonMath.lerpAngleRad(bodyUpper.di$getRotX(), gBodyUpper.di$getRotX(), walkWeight * 0.94F));
+            bodyUpper.di$setRotY(DragonMath.lerpAngleRad(bodyUpper.di$getRotY(), gBodyUpper.di$getRotY(), walkWeight * 0.94F));
+            bodyUpper.di$setRotZ(DragonMath.lerpAngleRad(bodyUpper.di$getRotZ(), gBodyUpper.di$getRotZ(), walkWeight * 0.94F));
         }
         if (bodyLower != null && gBodyLower != null) {
-            bodyLower.di$setRotX(lerpAngleRad(bodyLower.di$getRotX(), gBodyLower.di$getRotX(), walkWeight * 0.94F));
-            bodyLower.di$setRotY(lerpAngleRad(bodyLower.di$getRotY(), gBodyLower.di$getRotY(), walkWeight * 0.94F));
-            bodyLower.di$setRotZ(lerpAngleRad(bodyLower.di$getRotZ(), gBodyLower.di$getRotZ(), walkWeight * 0.94F));
+            bodyLower.di$setRotX(DragonMath.lerpAngleRad(bodyLower.di$getRotX(), gBodyLower.di$getRotX(), walkWeight * 0.94F));
+            bodyLower.di$setRotY(DragonMath.lerpAngleRad(bodyLower.di$getRotY(), gBodyLower.di$getRotY(), walkWeight * 0.94F));
+            bodyLower.di$setRotZ(DragonMath.lerpAngleRad(bodyLower.di$getRotZ(), gBodyLower.di$getRotZ(), walkWeight * 0.94F));
         }
 
         float reptileStride = weightedReptileWave(walkPhase);
@@ -1237,8 +1238,7 @@ public final class DragonProceduralAnimator {
             float walkWeight
     ) {
         float swing = weightedReptileWave(legPhase);
-        float rawLift = Mth.clamp(Mth.cos(legPhase), 0.0F, 1.0F);
-        float lift = rawLift * rawLift * (3.0F - 2.0F * rawLift);
+        float lift = DragonMath.smoothstep(Mth.cos(legPhase));
         float plant = Mth.clamp(-Mth.cos(legPhase), 0.0F, 1.0F);
         float stanceHold = Mth.clamp(plant * 1.35F, 0.0F, 1.0F);
 
@@ -1274,8 +1274,7 @@ public final class DragonProceduralAnimator {
             boolean isRightSide
     ) {
         float swing = weightedReptileWave(limbPhase);
-        float rawLift = Mth.clamp(Mth.cos(limbPhase), 0.0F, 1.0F);
-        float lift = rawLift * rawLift * (3.0F - 2.0F * rawLift);
+        float lift = DragonMath.smoothstep(Mth.cos(limbPhase));
         float stanceHold = Mth.clamp(-Mth.cos(limbPhase) * 1.30F, 0.0F, 1.0F);
 
         ModelBoxAccess arm1 = model.di$getCube(arm1Name);
@@ -1577,16 +1576,16 @@ public final class DragonProceduralAnimator {
             ModelBoxAccess n3 = model.di$getCube("Neck3");
             ModelBoxAccess head = model.di$getCube("Head");
             if (n1 != null) {
-                n1.di$setRotX(lerpAngleRad(n1.di$getRotX(), 0.02F, arrowWeight * 0.85F));
+                n1.di$setRotX(DragonMath.lerpAngleRad(n1.di$getRotX(), 0.02F, arrowWeight * 0.85F));
             }
             if (n2 != null) {
-                n2.di$setRotX(lerpAngleRad(n2.di$getRotX(), -0.02F, arrowWeight * 0.85F));
+                n2.di$setRotX(DragonMath.lerpAngleRad(n2.di$getRotX(), -0.02F, arrowWeight * 0.85F));
             }
             if (n3 != null) {
-                n3.di$setRotX(lerpAngleRad(n3.di$getRotX(), 0.00F, arrowWeight * 0.85F));
+                n3.di$setRotX(DragonMath.lerpAngleRad(n3.di$getRotX(), 0.00F, arrowWeight * 0.85F));
             }
             if (head != null) {
-                head.di$setRotX(lerpAngleRad(head.di$getRotX(), 0.16F, arrowWeight * 0.85F));
+                head.di$setRotX(DragonMath.lerpAngleRad(head.di$getRotX(), 0.16F, arrowWeight * 0.85F));
             }
         }
     }
@@ -1844,7 +1843,7 @@ public final class DragonProceduralAnimator {
             float climbDropX = -0.038F * segFactor * climbEffort;
 
             if (easedDive > 0.01F) {
-                tail.di$setRotX(lerpAngleRad(tail.di$getRotX(), 0.0F, easedDive * 0.55F));
+                tail.di$setRotX(DragonMath.lerpAngleRad(tail.di$getRotX(), 0.0F, easedDive * 0.55F));
             }
 
             tail.di$addRotX(segPitch * pitchW + hoverWaveX + hoverDroopX + windWaveX + diveFlutterX + flareDropX + climbDropX);
@@ -1921,21 +1920,21 @@ public final class DragonProceduralAnimator {
             }
             float targetX = baseNeckPitch[i] + pitchRad * pitchDist[i] + (i == 3 ? tremor : -tremor * 0.35F);
             float targetY = yawRad * yawDist[i] + Mth.cos(ageInTicks * 2.1F + i) * 0.015F * easedBreath;
-            seg.di$setRotX(lerpAngleRad(seg.di$getRotX(), targetX, easedBreath * 0.90F));
-            seg.di$setRotY(lerpAngleRad(seg.di$getRotY(), targetY, easedBreath * 0.90F));
-            seg.di$setRotZ(lerpAngleRad(seg.di$getRotZ(), -yawRad * 0.06F, easedBreath * 0.70F));
+            seg.di$setRotX(DragonMath.lerpAngleRad(seg.di$getRotX(), targetX, easedBreath * 0.90F));
+            seg.di$setRotY(DragonMath.lerpAngleRad(seg.di$getRotY(), targetY, easedBreath * 0.90F));
+            seg.di$setRotZ(DragonMath.lerpAngleRad(seg.di$getRotZ(), -yawRad * 0.06F, easedBreath * 0.70F));
         }
 
         ModelBoxAccess jaw = model.di$getCube("Jaw");
         if (jaw != null) {
             float jawVib = Mth.sin(ageInTicks * 2.95F) * 0.068F * easedBreath;
             float targetJawX = 0.80F + jawVib;
-            jaw.di$setRotX(lerpAngleRad(jaw.di$getRotX(), targetJawX, easedBreath * 0.95F));
+            jaw.di$setRotX(DragonMath.lerpAngleRad(jaw.di$getRotX(), targetJawX, easedBreath * 0.95F));
         }
 
         ModelBoxAccess headFront = model.di$getCube("HeadFront");
         if (headFront != null) {
-            headFront.di$setRotX(lerpAngleRad(headFront.di$getRotX(), -0.175F - tremor * 0.5F, easedBreath * 0.85F));
+            headFront.di$setRotX(DragonMath.lerpAngleRad(headFront.di$getRotX(), -0.175F - tremor * 0.5F, easedBreath * 0.85F));
         }
 
         if (airborne) {
@@ -1977,15 +1976,12 @@ public final class DragonProceduralAnimator {
             if (cube == null || targetCube == null) {
                 continue;
             }
-            cube.di$setRotX(lerpAngleRad(cube.di$getRotX(), targetCube.di$getRotX(), weight));
-            cube.di$setRotY(lerpAngleRad(cube.di$getRotY(), targetCube.di$getRotY(), weight));
-            cube.di$setRotZ(lerpAngleRad(cube.di$getRotZ(), targetCube.di$getRotZ(), weight));
+            cube.di$setRotX(DragonMath.lerpAngleRad(cube.di$getRotX(), targetCube.di$getRotX(), weight));
+            cube.di$setRotY(DragonMath.lerpAngleRad(cube.di$getRotY(), targetCube.di$getRotY(), weight));
+            cube.di$setRotZ(DragonMath.lerpAngleRad(cube.di$getRotZ(), targetCube.di$getRotZ(), weight));
         }
     }
-    private static float lerpAngleRad(float from, float to, float t) {
-        float diff = (float) Math.atan2(Mth.sin(to - from), Mth.cos(to - from));
-        return from + diff * t;
-    }
+
     private static void stabilizeAirborneTorso(
             TabulaModelAccess model,
             TabulaModelAccess flyingPose,
@@ -2001,14 +1997,15 @@ public final class DragonProceduralAnimator {
 
         if (bodyUpper != null && flyBodyUpper != null) {
             bodyUpper.di$setPosY(Mth.lerp(airBlend, bodyUpper.di$getPosY(), flyBodyUpper.di$getPosY()));
-            bodyUpper.di$setRotX(lerpAngleRad(bodyUpper.di$getRotX(), flyBodyUpper.di$getRotX(), airBlend * 0.90F));
-            bodyUpper.di$setRotZ(lerpAngleRad(bodyUpper.di$getRotZ(), flyBodyUpper.di$getRotZ(), airBlend * 0.85F));
+            bodyUpper.di$setRotX(DragonMath.lerpAngleRad(bodyUpper.di$getRotX(), flyBodyUpper.di$getRotX(), airBlend * 0.90F));
+            bodyUpper.di$setRotY(DragonMath.lerpAngleRad(bodyUpper.di$getRotY(), flyBodyUpper.di$getRotY(), airBlend * 0.90F));
+            bodyUpper.di$setRotZ(DragonMath.lerpAngleRad(bodyUpper.di$getRotZ(), flyBodyUpper.di$getRotZ(), airBlend * 0.85F));
         }
         if (bodyLower != null && flyBodyLower != null) {
-            bodyLower.di$setRotX(lerpAngleRad(bodyLower.di$getRotX(), flyBodyLower.di$getRotX(), airBlend * 0.90F));
+            bodyLower.di$setRotX(DragonMath.lerpAngleRad(bodyLower.di$getRotX(), flyBodyLower.di$getRotX(), airBlend * 0.90F));
             // Counter tail_buffer yaw and roll to keep BodyLower aligned with Tail1.
-            bodyLower.di$setRotY(lerpAngleRad(bodyLower.di$getRotY(), flyBodyLower.di$getRotY(), airBlend * 0.92F));
-            bodyLower.di$setRotZ(lerpAngleRad(bodyLower.di$getRotZ(), flyBodyLower.di$getRotZ(), airBlend * 0.92F));
+            bodyLower.di$setRotY(DragonMath.lerpAngleRad(bodyLower.di$getRotY(), flyBodyLower.di$getRotY(), airBlend * 0.92F));
+            bodyLower.di$setRotZ(DragonMath.lerpAngleRad(bodyLower.di$getRotZ(), flyBodyLower.di$getRotZ(), airBlend * 0.92F));
         }
 
         String[] pivotLimbs = {"armL1", "armR1", "ThighL", "ThighR"};
@@ -2035,9 +2032,9 @@ public final class DragonProceduralAnimator {
         ModelBoxAccess bodyUpper = model.di$getCube("BodyUpper");
         ModelBoxAccess baseBodyUpper = neutralPose.di$getCube("BodyUpper");
         if (bodyUpper != null && baseBodyUpper != null) {
-            sumYawRad += wrapRad(bodyUpper.di$getRotY() - baseBodyUpper.di$getRotY());
-            sumPitchRad += wrapRad(bodyUpper.di$getRotX() - baseBodyUpper.di$getRotX());
-            sumRollRad += wrapRad(bodyUpper.di$getRotZ() - baseBodyUpper.di$getRotZ());
+            sumYawRad += DragonMath.wrapRadians(bodyUpper.di$getRotY() - baseBodyUpper.di$getRotY());
+            sumPitchRad += DragonMath.wrapRadians(bodyUpper.di$getRotX() - baseBodyUpper.di$getRotX());
+            sumRollRad += DragonMath.wrapRadians(bodyUpper.di$getRotZ() - baseBodyUpper.di$getRotZ());
         }
 
         for (String boneName : NECK_BONES) {
@@ -2046,9 +2043,9 @@ public final class DragonProceduralAnimator {
             if (cube == null || base == null) {
                 continue;
             }
-            sumYawRad += wrapRad(cube.di$getRotY() - base.di$getRotY());
-            sumPitchRad += wrapRad(cube.di$getRotX() - base.di$getRotX());
-            sumRollRad += wrapRad(cube.di$getRotZ() - base.di$getRotZ());
+            sumYawRad += DragonMath.wrapRadians(cube.di$getRotY() - base.di$getRotY());
+            sumPitchRad += DragonMath.wrapRadians(cube.di$getRotX() - base.di$getRotX());
+            sumRollRad += DragonMath.wrapRadians(cube.di$getRotZ() - base.di$getRotZ());
         }
 
         float yawDeg = Mth.clamp(sumYawRad * Mth.RAD_TO_DEG, -75.0F, 75.0F);
@@ -2058,9 +2055,7 @@ public final class DragonProceduralAnimator {
 
         anim.draconicimpulse$recordModelHeadOffset(yawDeg, pitchDeg, rollDeg, gameTime);
     }
-    private static float wrapRad(float rad) {
-        return (float) Math.atan2(Mth.sin(rad), Mth.cos(rad));
-    }
+
     private static void applyAerialDeathCrashPose(TabulaModelAccess model, float ageInTicks, float progress) {
         if (progress <= 0.01F) {
             return;

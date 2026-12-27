@@ -1,5 +1,7 @@
 package com.draconicimpulse.compat.iaf;
 
+import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.entity.DragonMath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
@@ -264,6 +266,22 @@ public final class IafCompat {
     @Nullable
     public static BlockState transformBreathBlock(DragonKind kind, BlockState in) {
         return ADAPTER.transformBreathBlock(kind, in);
+    }
+
+    public static void tickIceSpike(ServerLevel level, BlockPos pos, RandomSource random) {
+        DraconicImpulseConfig.Common config = DraconicImpulseConfig.COMMON;
+        if (level.isClientSide || !config.enableIceSpikeMelting.get()) {
+            return;
+        }
+
+        double chance = config.iceSpikeMeltChance.get();
+        if (level.isDay() && level.canSeeSky(pos.above())) {
+            float sunlight = 1.0F - DragonMath.smoothstep(0.0F, 0.5F, level.getRainLevel(1.0F));
+            chance *= Mth.lerp(sunlight, 1.0D, config.iceSpikeSunlightMultiplier.get());
+        }
+        if (random.nextDouble() < chance) {
+            level.removeBlock(pos, false);
+        }
     }
 
     public static double getDragonCameraBaseDistance(boolean frontView, float scale) {

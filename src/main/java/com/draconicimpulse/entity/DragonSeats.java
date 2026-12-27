@@ -172,13 +172,23 @@ public final class DragonSeats {
 
         boolean orbiting = self instanceof DragonPlatformAccess p && p.draconicimpulse$isOrbitMode();
         if (!orbiting && seatIndex == 0 && self.getControllingPassenger() == passenger) {
-            self.setYRot(passenger.getYRot());
-            self.setYHeadRot(passenger.getYHeadRot());
+            boolean airborne = !self.onGround()
+                    && (IafCompat.dragon(self).iaf$isFlying() || IafCompat.dragon(self).iaf$isHovering());
+            // In flight the vehicle packet carries the body's heading independently of the pilot's aim.
+            boolean freeFlight = self instanceof DragonFlightOrientationAccess orientation
+                    && orientation.draconicimpulse$isFreeFlightOrientationActive();
+            if (!airborne || (self.isControlledByLocalInstance() && !freeFlight)) {
+                self.yRotO = Mth.wrapDegrees(self.yRotO);
+                self.setYRot(self.yRotO + Mth.wrapDegrees(passenger.getYRot() - self.yRotO));
+            }
+            self.yHeadRotO = Mth.wrapDegrees(self.yHeadRotO);
+            self.setYHeadRot(self.yHeadRotO + Mth.wrapDegrees(passenger.getYHeadRot() - self.yHeadRotO));
             self.setXRot(passenger.getXRot());
         }
 
         if (passenger instanceof LivingEntity living) {
-            living.setYBodyRot(self.yBodyRot);
+            living.yBodyRotO = Mth.wrapDegrees(living.yBodyRotO);
+            living.setYBodyRot(living.yBodyRotO + Mth.wrapDegrees(self.yBodyRot - living.yBodyRotO));
         }
 
         Vec3 riderEyePos = DragonMath.computeFirstPersonCameraPos(self, seatIndex, 1.0F);

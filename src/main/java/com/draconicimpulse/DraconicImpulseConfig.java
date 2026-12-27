@@ -47,6 +47,8 @@ public final class DraconicImpulseConfig {
         public final ForgeConfigSpec.BooleanValue enableFirstPersonHeadFollow;
         public final ForgeConfigSpec.DoubleValue cameraRollIntensity;
         public final ForgeConfigSpec.BooleanValue enableScreenshake;
+        public final ForgeConfigSpec.DoubleValue dragonShakeIntensity;
+        public final ForgeConfigSpec.DoubleValue dragonCameraDistance;
         public final ForgeConfigSpec.BooleanValue enableSpeedLines;
         public final ForgeConfigSpec.BooleanValue enableWindTrails;
         public final ForgeConfigSpec.BooleanValue enableDragonDownwash;
@@ -87,8 +89,16 @@ public final class DraconicImpulseConfig {
                     .defineInRange("cameraRollIntensity", 1.0D, 0.0D, 1.5D);
 
             enableScreenshake = builder
-                    .comment("Enable camera shake on heavy landings, impacts, fast flight, and spells.")
+                    .comment("Enable camera shake on heavy landings, impacts, breath, and spells.")
                     .define("enableScreenshake", true);
+
+            dragonShakeIntensity = builder
+                    .comment("Intensity multiplier for dragon camera shake (0.0 disables, default 0.15).")
+                    .defineInRange("dragonShakeIntensity", 0.15D, 0.0D, 2.0D);
+
+            dragonCameraDistance = builder
+                    .comment("Extra third-person camera pullback in blocks while riding a dragon (0.0 disables, default 2.5).")
+                    .defineInRange("dragonCameraDistance", 2.5D, 0.0D, 12.0D);
 
             builder.pop().push("visual_effects");
 
@@ -208,6 +218,9 @@ public final class DraconicImpulseConfig {
         public final ForgeConfigSpec.BooleanValue dragonDeathCrashBreaksBlocks;
         public final ForgeConfigSpec.BooleanValue enableDragonBoneDecay;
         public final ForgeConfigSpec.IntValue dragonBoneDecayMinutes;
+        public final ForgeConfigSpec.BooleanValue enableIceSpikeMelting;
+        public final ForgeConfigSpec.DoubleValue iceSpikeMeltChance;
+        public final ForgeConfigSpec.DoubleValue iceSpikeSunlightMultiplier;
         public final ForgeConfigSpec.DoubleValue dragonBreathDamageMultiplier;
         public final ForgeConfigSpec.DoubleValue dragonBreathRangeMultiplier;
         public final ForgeConfigSpec.BooleanValue enableDragonSpells;
@@ -293,6 +306,18 @@ public final class DraconicImpulseConfig {
             dragonBoneDecayMinutes = builder
                     .comment("Minutes before dead dragon corpses and skeletons decay.")
                     .defineInRange("dragonBoneDecayMinutes", 20, 1, 240);
+
+            enableIceSpikeMelting = builder
+                    .comment("Let dragon ice spikes melt.")
+                    .define("enableIceSpikeMelting", true);
+
+            iceSpikeMeltChance = builder
+                    .comment("Melt chance per random tick.")
+                    .defineInRange("iceSpikeMeltChance", 0.2D, 0.0D, 1.0D);
+
+            iceSpikeSunlightMultiplier = builder
+                    .comment("Melt chance multiplier in direct sunlight.")
+                    .defineInRange("iceSpikeSunlightMultiplier", 3.0D, 1.0D, 100.0D);
 
             dragonBreathDamageMultiplier = builder
                     .comment("Multiplier applied to dragon breath damage (0.0 deals no breath damage).")
@@ -486,7 +511,27 @@ public final class DraconicImpulseConfig {
     }
 
     public static boolean isScreenshakeEnabled() {
-        return !CLIENT_SPEC.isLoaded() || CLIENT.enableScreenshake.get();
+        if (!CLIENT_SPEC.isLoaded()) {
+            return true;
+        }
+        return CLIENT.enableScreenshake.get() && CLIENT.dragonShakeIntensity.get() > 0.0D;
+    }
+
+    public static float getDragonShakeIntensity() {
+        if (!CLIENT_SPEC.isLoaded()) {
+            return 0.15F;
+        }
+        if (!CLIENT.enableScreenshake.get()) {
+            return 0.0F;
+        }
+        return CLIENT.dragonShakeIntensity.get().floatValue();
+    }
+
+    public static double getDragonCameraDistance() {
+        if (!CLIENT_SPEC.isLoaded()) {
+            return 2.5D;
+        }
+        return CLIENT.dragonCameraDistance.get();
     }
 
     public static boolean isSpeedLinesEnabled() {

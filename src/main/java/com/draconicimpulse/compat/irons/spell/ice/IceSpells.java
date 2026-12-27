@@ -1,15 +1,26 @@
 package com.draconicimpulse.compat.irons.spell.ice;
 
+import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.compat.irons.entity.DragonConstructEntity;
 import com.draconicimpulse.compat.irons.entity.DragonLanceEntity;
-import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.compat.irons.spell.AbstractPrimitiveDragonSpell;
 import com.draconicimpulse.compat.irons.spell.SpellEffects;
 import com.draconicimpulse.compat.irons.spell.SpellVfx;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
+import com.draconicimpulse.network.S2CSpellAreaPacket.Shape;
 import com.draconicimpulse.particle.ModParticles;
 
 import io.redspace.ironsspellbooks.util.ParticleHelper;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
@@ -29,15 +40,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import javax.annotation.Nullable;
 
 public final class IceSpells {
     private IceSpells() {
@@ -74,7 +76,7 @@ public final class IceSpells {
             double knockback
     ) {
         DamageSource source = iceDamage(level, SpellEffects.resolveDragon(level, dragonId), SpellEffects.resolveOwner(level, ownerId));
-        SpellEffects.dealAoE(level, dragonId, ownerId, center, radius, damage, 0.30D, knockback, 0.85D, source,
+        SpellEffects.dealAoE(level, DragonElement.ICE, dragonId, ownerId, center, radius, damage, 0.30D, knockback, 0.85D, source,
                 target -> applyFreeze(target, addFreezeTicks, 100, slowTicks, slowAmplifier));
     }
 
@@ -125,6 +127,7 @@ public final class IceSpells {
                 return false;
             }
 
+            SpellVfx.area(level, DragonElement.ICE, Shape.SEGMENT, pos, next, hitRadius, 0.0D, List.of());
             DamageSource source = iceDamage(level, dragon(), owner());
             AABB sweep = new AABB(pos, next).inflate(hitRadius + 0.5D);
             double hitRadiusSq = hitRadius * hitRadius;
@@ -142,8 +145,6 @@ public final class IceSpells {
                 target.hurtMarked = true;
 
                 Vec3 tc = target.getBoundingBox().getCenter();
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.PACKED_ICE_SHARDS, tc.x, tc.y, tc.z, 8, 0.32D, 0.32D, 0.32D, 0.18D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.ICE_SPARKS, tc.x, tc.y, tc.z, 6, 0.30D, 0.30D, 0.30D, 0.14D);
                 level.playSound(null, tc.x, tc.y, tc.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.9F, 1.35F);
 
                 remainingPierces--;
@@ -151,6 +152,7 @@ public final class IceSpells {
                     shatter(tc);
                     return false;
                 }
+                SpellVfx.iceImpact(level, tc, 1.1D, scale, false);
             }
 
             pos = next;
@@ -161,9 +163,6 @@ public final class IceSpells {
             embedLance(lanceEntityId, impact, 5);
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GLASS_BREAK,
                     ownerId != null ? SoundSource.PLAYERS : SoundSource.HOSTILE, 0.95F, 1.25F + level.random.nextFloat() * 0.2F);
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(
-                    level, impact, DragonMagicCircleEntity.ELEMENT_ICE, 1.25F + 0.35F * scale, 9, -1
-            );
             SpellVfx.iceImpact(level, impact, 1.35D + 0.35D * scale, scale * 0.72F, false);
         }
     }
@@ -195,8 +194,8 @@ public final class IceSpells {
             SoundSource soundSrc = ownerId != null ? SoundSource.PLAYERS : SoundSource.HOSTILE;
 
             if (age == 1) {
-                AbstractPrimitiveDragonSpell.spawnGroundSeal(level, center, DragonMagicCircleEntity.ELEMENT_ICE, (float) (radius * 1.04D), TRAP_TICKS + 6, -1);
-                AbstractPrimitiveDragonSpell.spawnExpandingRing(level, center.add(0.0D, 0.14D, 0.0D), DragonMagicCircleEntity.ELEMENT_ICE, (float) (radius * 1.12D), 12, -1);
+                double captureRadius = radius + 0.4D;
+                AbstractPrimitiveDragonSpell.spawnGroundSeal(level, center, DragonMagicCircleEntity.ELEMENT_ICE, (float) captureRadius, TRAP_TICKS + 6, -1);
                 level.playSound(null, center.x, center.y + 0.8D, center.z, SoundEvents.GLASS_BREAK, soundSrc, 2.2F, 0.68F);
                 level.playSound(null, center.x, center.y + 0.8D, center.z, SoundEvents.AMETHYST_CLUSTER_BREAK, soundSrc, 2.0F, 0.80F);
 
@@ -217,7 +216,7 @@ public final class IceSpells {
                 }
 
                 AABB box = new AABB(center, center).inflate(radius + 0.8D, 4.5D, radius + 0.8D);
-                double radSq = (radius + 0.4D) * (radius + 0.4D);
+                double radSq = captureRadius * captureRadius;
                 DamageSource source = iceDamage(level, dragon(), owner());
                 for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
                     if (!isTarget(target)) {
@@ -235,7 +234,7 @@ public final class IceSpells {
                     target.hurt(source, damage * 0.22F);
                     applyFreeze(target, 95 + spellLevel * 12, 140, TRAP_TICKS + 15, 4);
                 }
-                SpellVfx.iceImpact(level, center, radius * 0.72D, scale * 0.75F, false);
+                SpellVfx.impact(level, DragonElement.ICE, center, captureRadius);
                 return true;
             }
 
@@ -259,13 +258,8 @@ public final class IceSpells {
                             }
                         }
                     }
-                    double a = age * 0.55D;
-                    double ox = Math.cos(a) * radius * 0.78D;
-                    double oz = Math.sin(a) * radius * 0.78D;
                     AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ModParticles.DRAGON_ICE_MIST.get(),
-                            center.x + ox, center.y + 0.25D, center.z + oz, 2, 0.28D, 0.12D, 0.28D, 0.02D);
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.ICE_SPARKS,
-                            center.x - ox, center.y + 0.85D, center.z - oz, 2, 0.25D, 0.35D, 0.25D, 0.04D);
+                            center.x, center.y + 0.25D, center.z, 3, radius * 0.45D, 0.12D, radius * 0.45D, 0.02D);
                 }
                 if (age == TRAP_TICKS - 5) {
                     level.playSound(null, center.x, center.y + 0.8D, center.z, SoundEvents.AMETHYST_BLOCK_CHIME, soundSrc, 1.8F, 1.20F);
@@ -306,21 +300,9 @@ public final class IceSpells {
                 AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.PACKED_ICE_SHARDS, tc.x, tc.y, tc.z, 10, 0.40D, 0.45D, 0.40D, 0.20D);
             }
 
-            for (int i = 0; i < 8; i++) {
-                double a = (Mth.TWO_PI * i) / 8.0D;
-                double fx = center.x + Math.cos(a) * radius;
-                double fz = center.z + Math.sin(a) * radius;
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (i & 1) == 0 ? SpellVfx.PACKED_ICE_SHARDS : SpellVfx.BLUE_ICE_SHARDS,
-                        fx, center.y + 1.1D, fz, 6, 0.28D, 0.65D, 0.28D, 0.24D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.ICE_SPARKS,
-                        fx, center.y + 1.3D, fz, 3, 0.22D, 0.50D, 0.22D, 0.16D);
-            }
             level.playSound(null, center.x, center.y + 0.8D, center.z, SoundEvents.GLASS_BREAK, soundSrc, 2.6F, 0.52F);
             level.playSound(null, center.x, center.y + 0.8D, center.z, SoundEvents.AMETHYST_BLOCK_BREAK, soundSrc, 2.2F, 0.75F);
-            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, center.x, center.y + 0.8D, center.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-            AbstractPrimitiveDragonSpell.spawnSphereDome(level, center, DragonWaveEntity.ELEMENT_ICE, (float) (radius * 0.96D), 12, true);
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(level, center.add(0.0D, 0.16D, 0.0D), DragonMagicCircleEntity.ELEMENT_ICE, (float) (radius * 1.18D), 12, -1);
-            SpellVfx.iceImpact(level, center, radius, scale, true);
+            SpellVfx.impact(level, DragonElement.ICE, center, hitRadius);
         }
     }
 
@@ -372,15 +354,7 @@ public final class IceSpells {
                         (float) pillarHeight, (float) (pillarRadius * 0.46D),
                         baseYaw, organicTilt, 30
                 );
-                AbstractPrimitiveDragonSpell.spawnExpandingRing(
-                        level, pillarBase.add(0.0D, 0.08D, 0.0D), DragonMagicCircleEntity.ELEMENT_ICE,
-                        (float) (pillarRadius * 0.95D), 12, -1
-                );
-
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.PACKED_ICE_SHARDS, px, py + 0.55D, pz, 10, pillarRadius * 0.42D, 0.55D, pillarRadius * 0.42D, 0.22D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.BLUE_ICE_SHARDS, px, py + 0.45D, pz, 5, pillarRadius * 0.36D, 0.45D, pillarRadius * 0.36D, 0.18D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.ICE_SPARKS, px, py + pillarHeight * 0.55D, pz, 7, pillarRadius * 0.35D, pillarHeight * 0.35D, pillarRadius * 0.35D, 0.10D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ModParticles.DRAGON_ICE_MIST.get(), px, py + 0.25D, pz, 4, pillarRadius * 0.45D, 0.18D, pillarRadius * 0.45D, 0.05D);
+                SpellVfx.area(level, DragonElement.ICE, Shape.BOX, pillarBase, pillarBase, pillarRadius, 0.0D, List.of());
 
                 DamageSource source = iceDamage(level, dragon(), owner());
                 AABB hitBox = new AABB(
@@ -425,38 +399,19 @@ public final class IceSpells {
             if (dragon == null) {
                 return false;
             }
-            if (age % 30 == 0) {
+            if (age % 4 == 0) {
                 float scale = AbstractPrimitiveDragonSpell.getDragonScale(dragon);
                 Vec3 chest = AbstractPrimitiveDragonSpell.getDragonChestOrigin(dragon);
-                AbstractPrimitiveDragonSpell.spawnExpandingRing(
-                        level, chest, DragonMagicCircleEntity.ELEMENT_ICE, 2.4F + 1.1F * scale, 16, dragon.getId()
-                );
-            }
-            if (age % 3 == 0) {
-                float scale = AbstractPrimitiveDragonSpell.getDragonScale(dragon);
-                Vec3 chest = AbstractPrimitiveDragonSpell.getDragonChestOrigin(dragon);
-                double orbitR = 1.65D + 1.05D * scale;
-                double baseAngle = age * 0.24D;
-
-                for (int i = 0; i < 6; i++) {
-                    double a = baseAngle + (Mth.TWO_PI * i) / 6.0D;
-                    double ox = Math.cos(a) * orbitR;
-                    double oz = Math.sin(a) * orbitR;
-                    double oy = Math.sin(a * 2.0D) * (0.55D * scale);
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (i & 1) == 0 ? ParticleHelper.SNOWFLAKE : SpellVfx.ICE_SPARKS,
-                            chest.x + ox, chest.y + oy, chest.z + oz, 1, 0.08D, 0.08D, 0.08D, 0.02D);
-                }
-
-                Player owner = owner();
-                if (owner != null && owner.isAlive()) {
-                    Vec3 op = owner.position().add(0.0D, 0.7D, 0.0D);
-                    for (int i = 0; i < 3; i++) {
-                        double a = -baseAngle * 1.4D + (Mth.TWO_PI * i) / 3.0D;
-                        double rx = op.x + Math.cos(a) * 1.05D;
-                        double rz = op.z + Math.sin(a) * 1.05D;
-                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.SNOWFLAKE, rx, op.y + Math.sin(a) * 0.25D, rz, 1, 0.05D, 0.05D, 0.05D, 0.01D);
-                    }
-                }
+                RandomSource rand = level.random;
+                double orbitR = (1.55D + 0.95D * scale) * (0.85D + rand.nextDouble() * 0.30D);
+                double a = rand.nextDouble() * Mth.TWO_PI;
+                double ox = Math.cos(a) * orbitR;
+                double oz = Math.sin(a) * orbitR;
+                double oy = (rand.nextDouble() - 0.5D) * (0.90D * scale);
+                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.SNOWFLAKE,
+                        chest.x + ox, chest.y + oy, chest.z + oz, 2, 0.22D, 0.18D, 0.22D, 0.02D);
+                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ModParticles.DRAGON_ICE_MIST.get(),
+                        chest.x - ox * 0.7D, chest.y - 0.25D * scale, chest.z - oz * 0.7D, 1, 0.30D, 0.16D, 0.30D, 0.02D);
             }
             return true;
         }
@@ -500,14 +455,9 @@ public final class IceSpells {
             Vec3 next = pos.add(dir.scale(speed));
             double lanceRadius = 1.15D + 0.45D * scale;
 
-            double sheathSpread = 0.22D * scale;
-            Vec3 mid = pos.lerp(next, 0.5D);
-            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.SNOWFLAKE, pos.x, pos.y, pos.z, 2, sheathSpread, sheathSpread, sheathSpread, 0.02D);
-            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.ICE_SPARKS, mid.x, mid.y, mid.z, 3, sheathSpread * 0.65D, sheathSpread * 0.65D, sheathSpread * 0.65D, 0.05D);
-            if ((age & 1) == 0) {
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ModParticles.DRAGON_ICE_MIST.get(), pos.x, pos.y, pos.z, 1, sheathSpread * 0.55D, sheathSpread * 0.55D, sheathSpread * 0.55D, 0.015D);
-            }
+            SpellVfx.iceTrail(level, pos, 0.22D * scale, 3);
 
+            SpellVfx.area(level, DragonElement.ICE, Shape.SEGMENT, pos, next, lanceRadius, 0.0D, List.of());
             DamageSource source = iceDamage(level, dragon(), owner());
             AABB sweep = new AABB(pos, next).inflate(lanceRadius + 0.5D);
             double lanceRadiusSq = lanceRadius * lanceRadius;
@@ -524,10 +474,7 @@ public final class IceSpells {
                 target.hurtMarked = true;
 
                 Vec3 tc = target.getBoundingBox().getCenter();
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, tc.x, tc.y, tc.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.PACKED_ICE_SHARDS, tc.x, tc.y, tc.z, 14, 0.55D, 0.55D, 0.55D, 0.22D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.BLUE_ICE_SHARDS, tc.x, tc.y, tc.z, 6, 0.45D, 0.45D, 0.45D, 0.18D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.ICE_SPARKS, tc.x, tc.y, tc.z, 8, 0.50D, 0.50D, 0.50D, 0.16D);
+                SpellVfx.iceImpact(level, tc, lanceRadius, scale, false);
                 level.playSound(null, tc.x, tc.y, tc.z, SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 1.5F, 0.85F);
             }
 
@@ -555,11 +502,6 @@ public final class IceSpells {
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 2.8F, 0.55F);
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 2.2F, 1.15F);
 
-            AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_ICE, (float) (blastRadius * 0.95D), 16, false);
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(level, impact, DragonMagicCircleEntity.ELEMENT_ICE, (float) (blastRadius * 1.15D), 14, -1);
-
-            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, impact.x, impact.y, impact.z, 1, 0.2D, 0.2D, 0.2D, 0.0D);
-            SpellVfx.iceImpact(level, impact, blastRadius, scale, true);
         }
     }
 
@@ -680,10 +622,6 @@ public final class IceSpells {
             dealAoE(level, dragonId, ownerId, hitPos, splashRadius, damage,
                     75 + spellLevel * 10, 70 + spellLevel * 10, 1, 0.45D);
             level.playSound(null, hitPos.x, hitPos.y, hitPos.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 1.4F, 0.75F + level.random.nextFloat() * 0.3F);
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(
-                    level, hitPos.add(0.0D, 0.12D, 0.0D), DragonMagicCircleEntity.ELEMENT_ICE, (float) (splashRadius * 0.92D), 12, -1
-            );
-            SpellVfx.iceImpact(level, hitPos, splashRadius, scale * 0.8F, false);
         }
     }
 
@@ -716,31 +654,19 @@ public final class IceSpells {
             double height = 5.5D + 1.8D * scale;
 
             if (age % 2 == 0) {
-                double spin = age * 0.48D;
-                int arms = 3;
-                for (int layer = 0; layer < 3; layer++) {
-                    double yOff = (layer - 1.0D) * (height * 0.35D);
-                    double ringR = radius * (0.48D + 0.18D * layer);
-                    for (int arm = 0; arm < arms; arm++) {
-                        double angle = spin + layer * 0.9D + arm * (Mth.TWO_PI / arms);
-                        double px = center.x + Math.cos(angle) * ringR;
-                        double pz = center.z + Math.sin(angle) * ringR;
-                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (arm & 1) == 0 ? ParticleHelper.SNOWFLAKE : SpellVfx.ICE_SPARKS, px, center.y + yOff, pz, 2, 0.35D, 0.25D, 0.35D, 0.06D);
-                    }
-                }
+                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.SNOWFLAKE,
+                        center.x, center.y, center.z, 10, radius * 0.46D, height * 0.32D, radius * 0.46D, 0.06D);
             }
             if (age % 4 == 0) {
                 AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ModParticles.DRAGON_ICE_MIST.get(), center.x, center.y, center.z, 5, radius * 0.52D, height * 0.26D, radius * 0.52D, 0.04D);
             }
             if (age % 16 == 0) {
-                AbstractPrimitiveDragonSpell.spawnExpandingRing(
-                        level, center, DragonMagicCircleEntity.ELEMENT_ICE, (float) (radius * 0.92D), 16, dragon.getId()
-                );
                 level.playSound(null, center.x, center.y, center.z, SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 1.5F, 1.25F);
                 level.playSound(null, center.x, center.y, center.z, SoundEvents.POWDER_SNOW_STEP, SoundSource.PLAYERS, 1.8F, 0.6F);
             }
 
             if (age % 10 == 0) {
+                SpellVfx.impact(level, DragonElement.ICE, center, radius);
                 DamageSource source = iceDamage(level, dragon, owner());
                 AABB box = new AABB(
                         center.x - radius, center.y - height * 0.65D, center.z - radius,
@@ -810,7 +736,7 @@ public final class IceSpells {
             if (age <= hoverTicks) {
                 if (age == 1) {
                     double blastRadius = 5.8D + 2.1D * scale + 0.45D * spellLevel;
-                    AbstractPrimitiveDragonSpell.spawnGroundSeal(level, groundTarget, DragonMagicCircleEntity.ELEMENT_ICE, (float) (blastRadius * 0.90D), hoverTicks + 14, -1);
+                    AbstractPrimitiveDragonSpell.spawnGroundSeal(level, groundTarget, DragonMagicCircleEntity.ELEMENT_ICE, (float) blastRadius, hoverTicks + 14, -1);
                     level.playSound(null, groundTarget.x, currentY, groundTarget.z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 2.4F, 0.55F);
                     level.playSound(null, groundTarget.x, groundTarget.y + 1.0D, groundTarget.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 2.4F, 0.62F);
 
@@ -828,7 +754,7 @@ public final class IceSpells {
 
                     DamageSource snareSource = iceDamage(level, dragon(), owner());
                     SpellEffects.dealAoE(
-                            level, dragonId, ownerId, groundTarget, trapRadius + 0.8D, damage * 0.25F, 0.20D, 0.0D, 0.0D, snareSource,
+                            level, DragonElement.ICE, dragonId, ownerId, groundTarget, trapRadius + 0.8D, damage * 0.25F, 0.20D, 0.0D, 0.0D, snareSource,
                             target -> applyFreeze(target, 120 + spellLevel * 15, 140, 80, 3)
                     );
                 }
@@ -852,7 +778,7 @@ public final class IceSpells {
                 }
                 if (age % 2 == 0) {
                     AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.SNOWFLAKE, groundTarget.x, currentY, groundTarget.z, (int) (5 + 2 * scale), blockHalf * 0.78D, blockHalf * 0.65D, blockHalf * 0.78D, 0.04D);
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.ICE_SPARKS, groundTarget.x, currentY, groundTarget.z, 4, blockHalf * 0.72D, blockHalf * 0.58D, blockHalf * 0.72D, 0.06D);
+                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.BLUE_ICE_SHARDS, groundTarget.x, currentY, groundTarget.z, 3, blockHalf * 0.72D, blockHalf * 0.58D, blockHalf * 0.72D, 0.06D);
                 }
                 return true;
             }
@@ -865,7 +791,7 @@ public final class IceSpells {
             Vec3 segBot = new Vec3(groundTarget.x, Math.max(groundTarget.y, currentY), groundTarget.z);
             DamageSource fallSource = iceDamage(level, dragon(), owner());
             SpellEffects.dealSegmentDamage(
-                    level, dragonId, ownerId, null, segTop, segBot, blockHalf * 1.15D, damage * 0.65F, fallSource, fallHitSet,
+                    level, DragonElement.ICE, dragonId, ownerId, null, segTop, segBot, blockHalf * 1.15D, damage * 0.65F, fallSource, fallHitSet,
                     target -> {
                         applyFreeze(target, 120, 140, 80, 2);
                         target.push(0.0D, -1.35D, 0.0D);
@@ -916,11 +842,7 @@ public final class IceSpells {
             level.playSound(null, groundTarget.x, groundTarget.y, groundTarget.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 3.2F, 0.45F);
             level.playSound(null, groundTarget.x, groundTarget.y, groundTarget.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 2.2F, 0.55F);
 
-            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.EXPLOSION_EMITTER, groundTarget.x, groundTarget.y + 0.6D, groundTarget.z, 2, 0.9D * scale, 0.5D, 0.9D * scale, 0.0D);
-            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, groundTarget.x, groundTarget.y + 1.0D, groundTarget.z, 2, 0.4D, 0.4D, 0.4D, 0.0D);
-            AbstractPrimitiveDragonSpell.spawnSphereDome(level, groundTarget, DragonWaveEntity.ELEMENT_ICE, (float) (blastRadius * 1.05D), 18, true);
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(level, groundTarget, DragonMagicCircleEntity.ELEMENT_ICE, (float) (blastRadius * 1.25D), 16, -1);
-            SpellVfx.iceImpact(level, groundTarget, blastRadius, scale, true);
+            SpellVfx.impact(level, DragonElement.ICE, groundTarget, blastRadius);
         }
     }
 
@@ -956,29 +878,31 @@ public final class IceSpells {
                 double currR = ((double) age / freezeWaveTicks) * maxRadius;
 
                 if (age % 2 == 1) {
-                    int azimuthSteps = 18;
+                    RandomSource rand = level.random;
+                    int azimuthSteps = 7;
+                    double phase = rand.nextDouble() * Mth.TWO_PI;
                     for (int i = 0; i < azimuthSteps; i++) {
-                        double a = (Mth.TWO_PI * i) / azimuthSteps + age * 0.14D;
-                        double px = origin.x + Math.cos(a) * currR;
-                        double pz = origin.z + Math.sin(a) * currR;
-                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.SNOWFLAKE, px, origin.y, pz, 2, 0.35D, 0.45D, 0.35D, 0.10D);
-                        if (i % 3 == 0) {
-                            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.ICE_SPARKS, px, origin.y + 0.4D, pz, 2, 0.25D, 0.35D, 0.25D, 0.07D);
-                        }
+                        double a = phase + (Mth.TWO_PI * i) / azimuthSteps + (rand.nextDouble() - 0.5D) * 0.55D;
+                        double r = currR * (0.86D + rand.nextDouble() * 0.26D);
+                        double px = origin.x + Math.cos(a) * r;
+                        double pz = origin.z + Math.sin(a) * r;
+                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (i & 1) == 0 ? SpellVfx.PACKED_ICE_SHARDS : ParticleTypes.SNOWFLAKE,
+                                px, origin.y + rand.nextDouble() * 0.5D, pz, 3, 0.45D, 0.40D, 0.45D, 0.14D);
                     }
                 }
 
                 DamageSource source = iceDamage(level, dragon(), owner());
                 AABB box = new AABB(origin, origin).inflate(currR + 1.5D);
                 double minR = Math.max(0.0D, prevR - 2.0D);
-
+                double outerRadius = currR + 1.2D;
+                SpellVfx.area(level, DragonElement.ICE, Shape.BAND, origin, origin, outerRadius, minR, List.of());
                 for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
                     if (!isTarget(target) || hitTargets.contains(target.getUUID())) {
                         continue;
                     }
                     Vec3 tc = target.getBoundingBox().getCenter();
                     double dist = tc.distanceTo(origin);
-                    if (dist < minR || dist > currR + 1.2D) {
+                    if (dist < minR || dist > outerRadius) {
                         continue;
                     }
                     hitTargets.add(target.getUUID());
@@ -1029,7 +953,7 @@ public final class IceSpells {
                         target.setDeltaMovement(0.0D, Math.min(0.0D, target.getDeltaMovement().y), 0.0D);
                         target.hurtMarked = true;
                         if (age % 3 == 0) {
-                            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.ICE_SPARKS, tc.x, tc.y, tc.z, 3, 0.42D, 0.52D, 0.42D, 0.05D);
+                            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.SNOWFLAKE, tc.x, tc.y, tc.z, 2, 0.42D, 0.52D, 0.42D, 0.04D);
                         }
                     }
                 }
@@ -1056,15 +980,11 @@ public final class IceSpells {
                 Set<UUID> splashHit = new HashSet<>();
                 splashHit.add(id);
                 SpellEffects.dealAoE(
-                        level, dragonId, ownerId, tc, splashRadius, baseDamage * 0.48F, 0.30D, 0.75D, 0.55D, source, splashHit,
+                        level, DragonElement.ICE, dragonId, ownerId, tc, splashRadius, baseDamage * 0.48F, 0.30D, 0.75D, 0.55D, source, splashHit,
                         other -> applyFreeze(other, 140, 160, 80, 3)
                 );
 
                 level.playSound(null, tc.x, tc.y, tc.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 2.4F, 0.55F + level.random.nextFloat() * 0.25F);
-                AbstractPrimitiveDragonSpell.spawnSphereDome(level, tc, DragonWaveEntity.ELEMENT_ICE, (float) (splashRadius * 0.85D), 12, false);
-                AbstractPrimitiveDragonSpell.spawnExpandingRing(level, tc, DragonMagicCircleEntity.ELEMENT_ICE, (float) splashRadius, 12, -1);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, tc.x, tc.y, tc.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-                SpellVfx.iceImpact(level, tc, splashRadius, scale, true);
             }
 
             return shatterCursor < encasedIds.size();
@@ -1120,10 +1040,7 @@ public final class IceSpells {
 
             SoundSource src = ownerId != null ? SoundSource.PLAYERS : SoundSource.HOSTILE;
             level.playSound(null, waveGround.x, waveGround.y + 4.0D, waveGround.z, SoundEvents.RAVAGER_ROAR, src, 1.6F, 0.52F + waveIndex * 0.03F);
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(
-                    level, waveGround.add(0.0D, 0.14D, 0.0D), DragonMagicCircleEntity.ELEMENT_ICE,
-                    (float) (halfWidth * 0.85D), 12, -1
-            );
+            SpellVfx.iceTrail(level, waveGround, halfWidth * 0.42D, 5);
 
             int slabCount = (waveIndex == 2 || scale >= 1.45F) ? 4 : 3;
             for (int i = 0; i < slabCount; i++) {
@@ -1253,13 +1170,7 @@ public final class IceSpells {
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.AMETHYST_BLOCK_BREAK, src,
                     heavySlab ? 2.2F : 1.5F, 0.56F + level.random.nextFloat() * 0.12F);
 
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(
-                    level, impact.add(0.0D, 0.14D, 0.0D), DragonMagicCircleEntity.ELEMENT_ICE, (float) (blastRadius * 1.08D), 14, -1
-            );
             if (heavySlab) {
-                AbstractPrimitiveDragonSpell.spawnSphereDome(
-                        level, impact, DragonWaveEntity.ELEMENT_ICE, (float) (blastRadius * 0.88D), 14, true
-                );
                 for (int s = 0; s < 3; s++) {
                     float yaw = s * 120.0F + level.random.nextFloat() * 35.0F;
                     double rad = blastRadius * 0.36D;
@@ -1271,7 +1182,7 @@ public final class IceSpells {
                     );
                 }
             }
-            SpellVfx.avalancheSlabImpact(level, impact, blastRadius, scale);
+            SpellVfx.impact(level, DragonElement.ICE, impact, blastRadius);
         }
     }
 }

@@ -62,13 +62,10 @@ public final class DragonMagicEvents {
 
     @SubscribeEvent
     public static void onSpellOnCast(SpellOnCastEvent event) {
-        if (!DraconicImpulseConfig.isDragonSpellsEnabled()) {
-            return;
-        }
         if (!(event.getEntity() instanceof ServerPlayer serverPlayer)) {
             return;
         }
-        if (DragonMagic.isBreathSpellId(event.getSpellId())) {
+        if (!DraconicImpulseConfig.isDragonSpellsEnabled() || DragonMagic.isBreathSpellId(event.getSpellId())) {
             return;
         }
         suppressNativeBreathOnSpellCast(serverPlayer);

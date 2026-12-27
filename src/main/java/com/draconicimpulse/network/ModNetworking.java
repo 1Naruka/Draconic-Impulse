@@ -2,15 +2,15 @@ package com.draconicimpulse.network;
 
 import com.draconicimpulse.DraconicImpulse;
 
+import java.util.Optional;
+
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
-import java.util.Optional;
-
 public final class ModNetworking {
-    private static final String PROTOCOL_VERSION = "1";
+    private static final String PROTOCOL_VERSION = "4";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.tryBuild(DraconicImpulse.MODID, "main"),
@@ -117,6 +117,30 @@ public final class ModNetworking {
                 S2CLightningChainPacket::encode,
                 S2CLightningChainPacket::decode,
                 S2CLightningChainPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT)
+        );
+        CHANNEL.registerMessage(
+                id++,
+                C2SBarrelRollPacket.class,
+                C2SBarrelRollPacket::encode,
+                C2SBarrelRollPacket::decode,
+                C2SBarrelRollPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER)
+        );
+        CHANNEL.registerMessage(
+                id++,
+                C2SFlightOrientationPacket.class,
+                C2SFlightOrientationPacket::encode,
+                C2SFlightOrientationPacket::decode,
+                C2SFlightOrientationPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER)
+        );
+        CHANNEL.registerMessage(
+                id++,
+                S2CSpellAreaPacket.class,
+                S2CSpellAreaPacket::encode,
+                S2CSpellAreaPacket::decode,
+                S2CSpellAreaPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT)
         );
     }

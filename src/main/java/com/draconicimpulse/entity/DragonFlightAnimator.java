@@ -59,8 +59,6 @@ public final class DragonFlightAnimator {
     private final float[] prevTailSegPitch = new float[TAIL_SEGMENTS];
     private final float[] tailSegRoll = new float[TAIL_SEGMENTS];
     private final float[] prevTailSegRoll = new float[TAIL_SEGMENTS];
-    private float lastTailBodyYaw = 0.0F;
-    private boolean tailBodyYawInit = false;
     private float wingPhase = 0.0F;
     private float prevWingPhase = 0.0F;
     private float tailWindPhase = 0.0F;
@@ -143,7 +141,6 @@ public final class DragonFlightAnimator {
             this.tailSegRoll[i] = 0.0F;
             this.prevTailSegRoll[i] = 0.0F;
         }
-        this.tailBodyYawInit = false;
     }
 
     public void updateTouchdownAndGroundWalk(
@@ -361,7 +358,7 @@ public final class DragonFlightAnimator {
 
         float targetGroundBody = (this.groundedWithGrace && !isMajorBodyAnimation) ? 1.0F : 0.0F;
         float groundBodyRate = targetGroundBody > this.groundBodyBlend ? 0.34F : 0.24F;
-        this.groundBodyBlend = DragonFlightPhysics.approach(this.groundBodyBlend, targetGroundBody, groundBodyRate);
+        this.groundBodyBlend = DragonMath.approach(this.groundBodyBlend, targetGroundBody, groundBodyRate);
 
         boolean uncontrolledPassengers = DragonSeats.hasUncontrolledPassengers(self);
         boolean onSolidGround = this.groundedWithGrace && !uncontrolledPassengers && !isMajorBodyAnimation;
@@ -404,7 +401,7 @@ public final class DragonFlightAnimator {
         }
 
         float blendRate = targetWalk > this.walkWeight ? 0.26F : 0.14F;
-        this.walkWeight = DragonFlightPhysics.approach(this.walkWeight, targetWalk, blendRate);
+        this.walkWeight = DragonMath.approach(this.walkWeight, targetWalk, blendRate);
         this.walkPhase += walkStepRate * (0.35F + 0.65F * this.walkWeight)
                 * DraconicImpulseConfig.getWalkAnimationSpeedMultiplier();
         if (this.walkPhase > 628.3185F) {
@@ -669,7 +666,7 @@ public final class DragonFlightAnimator {
         if (isAirborne && this.airBlend < 0.35F) {
             this.airBlend = 0.35F;
         }
-        this.airBlend = DragonFlightPhysics.approach(this.airBlend, targetAirBlend, isAirborne ? 0.24F : 0.28F);
+        this.airBlend = DragonMath.approach(this.airBlend, targetAirBlend, isAirborne ? 0.24F : 0.28F);
 
         float targetBreath = 0.0F;
         if (!IafCompat.dragon(self).iaf$isModelDead()
@@ -679,7 +676,7 @@ public final class DragonFlightAnimator {
                 || IafCompat.dragon(self).iaf$isFirechargeAnim())) {
             targetBreath = 1.0F;
         }
-        this.breathFactor = DragonFlightPhysics.approach(
+        this.breathFactor = DragonMath.approach(
                 this.breathFactor,
                 targetBreath,
                 targetBreath > this.breathFactor ? 0.38F : 0.20F
@@ -836,11 +833,7 @@ public final class DragonFlightAnimator {
             targetHover = Mth.clamp(slowness * (1.0F - targetFold) * (1.0F - targetFlare * 0.85F), 0.0F, 1.0F);
 
             float bankNorm = Mth.clamp(physics.getBankAngle() / DragonFlightPhysics.MAX_BANK_ANGLE, -1.0F, 1.0F);
-            float yawRateNorm = Mth.clamp(
-                    (physics.isFreeFlightActive() ? physics.getTickMouseYawRate() : physics.getLastYawDelta()) / 10.0F,
-                    -1.0F,
-                    1.0F
-            );
+            float yawRateNorm = Mth.clamp(physics.getLastYawDelta() / 10.0F, -1.0F, 1.0F);
             targetNeckTurn = Mth.clamp(bankNorm * 0.70F + yawRateNorm * 0.55F, -1.0F, 1.0F);
             targetTailTurn = Mth.clamp(bankNorm * 0.90F + yawRateNorm * 0.25F, -1.0F, 1.0F);
 
@@ -895,25 +888,25 @@ public final class DragonFlightAnimator {
             }
         }
 
-        this.glideFactor = DragonFlightPhysics.approach(
+        this.glideFactor = DragonMath.approach(
                 this.glideFactor, targetGlide,
                 targetGlide > this.glideFactor ? 0.15F : 0.28F);
-        this.wingFold = DragonFlightPhysics.approach(
+        this.wingFold = DragonMath.approach(
                 this.wingFold, targetFold,
                 targetFold > this.wingFold ? 0.22F : 0.30F);
-        this.hoverFactor = DragonFlightPhysics.approach(
+        this.hoverFactor = DragonMath.approach(
                 this.hoverFactor, targetHover,
                 targetHover > this.hoverFactor ? 0.16F : 0.20F);
-        this.flareFactor = DragonFlightPhysics.approach(
+        this.flareFactor = DragonMath.approach(
                 this.flareFactor, targetFlare,
                 targetFlare > this.flareFactor ? 0.28F : 0.22F);
-        this.climbFactor = DragonFlightPhysics.approach(
+        this.climbFactor = DragonMath.approach(
                 this.climbFactor, targetClimb,
                 targetClimb > this.climbFactor ? 0.34F : 0.20F);
-        this.landingFactor = DragonFlightPhysics.approach(
+        this.landingFactor = DragonMath.approach(
                 this.landingFactor, targetLanding,
                 targetLanding > this.landingFactor ? 0.22F : 0.18F);
-        this.flapAmplitude = DragonFlightPhysics.approach(
+        this.flapAmplitude = DragonMath.approach(
                 this.flapAmplitude, targetFlapAmp,
                 targetFlapAmp > this.flapAmplitude ? 0.28F : 0.18F);
         this.pitchRate = Mth.lerp(0.28F, this.pitchRate, rawPitchRate);
@@ -935,21 +928,12 @@ public final class DragonFlightAnimator {
             this.tailTurnVel = 0.0F;
         }
 
-        float bodyYawDelta = 0.0F;
-        if (!this.tailBodyYawInit) {
-            this.lastTailBodyYaw = self.yBodyRot;
-            this.tailBodyYawInit = true;
-        } else {
-            bodyYawDelta = Mth.clamp(Mth.wrapDegrees(self.yBodyRot - this.lastTailBodyYaw), -22.0F, 22.0F);
-            this.lastTailBodyYaw = self.yBodyRot;
-        }
-
         float baseTailYaw = 0.0F;
         float baseTailPitch = 0.0F;
         float baseTailRoll = 0.0F;
         if (isAirborne) {
             float bankNormAll = Mth.clamp(physics.getBankAngle() / DragonFlightPhysics.MAX_BANK_ANGLE, -1.0F, 1.0F);
-            float yawDeltaNorm = Mth.clamp(bodyYawDelta / 7.5F, -1.0F, 1.0F);
+            float yawDeltaNorm = Mth.clamp(physics.getLastYawDelta() / 7.5F, -1.0F, 1.0F);
             float dragonPitchNorm = Mth.clamp(IafCompat.dragon(self).iaf$getDragonPitch() / 55.0F, -1.0F, 1.0F);
             float dyPitchNorm = Mth.clamp((float) (-physics.getRealVerticalSpeed() / 0.55D), -1.0F, 1.0F);
             float pitchRateNorm = Mth.clamp(this.pitchRate / 10.0F, -1.0F, 1.0F);
@@ -1005,7 +989,8 @@ public final class DragonFlightAnimator {
                 targetHeadPitch = this.modelHeadPitchDeg;
                 targetHeadRoll = this.modelHeadRollDeg;
             } else {
-                float entityHeadRelYaw = Mth.wrapDegrees(self.yHeadRot - self.yBodyRot);
+                float entityHeadRelYaw = physics.isFreeFlightActive()
+                        ? this.lookYaw : Mth.wrapDegrees(self.yHeadRot - self.yBodyRot);
                 float neckTurnDeg = this.neckTurn * 29.0F;
                 targetHeadYaw = isAirborne
                         ? Mth.clamp(this.lookYaw * 0.68F + neckTurnDeg + entityHeadRelYaw * 0.25F, -75.0F, 75.0F)

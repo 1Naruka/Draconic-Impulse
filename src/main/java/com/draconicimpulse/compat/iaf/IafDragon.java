@@ -51,6 +51,7 @@ public interface IafDragon {
     void iaf$setSleepProgress(float v);
     float iaf$getModelDeadProgress();
     float iaf$getFireBreathProgress();
+    float iaf$getPrevFireBreathProgress();
     int iaf$getBurnProgress();
     float iaf$getPrevAnimProgress(int index, float fallback);
     void iaf$setPrevAnimProgress(int index, float v);
@@ -81,6 +82,7 @@ public interface IafDragon {
     boolean iaf$isChained();
     boolean iaf$hasActiveAnimation();
     boolean iaf$isMajorBodyAnim();
+    int iaf$getRoarDuration();
     boolean iaf$isFirechargeAnim();
     boolean iaf$isShakePreyAnim();
     void iaf$triggerEpicRoar();

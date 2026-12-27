@@ -1,26 +1,19 @@
 package com.draconicimpulse.compat.irons.entity;
 
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
+import com.draconicimpulse.entity.DragonSpellEntity;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
-public class DragonLanceEntity extends Entity {
-    public static final int ELEMENT_FIRE = 0;
-    public static final int ELEMENT_ICE = 1;
-    public static final int ELEMENT_LIGHTNING = 2;
-
+public class DragonLanceEntity extends DragonSpellEntity {
     public static final int MODE_PROJECTILE = 0;
     public static final int MODE_GROUND_ERUPT = 1;
     public static final int MODE_SKY_FALL = 2;
@@ -56,9 +49,6 @@ public class DragonLanceEntity extends Entity {
 
     public DragonLanceEntity(EntityType<? extends DragonLanceEntity> type, Level level) {
         super(type, level);
-        this.noPhysics = true;
-        this.setNoGravity(true);
-        this.noCulling = true;
     }
 
     public static DragonLanceEntity createProjectile(
@@ -142,6 +132,7 @@ public class DragonLanceEntity extends Entity {
         this.entityData.define(DATA_SEED, 1);
     }
 
+    @Override
     public int getElement() {
         return this.entityData.get(DATA_ELEMENT);
     }
@@ -174,6 +165,7 @@ public class DragonLanceEntity extends Entity {
         this.entityData.set(DATA_RADIUS, Math.max(0.06F, radius));
     }
 
+    @Override
     public int getDuration() {
         return this.entityData.get(DATA_DURATION);
     }
@@ -248,15 +240,12 @@ public class DragonLanceEntity extends Entity {
         this.setPos(impactPos.x, impactPos.y, impactPos.z);
         this.setFlightVelocity(Vec3.ZERO);
         this.setImpactTick(Math.max(1, this.tickCount));
-        this.setDuration(this.tickCount + Math.max(3, embedTicks));
+        this.setDuration(this.tickCount + Math.max(5, embedTicks));
     }
 
     @Override
     public void tick() {
         super.tick();
-        this.xo = this.getX();
-        this.yo = this.getY();
-        this.zo = this.getZ();
 
         int mode = getMode();
         if ((mode == MODE_PROJECTILE || mode == MODE_SKY_FALL) && getImpactTick() < 0) {
@@ -268,9 +257,7 @@ public class DragonLanceEntity extends Entity {
             }
         }
 
-        if (!this.level().isClientSide && this.tickCount >= getDuration()) {
-            this.discard();
-        }
+        finishTick(mode != MODE_GROUND_ERUPT && getImpactTick() < 0);
     }
 
     @Override
@@ -348,10 +335,5 @@ public class DragonLanceEntity extends Entity {
         tag.putBoolean("HasArcs", hasArcs());
         tag.putInt("Seed", getVisualSeed());
         tag.putInt("Age", this.tickCount);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

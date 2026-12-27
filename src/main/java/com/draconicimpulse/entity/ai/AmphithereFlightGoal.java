@@ -2,7 +2,9 @@ package com.draconicimpulse.entity.ai;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.AerialKinematics;
+import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.LightMounts;
+import com.draconicimpulse.entity.WildAirspaceGuard;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -26,6 +28,7 @@ public final class AmphithereFlightGoal extends Goal {
 
     private final TamableAnimal amp;
     private Phase phase = Phase.TAKEOFF;
+    private BlockPos flightOrigin;
     private Vec3 waypoint = Vec3.ZERO;
     @Nullable
     private BlockPos landingPos;
@@ -51,6 +54,10 @@ public final class AmphithereFlightGoal extends Goal {
 
     public boolean isControllingFlight() {
         return active;
+    }
+
+    public boolean isWildFlight() {
+        return active && !amp.isTame() && !amp.isVehicle();
     }
 
     public boolean shouldHoldFlight() {
@@ -117,6 +124,7 @@ public final class AmphithereFlightGoal extends Goal {
     @Override
     public void start() {
         active = true;
+        flightOrigin = amp.blockPosition();
         phaseTicks = 0;
         waypointTicks = 0;
         stuckCheckTicks = 0;
@@ -170,11 +178,16 @@ public final class AmphithereFlightGoal extends Goal {
         waypointTicks++;
         amp.getNavigation().stop();
 
+        if (phase == Phase.CRUISE && !isUntamedRodeo()
+                && (forceLand || (amp.tickCount >= flightEndTick && !isEscortingOwner()))) {
+            beginLanding();
+        }
+
         if (phase != Phase.LANDING && !IafCompat.amphithere(amp).iaf$isFlying()) {
             IafCompat.amphithere(amp).iaf$setFlying(true);
         }
 
-        if (phase != Phase.LANDING) {
+        if (phase != Phase.LANDING && escapeTicks == 0) {
             stuckCheckTicks++;
             if (stuckCheckTicks >= 12) {
                 if (amp.position().distanceToSqr(lastCheckPos) < 0.45D) {
@@ -231,15 +244,6 @@ public final class AmphithereFlightGoal extends Goal {
     }
 
     private void tickCruise() {
-        if (!isUntamedRodeo() && !isEscortingOwner() && (forceLand || amp.tickCount >= flightEndTick)) {
-            beginLanding();
-            return;
-        }
-        if (forceLand && isEscortingOwner()) {
-            beginLanding();
-            return;
-        }
-
         Level level = amp.level();
         int canopyY = AerialKinematics.surfaceY(level, amp.getBlockX(), amp.getBlockZ());
         double clearance = amp.getY() - canopyY;
@@ -269,8 +273,11 @@ public final class AmphithereFlightGoal extends Goal {
         }
 
         double horizDist = Math.hypot(waypoint.x - amp.getX(), waypoint.z - amp.getZ());
-        if (horizDist < 9.0D || waypointTicks > 150 || amp.horizontalCollision) {
+        boolean unsafe = isWildFlight() && WildAirspaceGuard.shouldCheckThisTick(amp)
+                && !WildAirspaceGuard.isSafeSegment(level, amp.getX(), amp.getZ(), waypoint.x, waypoint.z);
+        if (horizDist < 9.0D || waypointTicks > 150 || amp.horizontalCollision || unsafe) {
             pickCruiseWaypoint(amp.horizontalCollision);
+            horizDist = Math.hypot(waypoint.x - amp.getX(), waypoint.z - amp.getZ());
         }
 
         Vec3 target = waypoint;
@@ -326,8 +333,10 @@ public final class AmphithereFlightGoal extends Goal {
     }
 
     private void tickLanding() {
-        if (landingPos == null) {
-            landingPos = AerialKinematics.findLandingPos(amp, anchorPos(), 8, 30, false, false);
+        boolean wild = isWildFlight();
+        if (landingPos == null || (wild && !WildAirspaceGuard.isTicking(amp.level(), landingPos.getX(), landingPos.getZ()))) {
+            BlockPos center = wild ? amp.blockPosition() : anchorPos();
+            landingPos = AerialKinematics.findLandingPos(amp, center, wild ? 0 : 8, 30, false, false);
             if (landingPos == null) {
                 if (forceLand) {
                     modeHint = AerialKinematics.MODE_LANDING;
@@ -348,7 +357,7 @@ public final class AmphithereFlightGoal extends Goal {
         double horizDist = Math.hypot(lx - amp.getX(), lz - amp.getZ());
         double heightAbove = amp.getY() - ly;
 
-        if (amp.onGround() || LightMounts.isTouchingSolidGround(amp) || (horizDist < 1.8D && heightAbove <= 0.65D)) {
+        if (LightMounts.isTouchingSolidGround(amp) || (!wild && horizDist < 1.8D && heightAbove <= 0.65D)) {
             IafCompat.amphithere(amp).iaf$setFlying(false);
             Vec3 vel = amp.getDeltaMovement();
             amp.setDeltaMovement(vel.x * 0.25D, Math.min(vel.y, -0.15D), vel.z * 0.25D);
@@ -357,10 +366,10 @@ public final class AmphithereFlightGoal extends Goal {
             return;
         }
 
-        if (phaseTicks > 210) {
+        if (phaseTicks > 210 && (!wild || amp.getDeltaMovement().y >= -0.05D)) {
             landingPos = null;
             phaseTicks = 0;
-            if (!forceLand) {
+            if (!forceLand && !wild) {
                 phase = Phase.CRUISE;
                 flightEndTick = amp.tickCount + 120;
                 pickCruiseWaypoint(false);
@@ -371,22 +380,31 @@ public final class AmphithereFlightGoal extends Goal {
         boolean flaring = horizDist < 10.5D && heightAbove < 6.5D;
         modeHint = flaring ? AerialKinematics.MODE_LANDING : AerialKinematics.MODE_GLIDE;
 
-        double targetY = horizDist > 7.5D ? ly + Math.min(8.0D, 2.5D + horizDist * 0.25D) : ly;
+        boolean close = wild && horizDist <= 7.5D;
+        double targetY = close ? ly - 0.5D : ly;
+        if (horizDist > 7.5D) {
+            targetY += Math.min(8.0D, 2.5D + horizDist * 0.25D);
+        }
         Vec3 approach = new Vec3(lx, targetY, lz);
-        if (!flaring) {
+        if (!flaring && !close) {
             approach = AerialKinematics.avoidForwardObstacle(amp, approach, 7.5D);
         }
 
         double speed = flaring ? Mth.clamp(horizDist * 0.045D, 0.09D, 0.34D) : 0.46D;
+        if (close) {
+            speed = Math.min(speed, 0.46D * DragonMath.smoothstep(0.0F, 7.5F, (float) horizDist));
+        }
         double maxVert = flaring ? 0.16D : 0.22D;
-        AerialKinematics.steerFlight(amp, approach, speed, maxVert, flaring ? 6.5F : 4.8F, flaring ? 0.22D : 0.15D);
+        boolean braking = flaring || close;
+        AerialKinematics.steerFlight(amp, approach, speed, maxVert, braking ? 6.5F : 4.8F, braking ? 0.22D : 0.15D);
     }
 
     private void beginLanding() {
         phase = Phase.LANDING;
         phaseTicks = 0;
+        escapeTicks = 0;
         gliding = false;
-        landingPos = AerialKinematics.findLandingPos(amp, anchorPos(), 8, 30, false, false);
+        landingPos = null;
         modeHint = AerialKinematics.MODE_GLIDE;
     }
 
@@ -398,6 +416,9 @@ public final class AmphithereFlightGoal extends Goal {
             float rad = tryYaw * Mth.DEG_TO_RAD;
             double tx = amp.getX() - Mth.sin(rad) * 14.0D;
             double tz = amp.getZ() + Mth.cos(rad) * 14.0D;
+            if (isWildFlight() && !WildAirspaceGuard.isTicking(level, tx, tz)) {
+                continue;
+            }
             int canopyY = AerialKinematics.surfaceY(level, Mth.floor(tx), Mth.floor(tz));
             Vec3 cand = new Vec3(tx, Math.max(amp.getY() + 9.0D, canopyY + 11.0D), tz);
             if (AerialKinematics.isPathClear(level, amp.getEyePosition().add(0.0D, 1.5D, 0.0D), cand, amp)) {
@@ -416,9 +437,11 @@ public final class AmphithereFlightGoal extends Goal {
         Level level = amp.level();
         RandomSource rand = amp.getRandom();
 
-        if (!isUntamedRodeo() && IafCompat.amphithere(amp).iaf$hasHomePosition() && IafCompat.amphithere(amp).iaf$getHomePos() != null) {
-            double hdx = IafCompat.amphithere(amp).iaf$getHomePos().getX() + 0.5D - amp.getX();
-            double hdz = IafCompat.amphithere(amp).iaf$getHomePos().getZ() + 0.5D - amp.getZ();
+        boolean wild = isWildFlight();
+        BlockPos home = wild ? flightOrigin : IafCompat.amphithere(amp).iaf$getHomePos();
+        if (!isUntamedRodeo() && (wild || IafCompat.amphithere(amp).iaf$hasHomePosition()) && home != null) {
+            double hdx = home.getX() + 0.5D - amp.getX();
+            double hdz = home.getZ() + 0.5D - amp.getZ();
             if (hdx * hdx + hdz * hdz > 42.0D * 42.0D) {
                 float homeYaw = (float) (Mth.atan2(hdz, hdx) * Mth.RAD_TO_DEG) - 90.0F;
                 cruiseHeading = homeYaw + (rand.nextFloat() - 0.5F) * 50.0F;
@@ -432,11 +455,13 @@ public final class AmphithereFlightGoal extends Goal {
         for (int attempt = 0; attempt < 6; attempt++) {
             float tryHeading = cruiseHeading + attempt * 38.0F * ((attempt & 1) == 0 ? 1.0F : -1.0F);
             float rad = tryHeading * Mth.DEG_TO_RAD;
-            double dist = 28.0D + rand.nextDouble() * 24.0D;
+            double dist = wild ? 22.0D + rand.nextDouble() * 14.0D : 28.0D + rand.nextDouble() * 24.0D;
             double tx = amp.getX() - Mth.sin(rad) * dist;
             double tz = amp.getZ() + Mth.cos(rad) * dist;
             BlockPos check = BlockPos.containing(tx, amp.getY(), tz);
-            if (!level.hasChunkAt(check)) {
+            boolean safe = wild ? WildAirspaceGuard.isSafeSegment(level, amp.getX(), amp.getZ(), tx, tz)
+                    : level.hasChunkAt(check);
+            if (!safe) {
                 continue;
             }
             int canopyY = AerialKinematics.surfaceY(level, check.getX(), check.getZ());
@@ -452,7 +477,17 @@ public final class AmphithereFlightGoal extends Goal {
         }
 
         int canopyY = AerialKinematics.surfaceY(level, amp.getBlockX(), amp.getBlockZ());
-        waypoint = new Vec3(amp.getX(), Math.max(amp.getY() + 6.0D, canopyY + 14.0D), amp.getZ());
+        if (wild) {
+            double inward = WildAirspaceGuard.computeInteriorCurveHeading(amp, WildAirspaceGuard.currentHeadingRad(amp));
+            Vec3 nearby = WildAirspaceGuard.pickSafeAirPoint(amp, inward, new double[]{16.0D}, false,
+                    (x, z, ticking) -> canopyY + 14.0D);
+            waypoint = nearby != null ? nearby : amp.position();
+            if (nearby == null) {
+                flightEndTick = amp.tickCount;
+            }
+        } else {
+            waypoint = new Vec3(amp.getX(), Math.max(amp.getY() + 6.0D, canopyY + 14.0D), amp.getZ());
+        }
         waypointTicks = 0;
     }
 

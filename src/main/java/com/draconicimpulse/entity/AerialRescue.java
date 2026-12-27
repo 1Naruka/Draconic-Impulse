@@ -360,8 +360,7 @@ public final class AerialRescue {
         if (p >= 1.0F) {
             return 0.0F;
         }
-        float u = Mth.clamp(p / 0.62F, 0.0F, 1.0F);
-        float descent = initialOffset * (1.0F - u * u * (3.0F - 2.0F * u));
+        float descent = initialOffset * (1.0F - DragonMath.smoothstep(p / 0.62F));
 
         float dip = 0.0F;
         if (p > 0.50F) {

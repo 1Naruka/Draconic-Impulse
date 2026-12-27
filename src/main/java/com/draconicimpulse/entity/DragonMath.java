@@ -2,19 +2,61 @@ package com.draconicimpulse.entity;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
 
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
-
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 public final class DragonMath {
     // Matches RenderDragonBaseMixin spine rotation pivot (-0.73F * scale).
     public static final double SPINE_PIVOT_UP = 0.73D;
 
     private DragonMath() {
+    }
+
+    public static Quaternionf computeBaseBodyQuaternion(TamableAnimal dragon, float partialTick) {
+        float bodyYaw = Mth.rotLerp(partialTick, dragon.yBodyRotO, dragon.yBodyRot);
+        float dragonPitch = Mth.lerp(partialTick, IafCompat.dragon(dragon).iaf$getPrevDragonPitch(), IafCompat.dragon(dragon).iaf$getDragonPitch());
+        return new Quaternionf().rotationYXZ(-bodyYaw * Mth.DEG_TO_RAD, dragonPitch * Mth.DEG_TO_RAD, 0.0F);
+    }
+
+    public static float deriveContinuousYawDeg(Quaternionf orientation, float currentYawDeg) {
+        Vector3f fwd = new Vector3f(0.0F, 0.0F, 1.0F).rotate(orientation);
+        Vector3f up = new Vector3f(0.0F, 1.0F, 0.0F).rotate(orientation);
+        Vector3f left = new Vector3f(1.0F, 0.0F, 0.0F).rotate(orientation);
+
+        float fwdHoriz = Mth.sqrt(fwd.x() * fwd.x() + fwd.z() * fwd.z());
+        float leftHoriz = Mth.sqrt(left.x() * left.x() + left.z() * left.z());
+
+        float fwdWeight = smoothstep(0.30F, 0.60F, fwdHoriz) * smoothstep(0.05F, 0.35F, up.y());
+        float wingWeight = smoothstep(0.35F, 0.65F, leftHoriz) * (1.0F - fwdWeight);
+        if (fwdWeight + wingWeight < 0.05F) {
+            return currentYawDeg;
+        }
+
+        float dx = 0.0F;
+        float dz = 0.0F;
+        if (fwdHoriz > 1.0E-4F) {
+            dx += (fwd.x() / fwdHoriz) * fwdWeight;
+            dz += (fwd.z() / fwdHoriz) * fwdWeight;
+        }
+        if (leftHoriz > 1.0E-4F) {
+            dx += (-left.z() / leftHoriz) * wingWeight;
+            dz += (left.x() / leftHoriz) * wingWeight;
+        }
+        if (dx * dx + dz * dz < 0.04F) {
+            return currentYawDeg;
+        }
+
+        float targetYaw = (float) (Mth.atan2(-dx, dz) * Mth.RAD_TO_DEG);
+        float diff = Mth.wrapDegrees(targetYaw - currentYawDeg);
+        if (fwdWeight < 0.95F) {
+            diff = Mth.clamp(diff, -25.0F, 25.0F);
+        }
+        return currentYawDeg + diff;
     }
 
     // World-space body quaternion in camera convention (+Z forward, +Y up, +X left).
@@ -24,14 +66,7 @@ public final class DragonMath {
             float bankMultiplier,
             float barrelRollMultiplier
     ) {
-        float bodyYaw = Mth.rotLerp(partialTick, dragon.yBodyRotO, dragon.yBodyRot);
-        float dragonPitch = Mth.lerp(partialTick, IafCompat.dragon(dragon).iaf$getPrevDragonPitch(), IafCompat.dragon(dragon).iaf$getDragonPitch());
-
-        Quaternionf baseQuat = new Quaternionf().rotationYXZ(
-                -bodyYaw * Mth.DEG_TO_RAD,
-                dragonPitch * Mth.DEG_TO_RAD,
-                0.0F
-        );
+        Quaternionf baseQuat = computeBaseBodyQuaternion(dragon, partialTick);
 
         if (!dragon.isInWater()
                 && !dragon.isInLava()
@@ -63,28 +98,27 @@ public final class DragonMath {
         return baseQuat.normalize();
     }
 
+    public static Vector3f computeSpinePivotOffset(TamableAnimal dragon, float partialTick) {
+        float height = (float) SPINE_PIVOT_UP;
+        float blend = dragon instanceof DragonFlightOrientationAccess orientation
+                ? orientation.draconicimpulse$getInterpolatedFreeFlightBlend(partialTick) : 0.0F;
+        Vector3f offset = new Vector3f(0.0F, height, 0.0F);
+        // The horizontal projection of the heading reverses when a loop crosses vertical.
+        if (blend < 1.0F) {
+            offset.rotate(computeBaseBodyQuaternion(dragon, partialTick));
+            offset.mul(1.0F - blend).add(0.0F, height * blend, 0.0F);
+        }
+        return offset;
+    }
+
     public static Vec3 computeSpinePivotPos(TamableAnimal dragon, float partialTick) {
         double dragonX = Mth.lerp(partialTick, dragon.xo, dragon.getX());
         double dragonY = Mth.lerp(partialTick, dragon.yo, dragon.getY());
         double dragonZ = Mth.lerp(partialTick, dragon.zo, dragon.getZ());
 
         float scale = IafCompat.dragon(dragon).iaf$getRenderSize() / 3.0F;
-        float bodyYaw = Mth.rotLerp(partialTick, dragon.yBodyRotO, dragon.yBodyRot);
-        float dragonPitch = Mth.lerp(partialTick, IafCompat.dragon(dragon).iaf$getPrevDragonPitch(), IafCompat.dragon(dragon).iaf$getDragonPitch());
-        float yawRad = bodyYaw * Mth.DEG_TO_RAD;
-        float pitchRad = dragonPitch * Mth.DEG_TO_RAD;
-
-        double f0x = -Mth.sin(yawRad);
-        double f0z = Mth.cos(yawRad);
-        double sinP = Mth.sin(pitchRad);
-        double cosP = Mth.cos(pitchRad);
-
-        double spinePivotUp = SPINE_PIVOT_UP * scale;
-        return new Vec3(
-                dragonX + f0x * sinP * spinePivotUp,
-                dragonY + cosP * spinePivotUp,
-                dragonZ + f0z * sinP * spinePivotUp
-        );
+        Vector3f pivot = computeSpinePivotOffset(dragon, partialTick).mul(scale);
+        return new Vec3(dragonX + pivot.x(), dragonY + pivot.y(), dragonZ + pivot.z());
     }
 
     public static Vec3 computeSeatWorldPosition(TamableAnimal dragon, int seatIndex, float partialTick) {
@@ -182,6 +216,57 @@ public final class DragonMath {
 
     public static float smoothstep(float edge0, float edge1, float x) {
         return smoothstep((x - edge0) / (edge1 - edge0));
+    }
+
+    public static float easeOutCubic(float t) {
+        float inv = 1.0F - Mth.clamp(t, 0.0F, 1.0F);
+        return 1.0F - inv * inv * inv;
+    }
+
+    public static float easeOutBack(float t) {
+        float c1 = 1.45F;
+        float c3 = c1 + 1.0F;
+        float x = Mth.clamp(t, 0.0F, 1.0F) - 1.0F;
+        return 1.0F + c3 * x * x * x + c1 * x * x;
+    }
+
+    public static float spellScale(float age, int duration) {
+        float enter = Math.min(4.0F, duration * 0.45F);
+        float exit = Math.min(5.0F, duration * 0.55F);
+        return easeOutBack(age / enter) * smoothstep((duration - age) / exit);
+    }
+
+    public static float approach(float current, float target, float rate) {
+        float next = Mth.lerp(rate, current, target);
+        if (target == 0.0F && Math.abs(next) < 0.004F) {
+            return 0.0F;
+        }
+        return next;
+    }
+
+    public static float wrapRadians(float rad) {
+        return (float) Math.atan2(Mth.sin(rad), Mth.cos(rad));
+    }
+
+    public static double wrapRadians(double angle) {
+        while (angle > Math.PI) angle -= Math.PI * 2.0D;
+        while (angle < -Math.PI) angle += Math.PI * 2.0D;
+        return angle;
+    }
+
+    public static float lerpAngleRad(float from, float to, float t) {
+        return from + wrapRadians(to - from) * t;
+    }
+
+    public static float hashSigned(int seed, int salt) {
+        int h = seed * 374761393 + salt * 668265263;
+        h = (h ^ (h >>> 13)) * 1274126177;
+        h ^= (h >>> 16);
+        return ((h & 0xFFFF) / 32767.5F) - 1.0F;
+    }
+
+    public static float hash01(int seed, int salt) {
+        return hashSigned(seed, salt) * 0.5F + 0.5F;
     }
 
     // IaF prevAnimationProgresses indices: 0 = sitProgress, 2 = hoverProgress, 3 = flyProgress.

@@ -28,6 +28,7 @@ public final class ModParticleProviders {
         event.registerSpriteSet(ModParticles.DRAGON_FIRE_SPARK.get(), DragonFireSparkParticle.Provider::new);
         event.registerSpriteSet(ModParticles.DRAGON_FIRE_FLARE.get(), DragonFireFlareParticle.Provider::new);
         event.registerSpriteSet(ModParticles.DRAGON_ICE_MIST.get(), DragonIceMistParticle.Provider::new);
+        event.registerSpriteSet(ModParticles.DRAGON_ICE_SPARK.get(), DragonIceSparkParticle.Provider::new);
         event.registerSpriteSet(ModParticles.PIXIE_DUST.get(), PixieDustParticle.Provider::new);
     }
 
@@ -97,6 +98,19 @@ public final class ModParticleProviders {
     ) {
         nextScale = scale;
         level.addParticle(ModParticles.DRAGON_ICE_MIST.get(), true, x, y, z, vx, vy, vz);
+        nextScale = 1.0F;
+        nextAlpha = 1.0F;
+        nextMaxLifetime = 0;
+    }
+
+    public static void spawnIceSpark(
+            ClientLevel level,
+            double x, double y, double z,
+            double vx, double vy, double vz,
+            float scale
+    ) {
+        nextScale = scale;
+        level.addParticle(ModParticles.DRAGON_ICE_SPARK.get(), true, x, y, z, vx, vy, vz);
         nextScale = 1.0F;
         nextAlpha = 1.0F;
         nextMaxLifetime = 0;

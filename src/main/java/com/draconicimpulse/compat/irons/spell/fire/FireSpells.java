@@ -12,9 +12,17 @@ import com.draconicimpulse.compat.irons.spell.SpellVfx;
 import com.draconicimpulse.entity.DragonMagicBeamEntity;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
 import com.draconicimpulse.entity.DragonSpellOrigin;
+import com.draconicimpulse.network.S2CSpellAreaPacket.Shape;
 import com.draconicimpulse.particle.ModParticles;
 
 import io.redspace.ironsspellbooks.util.ParticleHelper;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,11 +44,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
-import javax.annotation.Nullable;
 
 public final class FireSpells {
     private FireSpells() {
@@ -105,7 +108,7 @@ public final class FireSpells {
             double knockback
     ) {
         DamageSource source = fireDamage(level, SpellEffects.resolveDragon(level, dragonId), SpellEffects.resolveOwner(level, ownerId));
-        SpellEffects.dealAoE(level, dragonId, ownerId, center, radius, damage, 0.35D, knockback, 0.85D, source,
+        SpellEffects.dealAoE(level, DragonElement.FIRE, dragonId, ownerId, center, radius, damage, 0.35D, knockback, 0.85D, source,
                 fireSeconds > 0 ? target -> target.setSecondsOnFire(fireSeconds) : null);
     }
 
@@ -199,9 +202,7 @@ public final class FireSpells {
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 2.2F, 0.75F);
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.LAVA_EXTINGUISH, SoundSource.HOSTILE, 1.4F, 0.65F);
 
-            SpellVfx.fireImpact(level, impact, blastRadius, scale, true);
-
-            AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) (blastRadius * 0.92D), 14, true);
+            AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) blastRadius, 14, true);
 
             add(new MoltenPool(level, dragonId, ownerId, impact, blastRadius * 0.85D, damage * 0.25F, 100).withGriefing(allowGriefing));
         }
@@ -239,7 +240,7 @@ public final class FireSpells {
             if (age % 25 == 0) {
                 AbstractPrimitiveDragonSpell.spawnExpandingRing(
                         level, center.add(0.0D, 0.14D, 0.0D), DragonMagicCircleEntity.ELEMENT_FIRE,
-                        (float) (radius * 1.05D), 14, -1
+                        (float) radius, 14, -1
                 );
             }
             if (age % 5 == 0) {
@@ -454,8 +455,7 @@ public final class FireSpells {
             double splashRadius = 2.6D + 0.85D * scale;
             dealAoE(level, dragonId, ownerId, impact, splashRadius, damage, 4 + spellLevel, 0.45D);
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 1.5F, 0.8F);
-            AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) (splashRadius * 0.90D), 11, false);
-            SpellVfx.fireImpact(level, impact, splashRadius, scale, false);
+            AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) splashRadius, 11, false);
         }
     }
 
@@ -508,6 +508,7 @@ public final class FireSpells {
                 }
             }
 
+            SpellVfx.area(level, DragonElement.FIRE, Shape.SEGMENT, pos, next, lanceRadius, 0.0D, List.of());
             DamageSource source = fireDamage(level, dragon(), owner());
             AABB sweep = new AABB(pos, next).inflate(lanceRadius + 0.5D);
             double lanceRadiusSq = lanceRadius * lanceRadius;
@@ -523,7 +524,6 @@ public final class FireSpells {
                 target.push(dir.x * 0.8D, 0.25D, dir.z * 0.8D);
                 target.hurtMarked = true;
                 Vec3 tc = target.getBoundingBox().getCenter();
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, tc.x, tc.y, tc.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.FIERY_SPARKS, tc.x, tc.y, tc.z, 10, 0.55D, 0.55D, 0.55D, 0.18D);
                 AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.FIRE, tc.x, tc.y, tc.z, 8, 0.5D, 0.5D, 0.5D, 0.14D);
             }
@@ -552,10 +552,7 @@ public final class FireSpells {
             }
 
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 2.8F, 0.65F);
-            AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) (blastRadius * 0.95D), 15, false);
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(level, impact, DragonMagicCircleEntity.ELEMENT_FIRE, (float) (blastRadius * 1.15D), 14, -1);
-            AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, impact.x, impact.y, impact.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-            SpellVfx.fireImpact(level, impact, blastRadius, scale, true);
+            AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) blastRadius, 15, false);
         }
     }
 
@@ -589,20 +586,19 @@ public final class FireSpells {
             if (age % 2 == 0) {
                 int layers = 5;
                 double spinOffset = age * 0.42D;
+                RandomSource rand = level.random;
                 for (int i = 0; i < layers; i++) {
-                    double frac = (double) i / layers;
+                    double frac = (i + rand.nextDouble() * 0.55D) / layers;
                     double y = baseCenter.y + frac * height;
-                    double ringR = radius * (0.40D + 0.68D * frac);
-                    for (int arm = 0; arm < 2; arm++) {
-                        double angle = spinOffset + frac * 4.5D + arm * Math.PI;
-                        double px = baseCenter.x + Math.cos(angle) * ringR;
-                        double pz = baseCenter.z + Math.sin(angle) * ringR;
-                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (i & 1) == 0 ? ParticleHelper.FIRE : ParticleHelper.EMBERS, px, y, pz, 2, 0.20D, 0.20D, 0.20D, 0.05D);
-                    }
+                    double ringR = radius * (0.35D + 0.65D * frac) * (0.82D + rand.nextDouble() * 0.36D);
+                    double angle = spinOffset + frac * 4.2D + (rand.nextDouble() - 0.5D) * 0.9D + i * 2.1D;
+                    double px = baseCenter.x + Math.cos(angle) * ringR;
+                    double pz = baseCenter.z + Math.sin(angle) * ringR;
+                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (i & 1) == 0 ? ParticleTypes.FLAME : ParticleHelper.EMBERS, px, y, pz, 2, 0.26D, 0.24D, 0.26D, 0.05D);
                 }
             }
             if (age % 4 == 0) {
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.FIERY_SPARKS, baseCenter.x, baseCenter.y + height * 0.55D, baseCenter.z, 6, radius * 0.45D, height * 0.30D, radius * 0.45D, 0.08D);
+                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.LARGE_SMOKE, baseCenter.x, baseCenter.y + height * 0.58D, baseCenter.z, 3, radius * 0.48D, height * 0.28D, radius * 0.48D, 0.04D);
                 AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.LAVA, baseCenter.x, baseCenter.y + 1.0D, baseCenter.z, 3, radius * 0.35D, 0.8D, radius * 0.35D, 0.08D);
             }
             if (age % 18 == 0) {
@@ -616,6 +612,9 @@ public final class FireSpells {
             );
             boolean doPull = (age % 4 == 0);
             boolean doDamage = (age % 10 == 0);
+            if (doDamage) {
+                SpellVfx.impact(level, DragonElement.FIRE, baseCenter, radius);
+            }
             if (doPull || doDamage) {
                 DamageSource source = fireDamage(level, dragon(), owner());
 
@@ -729,6 +728,9 @@ public final class FireSpells {
 
             boolean doPull = (age % 4 == 0);
             boolean doDamage = (age % 10 == 0);
+            if (doDamage) {
+                SpellVfx.impact(level, DragonElement.FIRE, pos, radius);
+            }
             if (doPull || doDamage) {
                 double pullRadius = radius * 1.25D;
                 AABB box = new AABB(
@@ -849,9 +851,7 @@ public final class FireSpells {
             SoundSource src = ownerId != null ? SoundSource.PLAYERS : SoundSource.HOSTILE;
             level.playSound(null, lastPos.x, lastPos.y, lastPos.z, SoundEvents.GENERIC_EXPLODE, src, 2.2F, 0.82F);
             level.playSound(null, lastPos.x, lastPos.y, lastPos.z, SoundEvents.FIRECHARGE_USE, src, 1.8F, 0.72F);
-            AbstractPrimitiveDragonSpell.spawnSphereDome(level, lastPos, DragonWaveEntity.ELEMENT_FIRE, (float) (blastRadius * 0.92D), 13, false);
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(level, lastPos, DragonMagicCircleEntity.ELEMENT_FIRE, (float) (blastRadius * 1.10D), 12, -1);
-            SpellVfx.fireImpact(level, lastPos, blastRadius, scale, true);
+            AbstractPrimitiveDragonSpell.spawnSphereDome(level, lastPos, DragonWaveEntity.ELEMENT_FIRE, (float) blastRadius, 13, false);
         }
     }
 
@@ -968,8 +968,7 @@ public final class FireSpells {
                 scatterFire(level, dragonId, impact, splashRadius * 0.6D, 4);
             }
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.8F, 0.75F + level.random.nextFloat() * 0.2F);
-            AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) (splashRadius * 0.85D), 12, true);
-            SpellVfx.fireImpact(level, impact, splashRadius, scale, false);
+            AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_FIRE, (float) splashRadius, 12, true);
         }
     }
 
@@ -1109,36 +1108,25 @@ public final class FireSpells {
                 target.hurtMarked = true;
             }
 
-            RandomSource rand = level.random;
-            for (int i = 0; i < 18; i++) {
-                Vec3 dir = randomUnitVec(rand);
-                double spd = 0.34D + rand.nextDouble() * 0.30D;
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(
-                        level, ModParticles.DRAGON_FIRE_FLARE.get(),
-                        center.x + dir.x * 0.4D, center.y + dir.y * 0.4D, center.z + dir.z * 0.4D,
-                        0, dir.x * spd, dir.y * spd + 0.08D, dir.z * spd, 1.0D
-                );
-            }
-            for (int i = 0; i < 22; i++) {
-                Vec3 dir = randomUnitVec(rand);
-                double spd = 0.45D + rand.nextDouble() * 0.42D;
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(
-                        level, ModParticles.DRAGON_FIRE_SPARK.get(),
-                        center.x + dir.x * 0.3D, center.y + dir.y * 0.3D, center.z + dir.z * 0.3D,
-                        0, dir.x * spd, dir.y * spd + 0.12D, dir.z * spd, 1.0D
-                );
-            }
+            double burstSpread = 0.55D + blastRadius * 0.16D;
+            AbstractPrimitiveDragonSpell.sendDraconicParticles(
+                    level, ModParticles.DRAGON_FIRE_FLARE.get(),
+                    center.x, center.y + 0.35D, center.z,
+                    8, burstSpread, burstSpread * 0.8D, burstSpread, 0.32D
+            );
+            AbstractPrimitiveDragonSpell.sendDraconicParticles(
+                    level, ModParticles.DRAGON_FIRE_SPARK.get(),
+                    center.x, center.y + 0.30D, center.z,
+                    14, burstSpread * 0.9D, burstSpread * 0.7D, burstSpread * 0.9D, 0.42D
+            );
+            AbstractPrimitiveDragonSpell.sendDraconicParticles(
+                    level, ParticleTypes.LARGE_SMOKE,
+                    center.x, center.y + 0.60D, center.z,
+                    10, burstSpread * 1.1D, burstSpread * 0.6D, burstSpread * 1.1D, 0.10D
+            );
 
-            AbstractPrimitiveDragonSpell.spawnSphereDome(level, center, DragonWaveEntity.ELEMENT_FIRE, (float) (blastRadius * 1.05D), 16, false);
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(level, center, DragonMagicCircleEntity.ELEMENT_FIRE, (float) (blastRadius * 1.25D), 14, -1);
-            SpellVfx.fireImpact(level, center, blastRadius, scale, true);
-        }
-
-        private static Vec3 randomUnitVec(RandomSource rand) {
-            double theta = rand.nextDouble() * Mth.TWO_PI;
-            double z = rand.nextDouble() * 2.0D - 1.0D;
-            double r = Math.sqrt(Math.max(0.0D, 1.0D - z * z));
-            return new Vec3(r * Math.cos(theta), z, r * Math.sin(theta));
+            AbstractPrimitiveDragonSpell.spawnSphereDome(level, center, DragonWaveEntity.ELEMENT_FIRE, (float) blastRadius, 16, false);
+            SpellVfx.impact(level, DragonElement.FIRE, center, blastRadius);
         }
     }
 
@@ -1172,7 +1160,7 @@ public final class FireSpells {
 
             if (age <= warmupTicks) {
                 if (age == 1) {
-                    AbstractPrimitiveDragonSpell.spawnGroundSeal(level, baseCenter, DragonMagicCircleEntity.ELEMENT_FIRE, (float) (radius * 1.25D), duration + 6, -1);
+                    AbstractPrimitiveDragonSpell.spawnGroundSeal(level, baseCenter, DragonMagicCircleEntity.ELEMENT_FIRE, (float) radius, duration + 6, -1);
                 }
                 if (age % 2 == 0) {
                     AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.LAVA, baseCenter.x, baseCenter.y + 0.25D, baseCenter.z, 6, radius * 0.55D, 0.2D, radius * 0.55D, 0.08D);
@@ -1192,18 +1180,17 @@ public final class FireSpells {
                             (float) (radius * 0.96D), (float) (radius * 0.72D), (float) Math.min(18.0D, height * 0.42D),
                             pillarDur, -1, 0.0F
                     );
-                    AbstractPrimitiveDragonSpell.spawnSphereDome(level, baseCenter, DragonWaveEntity.ELEMENT_FIRE, (float) (radius * 1.45D), 18, true);
+                    SpellVfx.impact(level, DragonElement.FIRE, baseCenter, radius);
                     level.playSound(null, baseCenter.x, baseCenter.y + 2.0D, baseCenter.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 4.0F, 0.45F);
                     level.playSound(null, baseCenter.x, baseCenter.y + 4.0D, baseCenter.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 3.2F, 0.55F);
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.EXPLOSION_EMITTER, baseCenter.x, baseCenter.y + 1.0D, baseCenter.z, 3, radius * 0.35D, 1.0D, radius * 0.35D, 0.0D);
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, baseCenter.x, baseCenter.y + 2.0D, baseCenter.z, 2, 0.5D, 0.5D, 0.5D, 0.0D);
+                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.LARGE_SMOKE, baseCenter.x, baseCenter.y + 1.5D, baseCenter.z, 10, radius * 0.55D, 1.2D, radius * 0.55D, 0.09D);
                     if (allowGriefing) {
                         scatterFire(level, dragonId, baseCenter, radius, (int) (14 + 5 * scale));
                     }
 
                     DamageSource source = fireDamage(level, dragon(), owner());
                     SpellEffects.dealSegmentDamage(
-                            level, dragonId, ownerId, null, baseCenter, pillarTop, radius, tickDamage * 1.45F, source, new HashSet<>(),
+                            level, DragonElement.FIRE, dragonId, ownerId, null, baseCenter, pillarTop, radius, tickDamage * 1.45F, source, new HashSet<>(),
                             target -> {
                                 target.setSecondsOnFire(12 + spellLevel);
                                 target.push(0.0D, 0.58D, 0.0D);
@@ -1215,25 +1202,24 @@ public final class FireSpells {
             }
 
             if (age % 2 == 0) {
+                RandomSource rand = level.random;
                 double spin = age * 0.36D;
-                int verticalSteps = 8;
+                int verticalSteps = 4;
                 for (int step = 0; step < verticalSteps; step++) {
-                    double y = baseCenter.y + (height * step) / verticalSteps;
-                    if (step % 2 == 0) {
-                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.FIERY_SPARKS, baseCenter.x, y, baseCenter.z, 2, radius * 0.24D, 0.9D, radius * 0.24D, 0.06D);
-                    }
-                    for (int arm = 0; arm < 2; arm++) {
-                        double angle = spin + step * 0.55D + arm * Math.PI;
-                        double px = baseCenter.x + Math.cos(angle) * (radius * 0.88D);
-                        double pz = baseCenter.z + Math.sin(angle) * (radius * 0.88D);
-                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (step & 1) == 0 ? ParticleHelper.FIRE : ParticleHelper.EMBERS, px, y, pz, 2, 0.30D, 0.7D, 0.30D, 0.06D);
-                    }
+                    double frac = (step + rand.nextDouble() * 0.6D) / verticalSteps;
+                    double y = baseCenter.y + height * frac;
+                    double angle = spin + step * 1.45D + (rand.nextDouble() - 0.5D) * 0.8D;
+                    double r = radius * (0.62D + rand.nextDouble() * 0.38D);
+                    double px = baseCenter.x + Math.cos(angle) * r;
+                    double pz = baseCenter.z + Math.sin(angle) * r;
+                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (step & 1) == 0 ? ParticleTypes.FLAME : ParticleHelper.EMBERS, px, y, pz, 3, 0.35D, 0.8D, 0.35D, 0.07D);
                 }
             }
 
             if (age % 4 == 0) {
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.LAVA, baseCenter.x, baseCenter.y + 0.8D, baseCenter.z, 8, radius * 0.55D, 1.0D, radius * 0.55D, 0.22D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.EMBERS, baseCenter.x, baseCenter.y + 1.6D, baseCenter.z, 8, radius * 0.8D, 1.4D, radius * 0.8D, 0.12D);
+                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.LAVA, baseCenter.x, baseCenter.y + 0.8D, baseCenter.z, 7, radius * 0.55D, 1.0D, radius * 0.55D, 0.22D);
+                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.LARGE_SMOKE, baseCenter.x, baseCenter.y + height * 0.55D, baseCenter.z, 5, radius * 0.60D, height * 0.28D, radius * 0.60D, 0.06D);
+                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.EMBERS, baseCenter.x, baseCenter.y + 1.6D, baseCenter.z, 6, radius * 0.75D, 1.4D, radius * 0.75D, 0.12D);
             }
             if (age % 16 == 0) {
                 level.playSound(null, baseCenter.x, baseCenter.y + 3.0D, baseCenter.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 2.4F, 0.5F + level.random.nextFloat() * 0.15F);
@@ -1245,17 +1231,15 @@ public final class FireSpells {
                 double collapseRadius = radius * 1.85D;
                 Set<UUID> collapseHits = new HashSet<>();
                 SpellEffects.dealSegmentDamage(
-                        level, dragonId, ownerId, null, baseCenter, pillarTop, collapseRadius, tickDamage * 2.1F, source, collapseHits,
+                        level, DragonElement.FIRE, dragonId, ownerId, null, baseCenter, pillarTop, collapseRadius, tickDamage * 2.1F, source, collapseHits,
                         target -> {
                             target.setSecondsOnFire(14 + spellLevel);
                             SpellEffects.pushAway(target, baseCenter, 1.85D + 0.30D * scale, 1.35D);
                         }
                 );
-                AbstractPrimitiveDragonSpell.spawnSphereDome(level, baseCenter, DragonWaveEntity.ELEMENT_FIRE, (float) (collapseRadius * 1.15D), 20, false);
-                AbstractPrimitiveDragonSpell.spawnExpandingRing(level, baseCenter, DragonMagicCircleEntity.ELEMENT_FIRE, (float) (collapseRadius * 1.30D), 18, -1);
+                SpellVfx.impact(level, DragonElement.FIRE, baseCenter, collapseRadius);
                 level.playSound(null, baseCenter.x, baseCenter.y + 4.0D, baseCenter.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 4.4F, 0.40F);
                 level.playSound(null, baseCenter.x, baseCenter.y + 4.0D, baseCenter.z, SoundEvents.DRAGON_FIREBALL_EXPLODE, SoundSource.PLAYERS, 3.8F, 0.52F);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.EXPLOSION_EMITTER, baseCenter.x, baseCenter.y + 2.0D, baseCenter.z, 4, radius * 0.6D, 2.5D, radius * 0.6D, 0.0D);
                 return true;
             }
 
@@ -1277,9 +1261,10 @@ public final class FireSpells {
             }
 
             if (age % 8 == 0 && age < duration - 2) {
+                SpellVfx.impact(level, DragonElement.FIRE, baseCenter, radius);
                 DamageSource source = fireDamage(level, dragon(), owner());
                 SpellEffects.dealSegmentDamage(
-                        level, dragonId, ownerId, null, baseCenter, pillarTop, radius, tickDamage, source, new HashSet<>(),
+                        level, DragonElement.FIRE, dragonId, ownerId, null, baseCenter, pillarTop, radius, tickDamage, source, new HashSet<>(),
                         target -> target.setSecondsOnFire(10 + spellLevel)
                 );
             }

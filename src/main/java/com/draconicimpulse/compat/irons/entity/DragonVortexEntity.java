@@ -2,10 +2,11 @@ package com.draconicimpulse.compat.irons.entity;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.DragonMath;
+import com.draconicimpulse.entity.DragonSpellEntity;
+
+import javax.annotation.Nullable;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -16,15 +17,8 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
-import javax.annotation.Nullable;
-
-public class DragonVortexEntity extends Entity {
-    public static final int ELEMENT_FIRE = 0;
-    public static final int ELEMENT_ICE = 1;
-    public static final int ELEMENT_LIGHTNING = 2;
-
+public class DragonVortexEntity extends DragonSpellEntity {
     public static final int STYLE_FLAME_VORTEX = 0;
     public static final int STYLE_BLIZZARD_WING = 1;
     public static final int STYLE_THERMAL_UPDRAFT = 2;
@@ -54,9 +48,6 @@ public class DragonVortexEntity extends Entity {
 
     public DragonVortexEntity(EntityType<? extends DragonVortexEntity> type, Level level) {
         super(type, level);
-        this.noPhysics = true;
-        this.setNoGravity(true);
-        this.noCulling = true;
     }
 
     public static DragonVortexEntity create(
@@ -99,6 +90,7 @@ public class DragonVortexEntity extends Entity {
         this.entityData.define(DATA_Y_OFFSET, 0.0F);
     }
 
+    @Override
     public int getElement() {
         return this.entityData.get(DATA_ELEMENT);
     }
@@ -139,6 +131,7 @@ public class DragonVortexEntity extends Entity {
         this.entityData.set(DATA_HEIGHT, Math.max(1.0F, height));
     }
 
+    @Override
     public int getDuration() {
         return this.entityData.get(DATA_DURATION);
     }
@@ -173,9 +166,6 @@ public class DragonVortexEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        this.xo = this.getX();
-        this.yo = this.getY();
-        this.zo = this.getZ();
 
         if (this.level().isClientSide && this.lerpSteps > 0) {
             double nx = this.getX() + (this.lerpX - this.getX()) / (double) this.lerpSteps;
@@ -196,9 +186,7 @@ public class DragonVortexEntity extends Entity {
             }
         }
 
-        if (!this.level().isClientSide && this.tickCount >= getDuration()) {
-            this.discard();
-        }
+        finishTick(getStyle() == STYLE_FLAME_CYCLONE);
     }
 
     @Override
@@ -288,10 +276,5 @@ public class DragonVortexEntity extends Entity {
         tag.putInt("FollowDragonId", getFollowDragonId());
         tag.putFloat("YOffset", getYOffset());
         tag.putInt("Age", this.tickCount);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

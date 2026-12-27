@@ -17,6 +17,8 @@ public interface DragonFlightOrientationAccess {
 
     void draconicimpulse$getRawFlightOrientation(Quaternionf out);
 
+    void draconicimpulse$setSyncedFlightOrientation(Quaternionf orientation);
+
     Vec3 draconicimpulse$getFlightForward(float partialTick);
 
     Vec3 draconicimpulse$getFlightUp(float partialTick);

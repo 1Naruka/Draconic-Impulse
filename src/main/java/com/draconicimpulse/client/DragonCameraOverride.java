@@ -1,6 +1,7 @@
 package com.draconicimpulse.client;
 
 import com.draconicimpulse.DraconicImpulse;
+import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.entity.DragonFlightOrientationAccess;
@@ -31,10 +32,13 @@ public final class DragonCameraOverride {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void applyThirdPersonDragonCamera(ViewportEvent.ComputeCameraAngles event) {
-        Minecraft mc = Minecraft.getInstance();
         Camera camera = event.getCamera();
+        if (!(camera instanceof DragonCameraAccess camQuatAccess)) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
         CameraType cameraType = mc.options.getCameraType();
-        if (cameraType.isFirstPerson() || mc.player == null || camera.getEntity() != mc.player
+        if (!camera.isDetached() || mc.player == null || camera.getEntity() != mc.player
                 || !mc.player.isAlive() || mc.player.isDeadOrDying()) {
             return;
         }
@@ -44,28 +48,38 @@ public final class DragonCameraOverride {
                 || !DragonSeats.isPlayerSeatPassenger(dragon, mc.player)) {
             return;
         }
+        if (ShoulderSurfingCompat.isActive()) {
+            double extra = DraconicImpulseConfig.getDragonCameraDistance();
+            if (extra > 0.0D) {
+                CameraAccessor camAccess = (CameraAccessor) camera;
+                camAccess.draconicimpulse$move(-camAccess.draconicimpulse$getMaxZoom(extra), 0.0D, 0.0D);
+            }
+            return;
+        }
 
         float partialTick = mc.getPartialTick();
         boolean frontView = cameraType == CameraType.THIRD_PERSON_FRONT;
-        CameraAccessor camAccess = (CameraAccessor) camera;
-        IafDragon dragonData = IafCompat.dragon(dragon);
-
-        // Reuse quaternion set by CameraMixin; only compute here if bypassed.
-        if (camera instanceof DragonCameraAccess camQuatAccess && !camQuatAccess.draconicimpulse$isUsingQuaternionCamera()) {
-            DragonCameraDynamics.alignOnPerspectiveSwitch(dragon, mc.player, false);
-            Quaternionf camQuat = new Quaternionf();
-            DragonCameraDynamics.computeDragonCameraOrientation(
-                    dragon,
-                    mc.player,
-                    false,
-                    frontView,
-                    partialTick,
-                    camQuat
-            );
-            camQuatAccess.draconicimpulse$applyQuaternion(camQuat);
-            camQuatAccess.draconicimpulse$setUsingQuaternionCamera(true);
+        if (camQuatAccess.draconicimpulse$isUsingQuaternionCamera()) {
+            Vec3 expectedPos = camQuatAccess.draconicimpulse$getExpectedDragonCameraPos();
+            if (expectedPos == null || camera.getPosition().distanceToSqr(expectedPos) > 1.0E-6D) {
+                positionThirdPersonCamera(camera, dragon, frontView, partialTick);
+            }
+            return;
         }
 
+        DragonCameraDynamics.alignOnPerspectiveSwitch(dragon, mc.player, false);
+        Quaternionf camQuat = new Quaternionf();
+        DragonCameraDynamics.computeDragonCameraOrientation(dragon, mc.player, false, frontView, partialTick, camQuat);
+        camQuatAccess.draconicimpulse$applyQuaternion(camQuat);
+        camQuatAccess.draconicimpulse$setUsingQuaternionCamera(true);
+        positionThirdPersonCamera(camera, dragon, frontView, partialTick);
+        DragonCameraDynamics.applyMountedShake(camQuatAccess, camQuat, dragon, false, partialTick);
+    }
+
+    public static void positionThirdPersonCamera(Camera camera, TamableAnimal dragon, boolean frontView, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        CameraAccessor camAccess = (CameraAccessor) camera;
+        IafDragon dragonData = IafCompat.dragon(dragon);
         float scale = dragonData.iaf$getRenderSize() / 3.0F;
         Vec3 spinePivot = DragonMath.computeSpinePivotPos(dragon, partialTick);
 
@@ -119,25 +133,23 @@ public final class DragonCameraOverride {
         }
 
         double minDistance = frontView ? (3.6D + scale * 1.45D) : (2.4D + scale * 0.55D);
-        double targetDistance = Math.max(minDistance, baseDistance + springDist);
-
-        // Raycast from anchorPos with vanilla Camera.getMaxZoom first so wall collision and zoom hooks stay intact.
+        double targetDistance = Math.max(minDistance, baseDistance + springDist)
+                + DraconicImpulseConfig.getDragonCameraDistance();
+        if (Math.abs(springLat) > 1.0E-4D || Math.abs(springVert) > 1.0E-4D) {
+            Vector3f camUp = camera.getUpVector();
+            Vector3f camLeft = camera.getLeftVector();
+            Vec3 offsetPos = anchorPos.add(
+                    camUp.x() * springVert + camLeft.x() * springLat,
+                    camUp.y() * springVert + camLeft.y() * springLat,
+                    camUp.z() * springVert + camLeft.z() * springLat
+            );
+            anchorPos = DragonCameraDynamics.clipCameraPosition(
+                    camAccess.draconicimpulse$getLevel(), mc.player, anchorPos, offsetPos);
+        }
         camAccess.draconicimpulse$setPosition(anchorPos.x, anchorPos.y, anchorPos.z);
-        double clippedDistance = camAccess.draconicimpulse$getMaxZoom(targetDistance);
-
-        Vector3f camFwd = camera.getLookVector();
-        Vector3f camUp = camera.getUpVector();
-        Vector3f camLeft = camera.getLeftVector();
-
-        Vec3 desiredPos = anchorPos.add(
-                -camFwd.x() * clippedDistance + camUp.x() * springVert + camLeft.x() * springLat,
-                -camFwd.y() * clippedDistance + camUp.y() * springVert + camLeft.y() * springLat,
-                -camFwd.z() * clippedDistance + camUp.z() * springVert + camLeft.z() * springLat
-        );
-
-        Vec3 safePos = (Math.abs(springVert) > 1.0E-4D || Math.abs(springLat) > 1.0E-4D)
-                ? DragonCameraDynamics.clipCameraPosition(camAccess.draconicimpulse$getLevel(), mc.player, anchorPos, desiredPos)
-                : desiredPos;
-        camAccess.draconicimpulse$setPosition(safePos.x, safePos.y, safePos.z);
+        camAccess.draconicimpulse$move(-camAccess.draconicimpulse$getMaxZoom(targetDistance), 0.0D, 0.0D);
+        if (camera instanceof DragonCameraAccess camQuatAccess) {
+            camQuatAccess.draconicimpulse$setExpectedDragonCameraPos(camera.getPosition());
+        }
     }
 }

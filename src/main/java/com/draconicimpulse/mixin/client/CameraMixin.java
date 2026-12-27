@@ -3,6 +3,8 @@ package com.draconicimpulse.mixin.client;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.client.DragonCameraAccess;
 import com.draconicimpulse.client.DragonCameraDynamics;
+import com.draconicimpulse.client.DragonCameraOverride;
+import com.draconicimpulse.client.ShoulderSurfingCompat;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonSeats;
@@ -24,9 +26,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
 
-@Mixin(Camera.class)
+@Mixin(value = Camera.class, priority = 900)
 public abstract class CameraMixin implements DragonCameraAccess {
     @Shadow
     @Final
@@ -49,6 +52,9 @@ public abstract class CameraMixin implements DragonCameraAccess {
 
     @Unique
     private boolean draconicimpulse$usingQuaternionCamera = false;
+
+    @Unique
+    private Vec3 draconicimpulse$expectedDragonCameraPos = null;
 
     @Override
     public void draconicimpulse$applyQuaternion(Quaternionf quat) {
@@ -74,6 +80,16 @@ public abstract class CameraMixin implements DragonCameraAccess {
         this.draconicimpulse$usingQuaternionCamera = active;
     }
 
+    @Override
+    public Vec3 draconicimpulse$getExpectedDragonCameraPos() {
+        return this.draconicimpulse$expectedDragonCameraPos;
+    }
+
+    @Override
+    public void draconicimpulse$setExpectedDragonCameraPos(Vec3 pos) {
+        this.draconicimpulse$expectedDragonCameraPos = pos;
+    }
+
     @Inject(
             method = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V",
             at = @At("TAIL")
@@ -87,6 +103,7 @@ public abstract class CameraMixin implements DragonCameraAccess {
             CallbackInfo ci
     ) {
         this.draconicimpulse$usingQuaternionCamera = false;
+        this.draconicimpulse$expectedDragonCameraPos = null;
 
         if (entity == null || !entity.isAlive() || (entity instanceof LivingEntity living && living.isDeadOrDying())) {
             return;
@@ -95,11 +112,11 @@ public abstract class CameraMixin implements DragonCameraAccess {
         if (entity != mc.player) {
             return;
         }
+        Camera camera = (Camera) (Object) this;
         if (!(IafCompat.asDragonObj(entity.getVehicle()) instanceof TamableAnimal dragon)
                 || IafCompat.dragon(dragon).iaf$isModelDead()
                 || !DragonSeats.isPlayerSeatPassenger(dragon, entity)) {
-            if (detached
-                    && DraconicImpulseConfig.isLightMountFlightEffectsEnabled()
+            if (detached && DraconicImpulseConfig.isLightMountFlightEffectsEnabled()
                     && LightMounts.isControlledLightMount(entity.getVehicle())) {
                 float safePt = mc.getPartialTick();
                 double distOff = DragonCameraDynamics.getInterpolatedLightDistanceOffset(safePt);
@@ -109,7 +126,7 @@ public abstract class CameraMixin implements DragonCameraAccess {
                     latOff = -latOff * 0.35D;
                 }
                 if (Math.abs(distOff) > 1.0E-4D || Math.abs(latOff) > 1.0E-4D || Math.abs(vertOff) > 1.0E-4D) {
-                    Vec3 basePos = ((Camera) (Object) this).getPosition();
+                    Vec3 basePos = camera.getPosition();
                     Vec3 desiredPos = basePos.add(
                             -this.forwards.x() * distOff + this.left.x() * latOff + this.up.x() * vertOff,
                             -this.forwards.y() * distOff + this.left.y() * latOff + this.up.y() * vertOff,
@@ -126,6 +143,9 @@ public abstract class CameraMixin implements DragonCameraAccess {
         boolean firstPerson = !detached && mc.options.getCameraType().isFirstPerson();
 
         DragonCameraDynamics.alignOnPerspectiveSwitch(dragon, entity, firstPerson);
+        if (ShoulderSurfingCompat.isActive()) {
+            return;
+        }
 
         Quaternionf camQuat = new Quaternionf();
         DragonCameraDynamics.computeDragonCameraOrientation(
@@ -156,15 +176,20 @@ public abstract class CameraMixin implements DragonCameraAccess {
             );
 
             Vec3 safeAnchor = DragonMath.computeSpinePivotPos(dragon, safePartialTick);
-            Vec3 safePos = DragonCameraDynamics.clipCameraPosition(level, entity, safeAnchor, desiredPos);
-            this.setPosition(safePos.x, safePos.y, safePos.z);
-        } else if (detached && !thirdPersonReverse && DragonSeats.isPlayerSeatPassenger(dragon, entity)) {
-            double backLift = DragonCameraDynamics.getInterpolatedBackLift(safePartialTick);
-            if (backLift > 1.0E-4D) {
-                Vec3 basePos = ((Camera) (Object) this).getPosition();
-                Vec3 safePos = DragonCameraDynamics.clipCameraPosition(level, entity, basePos, basePos.add(0.0D, backLift, 0.0D));
-                this.setPosition(safePos.x, safePos.y, safePos.z);
+            Vec3 safePos = DragonCameraDynamics.clipCameraPosition(
+                    level, entity, safeAnchor, desiredPos, ClipContext.Block.COLLIDER);
+            if (!safePos.equals(desiredPos)) {
+                // Recover height lost against a wall without crossing the ceiling.
+                Vec3 bodyUp = new Vec3(upV);
+                double lostHeight = desiredPos.subtract(safePos).dot(bodyUp);
+                Vec3 raisedPos = safePos.add(bodyUp.scale(lostHeight));
+                safePos = DragonCameraDynamics.clipCameraPosition(
+                        level, entity, safePos, raisedPos, ClipContext.Block.COLLIDER);
             }
+            this.setPosition(safePos.x, safePos.y, safePos.z);
+        } else if (camera.isDetached()) {
+            DragonCameraOverride.positionThirdPersonCamera(camera, dragon, thirdPersonReverse, safePartialTick);
         }
+        DragonCameraDynamics.applyMountedShake(this, camQuat, dragon, firstPerson, safePartialTick);
     }
 }

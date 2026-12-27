@@ -2,13 +2,23 @@ package com.draconicimpulse.compat.irons.spell;
 
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafCompat;
+import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.compat.irons.entity.DragonLanceEntity;
 import com.draconicimpulse.compat.irons.entity.DragonUltimateEntity;
 import com.draconicimpulse.entity.DragonFriendlyFire;
 import com.draconicimpulse.network.ModNetworking;
 import com.draconicimpulse.network.S2CCameraShakePacket;
+import com.draconicimpulse.network.S2CSpellAreaPacket.Shape;
+import com.draconicimpulse.particle.ModParticles;
 
 import io.redspace.ironsspellbooks.util.ParticleHelper;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -39,13 +49,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.PacketDistributor;
-
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
 
 public final class UltimateSpellManager {
     private static final double SHAKE_RANGE = 190.0D;
@@ -209,17 +212,18 @@ public final class UltimateSpellManager {
                 if (age == 20 || age == 44) {
                     level.playSound(null, starPos.x, starPos.y, starPos.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 6.8F, 0.40F + progress * 0.22F);
                 }
-                if (age % 2 == 0) {
-                    double ringR = radius * (0.88D - progress * 0.35D);
-                    for (int i = 0; i < 8; i++) {
+                if (age % 3 == 0) {
+                    double ringR = radius * (0.85D - progress * 0.35D);
+                    for (int i = 0; i < 4; i++) {
                         double a = rand.nextDouble() * Mth.TWO_PI;
-                        double px = center.x + Math.cos(a) * ringR;
-                        double pz = center.z + Math.sin(a) * ringR;
+                        double r = ringR * (0.78D + rand.nextDouble() * 0.36D);
+                        double px = center.x + Math.cos(a) * r;
+                        double pz = center.z + Math.sin(a) * r;
                         double py = center.y + 1.0D + rand.nextDouble() * 18.0D;
-                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (i & 1) == 0 ? ParticleHelper.FIRE : ParticleHelper.EMBERS, px, py, pz, 2, 0.8D, 0.8D, 0.8D, 0.12D);
+                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (i & 1) == 0 ? ParticleTypes.FLAME : ParticleHelper.EMBERS, px, py, pz, 2, 0.9D, 0.9D, 0.9D, 0.12D);
                     }
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.FIERY_SPARKS, starPos.x, starPos.y, starPos.z, 10, 3.8D, 3.8D, 3.8D, 0.16D);
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.FIRE, starPos.x, starPos.y, starPos.z, 8, 3.4D, 3.4D, 3.4D, 0.08D);
+                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ModParticles.DRAGON_FIRE_SPARK.get(), starPos.x, starPos.y, starPos.z, 8, 3.8D, 3.8D, 3.8D, 0.16D);
+                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.LARGE_SMOKE, starPos.x, starPos.y, starPos.z, 6, 3.4D, 3.4D, 3.4D, 0.06D);
                 }
                 return true;
             }
@@ -231,11 +235,7 @@ public final class UltimateSpellManager {
                 level.playSound(null, starPos.x, starPos.y, starPos.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 8.5F, 0.38F);
                 level.playSound(null, starPos.x, starPos.y, starPos.z, SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 7.5F, 0.45F);
 
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, starPos.x, starPos.y, starPos.z, 14, 12.0D, 8.0D, 12.0D, 0.0D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.EXPLOSION_EMITTER, starPos.x, starPos.y, starPos.z, 24, 24.0D, 12.0D, 24.0D, 0.0D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.FIRE, center.x, center.y + 5.0D, center.z, 140, 34.0D, 12.0D, 34.0D, 0.50D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.FIERY_SPARKS, center.x, center.y + 4.0D, center.z, 120, 32.0D, 10.0D, 32.0D, 0.55D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.LAVA, center.x, center.y + 3.0D, center.z, 90, 32.0D, 8.0D, 32.0D, 0.42D);
+                SpellVfx.impact(level, DragonElement.FIRE, center, radius);
 
                 launchTerrainWave(level, dragonId, ownerId, center, DragonUltimateEntity.ELEMENT_FIRE);
 
@@ -261,7 +261,9 @@ public final class UltimateSpellManager {
                 AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.LAVA, center.x, center.y + 5.0D, center.z, 70, 40.0D, 14.0D, 40.0D, 0.30D);
                 if (age == 78) {
                     DamageSource source = buildDamageSource(level, dragonId, ownerId);
-                    for (LivingEntity target : collectTargets(level, dragonId, ownerId, protectedIds, center, radius * 1.05D)) {
+                    double pulseRadius = radius * 1.05D;
+                    SpellVfx.impact(level, DragonElement.FIRE, center, pulseRadius);
+                    for (LivingEntity target : collectTargets(level, dragonId, ownerId, protectedIds, center, pulseRadius)) {
                         target.hurt(source, damage * 0.18F);
                         target.setSecondsOnFire(16);
                     }
@@ -325,10 +327,7 @@ public final class UltimateSpellManager {
                 level.playSound(null, center.x, center.y + 2.0D, center.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 9.0F, 0.36F);
                 level.playSound(null, center.x, center.y + 2.0D, center.z, SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 8.0F, 0.38F);
 
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, center.x, center.y + 3.0D, center.z, 14, 14.0D, 6.0D, 14.0D, 0.0D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.SNOWFLAKE, center.x, center.y + 5.0D, center.z, 160, 38.0D, 10.0D, 38.0D, 0.44D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.SNOW_DUST, center.x, center.y + 4.0D, center.z, 120, 36.0D, 8.0D, 36.0D, 0.42D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.ITEM_SNOWBALL, center.x, center.y + 4.0D, center.z, 100, 36.0D, 8.0D, 36.0D, 0.46D);
+                SpellVfx.impact(level, DragonElement.ICE, center, radius);
 
                 launchTerrainWave(level, dragonId, ownerId, center, DragonUltimateEntity.ELEMENT_ICE);
 
@@ -351,14 +350,21 @@ public final class UltimateSpellManager {
                 return true;
             }
 
-            if (age == 61) {
+            if (age == 60) {
                 eruptSpikeRing(radius * 0.22D, 10, 18.0F, 24.0F, 2.15F, 130);
-            } else if (age == 69) {
+            } else if (age == 62) {
                 eruptSpikeRing(radius * 0.44D, 14, 22.0F, 29.0F, 2.50F, 125);
-            } else if (age == 77) {
+            } else if (age == 64) {
                 eruptSpikeRing(radius * 0.66D, 18, 25.0F, 33.0F, 2.80F, 118);
-            } else if (age == 86) {
+            } else if (age == 66) {
                 eruptSpikeRing(radius * 0.88D, 22, 28.0F, 38.0F, 3.10F, 110);
+            }
+
+            switch (age) {
+                case 61 -> damageSpikeRing(radius * 0.22D);
+                case 69 -> damageSpikeRing(radius * 0.44D);
+                case 77 -> damageSpikeRing(radius * 0.66D);
+                case 86 -> damageSpikeRing(radius * 0.88D);
             }
 
             if (age % 5 == 0 && age <= 190) {
@@ -371,10 +377,6 @@ public final class UltimateSpellManager {
 
         private void eruptSpikeRing(double ringRadius, int count, float minH, float maxH, float baseRad, int spireDuration) {
             RandomSource rand = level.random;
-            sendShake(level, center, 1.05F);
-            level.playSound(null, center.x, center.y + 2.0D, center.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 7.2F, 0.36F + rand.nextFloat() * 0.12F);
-            level.playSound(null, center.x, center.y + 2.0D, center.z, SoundEvents.BASALT_BREAK, SoundSource.PLAYERS, 6.8F, 0.40F);
-
             double phaseOffset = rand.nextDouble() * Mth.TWO_PI;
             for (int i = 0; i < count; i++) {
                 double a = phaseOffset + (Mth.TWO_PI * i) / count + (rand.nextDouble() - 0.5D) * 0.14D;
@@ -393,7 +395,16 @@ public final class UltimateSpellManager {
                     AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.ITEM_SNOWBALL, px, py + 1.4D, pz, 8, 1.8D, 1.4D, 1.8D, 0.25D);
                 }
             }
+        }
 
+        private void damageSpikeRing(double ringRadius) {
+            RandomSource rand = level.random;
+            sendShake(level, center, 1.05F);
+            level.playSound(null, center.x, center.y + 2.0D, center.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 7.2F, 0.36F + rand.nextFloat() * 0.12F);
+            level.playSound(null, center.x, center.y + 2.0D, center.z, SoundEvents.BASALT_BREAK, SoundSource.PLAYERS, 6.8F, 0.40F);
+
+            SpellVfx.area(level, DragonElement.ICE, Shape.BAND, center, center, ringRadius + 5.0D,
+                    Math.max(0.0D, ringRadius - 5.5D), List.of());
             DamageSource source = buildDamageSource(level, dragonId, ownerId);
             for (LivingEntity target : collectTargets(level, dragonId, ownerId, protectedIds, center, ringRadius + 5.0D)) {
                 Vec3 tc = target.getBoundingBox().getCenter();
@@ -432,14 +443,14 @@ public final class UltimateSpellManager {
             DamageSource source = buildDamageSource(level, dragonId, ownerId);
             Set<UUID> hitSet = new HashSet<>(protectedIds);
             SpellEffects.dealSegmentDamage(
-                    level, dragonId, ownerId, protectedIds, skyStart, groundHit, shaftRadius, boltDmg, source, hitSet,
+                    level, DragonElement.LIGHTNING, dragonId, ownerId, protectedIds, skyStart, groundHit, shaftRadius, boltDmg, source, hitSet,
                     target -> {
                         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 2));
                         target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 120, 0));
                     }
             );
             SpellEffects.dealAoE(
-                    level, dragonId, ownerId, groundHit, shaftRadius * 1.8D, boltDmg * 0.85F, 0.30D, 0.85D, 0.65D, source, hitSet,
+                    level, DragonElement.LIGHTNING, dragonId, ownerId, groundHit, shaftRadius * 1.8D, boltDmg * 0.85F, 0.30D, 0.85D, 0.65D, source, hitSet,
                     target -> target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 2))
             );
         }
@@ -480,8 +491,7 @@ public final class UltimateSpellManager {
                     level.playSound(null, center.x, center.y + 20.0D, center.z, SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 5.8F, 0.48F + progress * 0.85F);
                 }
                 if (age % 2 == 0) {
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRICITY, center.x, center.y + 16.0D, center.z, 24, 34.0D, 16.0D, 34.0D, 0.20D);
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRIC_SPARKS, center.x, center.y + 16.0D, center.z, 20, 34.0D, 16.0D, 34.0D, 0.24D);
+                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.ELECTRIC_SPARK, center.x, center.y + 16.0D, center.z, 14, 34.0D, 16.0D, 34.0D, 0.12D);
                 }
                 return true;
             }
@@ -493,11 +503,6 @@ public final class UltimateSpellManager {
                 level.playSound(null, center.x, center.y + 6.0D, center.z, SoundEvents.TRIDENT_THUNDER, SoundSource.PLAYERS, 9.0F, 0.36F);
                 level.playSound(null, center.x, center.y + 6.0D, center.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 9.0F, 0.28F);
 
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, center.x, center.y + 6.0D, center.z, 16, 14.0D, 16.0D, 14.0D, 0.0D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.EXPLOSION_EMITTER, center.x, center.y + 5.0D, center.z, 20, 22.0D, 12.0D, 22.0D, 0.0D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRICITY, center.x, center.y + 6.0D, center.z, 130, 38.0D, 14.0D, 38.0D, 0.48D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRIC_SPARKS, center.x, center.y + 6.0D, center.z, 120, 38.0D, 14.0D, 38.0D, 0.56D);
-
                 launchTerrainWave(level, dragonId, ownerId, center, DragonUltimateEntity.ELEMENT_LIGHTNING);
 
                 DamageSource source = buildDamageSource(level, dragonId, ownerId);
@@ -505,13 +510,15 @@ public final class UltimateSpellManager {
                 Vec3 pillarTop = center.add(0.0D, skyHeight + 46.0D, 0.0D);
                 List<LivingEntity> targets = new ArrayList<>(collectTargets(level, dragonId, ownerId, protectedIds, center, radius));
                 targets.addAll(SpellEffects.collectTargetsAlongSegment(level, dragonId, ownerId, protectedIds, center, pillarTop, 13.0D));
-
+                List<Vec3> arcs = new ArrayList<>();
                 for (LivingEntity target : targets) {
                     if (!hitSet.add(target.getUUID())) {
                         continue;
                     }
                     target.invulnerableTime = 0;
-                    target.hurt(source, damage);
+                    if (target.hurt(source, damage)) {
+                        arcs.add(target.getBoundingBox().getCenter());
+                    }
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 180, 4));
                     target.addEffect(new MobEffectInstance(MobEffects.GLOWING, 260, 0));
                     Vec3 push = target.getBoundingBox().getCenter().subtract(center);
@@ -520,6 +527,8 @@ public final class UltimateSpellManager {
                     target.push(horiz.x * 2.9D, 1.15D, horiz.z * 2.9D);
                     target.hurtMarked = true;
                 }
+                SpellVfx.area(level, DragonElement.LIGHTNING, Shape.IMPACT, center, center, radius, 0.0D, arcs);
+                SpellVfx.area(level, DragonElement.LIGHTNING, Shape.SEGMENT, center, pillarTop, 13.0D, 0.0D, List.of());
                 return true;
             }
 
@@ -527,7 +536,6 @@ public final class UltimateSpellManager {
                 float waveFrac = (age - 76) / 38.0F;
                 sendShake(level, center, 1.45F - waveFrac * 0.65F);
                 level.playSound(null, center.x, center.y + 4.0D, center.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 7.5F, 0.52F + waveFrac * 0.22F);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRIC_SPARKS, center.x, center.y + 3.0D, center.z, 60, 42.0D, 8.0D, 42.0D, 0.34D);
 
                 double ringDist = radius * Mth.lerp(waveFrac, 0.32D, 0.88D);
                 for (int i = 0; i < 4; i++) {
@@ -541,8 +549,7 @@ public final class UltimateSpellManager {
             }
 
             if (age % 5 == 0 && age <= 190) {
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRICITY, center.x, center.y + 14.0D, center.z, 22, 28.0D, 22.0D, 28.0D, 0.18D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.VIOLET_SPARKS, center.x, center.y + 6.0D, center.z, 18, 36.0D, 8.0D, 36.0D, 0.14D);
+                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.ELECTRIC_SPARK, center.x, center.y + 6.0D, center.z, 10, 36.0D, 8.0D, 36.0D, 0.10D);
             }
 
             return age < 210;
@@ -657,9 +664,9 @@ public final class UltimateSpellManager {
                     if (element == DragonUltimateEntity.ELEMENT_FIRE) {
                         AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.EMBERS, px, py + 0.6D, pz, 5, 1.2D, 1.0D, 1.2D, 0.20D);
                     } else if (element == DragonUltimateEntity.ELEMENT_ICE) {
-                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.SNOWFLAKE, px, py + 0.8D, pz, 6, 1.4D, 1.0D, 1.4D, 0.16D);
+                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.PACKED_ICE_SHARDS, px, py + 0.4D, pz, 5, 1.4D, 0.25D, 1.4D, 0.18D);
                     } else {
-                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRIC_SPARKS, px, py + 0.8D, pz, 6, 1.4D, 1.2D, 1.4D, 0.22D);
+                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.SMOKE, px, py + 0.4D, pz, 3, 1.4D, 0.25D, 1.4D, 0.04D);
                     }
                 }
             }

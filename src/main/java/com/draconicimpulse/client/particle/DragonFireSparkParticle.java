@@ -2,6 +2,8 @@ package com.draconicimpulse.client.particle;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
 
+import java.util.List;
+
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleProvider;
@@ -15,8 +17,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-
-import java.util.List;
 
 public final class DragonFireSparkParticle extends TextureSheetParticle {
     private final SpriteSet sprites;
@@ -53,6 +53,12 @@ public final class DragonFireSparkParticle extends TextureSheetParticle {
         this.spinSpeed = (this.random.nextFloat() - 0.5F) * 0.28F;
         this.setColor(1.00F, 0.92F, 0.72F);
         this.setSprite(sprites.get(this.random));
+    }
+
+    public void asEmber() {
+        this.hasPhysics = true;
+        this.gravity = 1.1F;
+        this.friction = 0.97F;
     }
 
     @Override

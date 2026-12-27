@@ -30,6 +30,11 @@ public final class SkyDragonBehavior {
     private static final double PROVOKE_RANGE_SQR = 36.0D * 36.0D;
     private static final double DESPAWN_RANGE_SQR = 240.0D * 240.0D;
     private static final double VALID_TARGET_RANGE_SQR = 144.0D * 144.0D;
+    private static final float CRITICAL_HEALTH = 0.15F;
+    private static final float LAST_STAND_HEALTH = 0.05F;
+    private static final int RETREAT_TICKS = 30;
+    private static final int RETREAT_COOLDOWN_TICKS = 600;
+    private static final double RETREAT_RANGE_SQR = 16.0D * 16.0D;
     private static final double SAME_LAYER_DELTA_Y = 20.0D;
     private static final double RETARGET_DIST_SQR = 16.0D * 16.0D;
     private static final double MAX_TARGET_DIST_SQR = 120.0D * 120.0D;
@@ -47,6 +52,12 @@ public final class SkyDragonBehavior {
     private double skyHomeY = Double.NaN;
     private int calmTicks;
     private boolean returningToHomeY;
+
+    @Nullable
+    private Vec3 retreatPoint;
+    private int retreatTargetId;
+    private int retreatStartTick = -RETREAT_COOLDOWN_TICKS;
+    private boolean retreatSpent;
 
     @Nullable
     private Vec3 cruiseTarget;
@@ -269,6 +280,7 @@ public final class SkyDragonBehavior {
         }
         IafDragon dragon = IafCompat.dragon(self);
         if (self.isTame() || dragon.iaf$isModelDead() || self.isVehicle() || self.isPassenger()) {
+            this.retreatPoint = null;
             resetCruiseState();
             return;
         }
@@ -282,6 +294,7 @@ public final class SkyDragonBehavior {
         if (isFightingAirborneOrSameLayerTarget(self)) {
             maintainAirTargetCombat(self, dragon);
         }
+        tickCriticalFlight(self, dragon);
 
         if (DraconicImpulseConfig.isSkyDragonAirFightsEnabled()
                 && ((self.tickCount + self.getId()) % 25 == 0)) {
@@ -553,7 +566,7 @@ public final class SkyDragonBehavior {
                         double hdx = home.getX() + 0.5D - self.getX();
                         double hdz = home.getZ() + 0.5D - self.getZ();
                         if (hdx * hdx + hdz * hdz > HOME_SOFT_RADIUS_SQR) {
-                            double diff = wrapRadians(Math.atan2(hdz, hdx) - heading);
+                            double diff = DragonMath.wrapRadians(Math.atan2(hdz, hdx) - heading);
                             turn = Mth.clamp(diff, -Math.toRadians(38.0D), Math.toRadians(38.0D))
                                     + (random.nextDouble() - 0.5D) * Math.toRadians(12.0D);
                         }
@@ -695,12 +708,6 @@ public final class SkyDragonBehavior {
         self.setDeltaMovement(vel.x, nextVy, vel.z);
     }
 
-    private static double wrapRadians(double angle) {
-        while (angle > Math.PI) angle -= Math.PI * 2.0D;
-        while (angle < -Math.PI) angle += Math.PI * 2.0D;
-        return angle;
-    }
-
     private void tickProvokedCalmReturn(TamableAnimal self, IafDragon dragon) {
         LivingEntity target = self.getTarget();
         boolean validTarget = target != null
@@ -745,6 +752,64 @@ public final class SkyDragonBehavior {
         Vec3 vel = self.getDeltaMovement();
         if (vel.y < -0.15D && self.getY() < target.getY() - 2.0D) {
             self.setDeltaMovement(vel.x, Math.max(vel.y + 0.09D, 0.04D), vel.z);
+        }
+    }
+
+    private void tickCriticalFlight(TamableAnimal self, IafDragon dragon) {
+        float health = self.getHealth() / self.getMaxHealth();
+        if (health > 0.20F) {
+            this.retreatSpent = false;
+        }
+        if (health > CRITICAL_HEALTH || !self.isAlive() || self.onGround()
+                || (!dragon.iaf$isFlying() && !dragon.iaf$isHovering())
+                || dragon.iaf$isSleeping() || dragon.iaf$isChained() || self.isOrderedToSit()) {
+            this.retreatPoint = null;
+            return;
+        }
+
+        int sinceHit = self.tickCount - self.getLastHurtByMobTimestamp();
+        LivingEntity attacker = self.getLastHurtByMob();
+        if (self.getTarget() == null && sinceHit <= 80 && isPriorityPlayer(attacker)
+                && self.distanceToSqr(attacker) <= PROVOKE_RANGE_SQR
+                && self.canAttack(attacker) && self.hasLineOfSight(attacker)) {
+            self.setTarget(attacker);
+        }
+        LivingEntity target = self.getTarget();
+        if (!isPriorityPlayer(target) || self.distanceToSqr(target) > VALID_TARGET_RANGE_SQR) {
+            this.retreatPoint = null;
+            return;
+        }
+
+        // IaF's scorch pass can extend by the full distance at first contact.
+        Vec3 flightTarget = dragon.iaf$getFlightTarget();
+        if (flightTarget != null && target.distanceToSqr(flightTarget) <= 6.0D * 6.0D) {
+            this.retreatPoint = null;
+            return;
+        }
+        if (!this.retreatSpent && self.tickCount - this.retreatStartTick >= RETREAT_COOLDOWN_TICKS
+                && health > LAST_STAND_HEALTH && attacker == target && sinceHit <= 10
+                && self.distanceToSqr(target) <= 8.0D * 8.0D) {
+            Vec3 away = new Vec3(self.getX() - target.getX(), 0.0D, self.getZ() - target.getZ());
+            double step = Mth.lerp(DragonMath.smoothstep(LAST_STAND_HEALTH, CRITICAL_HEALTH, health), 4.0D, 8.0D);
+            Vec3 point = self.position().add(away.normalize().scale(step));
+            if (away.lengthSqr() > 0.01D
+                    && WildAirspaceGuard.isSafeSegment(self.level(), self.getX(), self.getZ(), point.x, point.z)
+                    && self.level().getBlockState(BlockPos.containing(point)).isAir()) {
+                this.retreatPoint = point;
+                this.retreatTargetId = target.getId();
+                this.retreatStartTick = self.tickCount;
+                this.retreatSpent = true;
+            }
+        }
+        if (this.retreatPoint != null && this.retreatTargetId == target.getId()
+                && health > LAST_STAND_HEALTH && self.tickCount - this.retreatStartTick < RETREAT_TICKS
+                && self.distanceToSqr(this.retreatPoint) > 2.0D * 2.0D
+                && self.distanceToSqr(target) < RETREAT_RANGE_SQR
+                && target.distanceToSqr(this.retreatPoint) <= RETREAT_RANGE_SQR) {
+            dragon.iaf$setFlightTarget(this.retreatPoint);
+        } else {
+            this.retreatPoint = null;
+            dragon.iaf$setFlightTarget(target.getEyePosition());
         }
     }
 

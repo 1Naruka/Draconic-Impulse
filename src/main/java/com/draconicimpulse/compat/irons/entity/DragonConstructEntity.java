@@ -1,8 +1,9 @@
 package com.draconicimpulse.compat.irons.entity;
 
+import com.draconicimpulse.entity.DragonSpellEntity;
+
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -12,13 +13,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
-public class DragonConstructEntity extends Entity {
-    public static final int ELEMENT_FIRE = 0;
-    public static final int ELEMENT_ICE = 1;
-    public static final int ELEMENT_LIGHTNING = 2;
-
+public class DragonConstructEntity extends DragonSpellEntity {
     public static final int STYLE_GLACIER_BLOCK = 0;
     public static final int STYLE_MAGMA_METEOR = 1;
     public static final int STYLE_FULMINATING_ORB = 2;
@@ -36,6 +32,8 @@ public class DragonConstructEntity extends Entity {
             SynchedEntityData.defineId(DragonConstructEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> DATA_HEIGHT =
             SynchedEntityData.defineId(DragonConstructEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Boolean> DATA_IMPACT =
+            SynchedEntityData.defineId(DragonConstructEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_DURATION =
             SynchedEntityData.defineId(DragonConstructEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> DATA_TARGET_X =
@@ -67,9 +65,6 @@ public class DragonConstructEntity extends Entity {
 
     public DragonConstructEntity(EntityType<? extends DragonConstructEntity> type, Level level) {
         super(type, level);
-        this.noPhysics = true;
-        this.setNoGravity(true);
-        this.noCulling = true;
     }
 
     public static DragonConstructEntity createGlacierBlock(
@@ -280,6 +275,7 @@ public class DragonConstructEntity extends Entity {
         this.entityData.define(DATA_RADIUS, 1.0F);
         this.entityData.define(DATA_HEIGHT, 2.0F);
         this.entityData.define(DATA_DURATION, 40);
+        this.entityData.define(DATA_IMPACT, false);
         this.entityData.define(DATA_TARGET_X, 0.0F);
         this.entityData.define(DATA_TARGET_Y, 0.0F);
         this.entityData.define(DATA_TARGET_Z, 0.0F);
@@ -292,6 +288,7 @@ public class DragonConstructEntity extends Entity {
         this.entityData.define(DATA_SEED, 1);
     }
 
+    @Override
     public int getElement() {
         return this.entityData.get(DATA_ELEMENT);
     }
@@ -324,6 +321,7 @@ public class DragonConstructEntity extends Entity {
         this.entityData.set(DATA_HEIGHT, Math.max(0.2F, height));
     }
 
+    @Override
     public int getDuration() {
         return this.entityData.get(DATA_DURATION);
     }
@@ -400,20 +398,45 @@ public class DragonConstructEntity extends Entity {
         this.entityData.set(DATA_SEED, seed);
     }
 
+    @Override
+    public void writeSpawnData(FriendlyByteBuf buf) {
+        super.writeSpawnData(buf);
+        Vec3 velocity = getCurrentSimVelocity();
+        buf.writeDouble(velocity.x);
+        buf.writeDouble(velocity.y);
+        buf.writeDouble(velocity.z);
+        buf.writeDouble(glacierFallSpeed);
+    }
+
+    @Override
+    public void readSpawnData(FriendlyByteBuf buf) {
+        super.readSpawnData(buf);
+        simVx = buf.readDouble();
+        simVy = buf.readDouble();
+        simVz = buf.readDouble();
+        glacierFallSpeed = buf.readDouble();
+        simVelInitialized = true;
+    }
+
     public void finishAtImpact(Vec3 impactPos) {
-        this.setPos(impactPos.x, impactPos.y, impactPos.z);
-        this.discard();
+        setTargetPos(impactPos);
+        setPos(impactPos);
+        entityData.set(DATA_IMPACT, true);
+        setDuration(tickCount + 5);
     }
 
     @Override
     public void tick() {
         super.tick();
-        this.xo = this.getX();
-        this.yo = this.getY();
-        this.zo = this.getZ();
 
         int style = getStyle();
-        if (style == STYLE_MAGMA_METEOR || style == STYLE_FULMINATING_ORB) {
+        if (entityData.get(DATA_IMPACT)) {
+            if (level().isClientSide) {
+                setPos(getTargetPos());
+            }
+            simVx = simVy = simVz = 0.0D;
+            simVelInitialized = true;
+        } else if (style == STYLE_MAGMA_METEOR || style == STYLE_FULMINATING_ORB) {
             if (!simVelInitialized) {
                 simVx = this.entityData.get(DATA_VX);
                 simVy = this.entityData.get(DATA_VY);
@@ -444,8 +467,7 @@ public class DragonConstructEntity extends Entity {
             if (tracked != null && tracked.isAlive() && !tracked.isRemoved()) {
                 this.setPos(tracked.getX(), tracked.getY() + tracked.getBbHeight() * 0.45D, tracked.getZ());
             } else if (!this.level().isClientSide && this.tickCount > 1) {
-                this.discard();
-                return;
+                finishAtImpact(position());
             }
         } else if (style == STYLE_AVALANCHE_SLAB) {
             if (!simVelInitialized) {
@@ -460,9 +482,8 @@ public class DragonConstructEntity extends Entity {
             simVy = Math.max(-3.6D, simVy - Math.max(0.05D, getGravityParam()));
         }
 
-        if (!this.level().isClientSide && this.tickCount >= getDuration()) {
-            this.discard();
-        }
+        finishTick(style == STYLE_MAGMA_METEOR || style == STYLE_FULMINATING_ORB
+                    || style == STYLE_AVALANCHE_SLAB || style == STYLE_GLACIER_BLOCK);
     }
 
     @Override
@@ -523,6 +544,7 @@ public class DragonConstructEntity extends Entity {
         setStyle(tag.getInt("Style"));
         setRadius(tag.contains("Radius") ? tag.getFloat("Radius") : 1.0F);
         setConstructHeight(tag.contains("Height") ? tag.getFloat("Height") : 2.0F);
+        entityData.set(DATA_IMPACT, tag.getBoolean("Impact"));
         setDuration(tag.contains("Duration") ? tag.getInt("Duration") : 40);
         setTargetPos(new Vec3(tag.getFloat("TargetX"), tag.getFloat("TargetY"), tag.getFloat("TargetZ")));
         setInitialVelocity(new Vec3(tag.getFloat("Vx"), tag.getFloat("Vy"), tag.getFloat("Vz")));
@@ -538,6 +560,7 @@ public class DragonConstructEntity extends Entity {
         tag.putInt("Style", getStyle());
         tag.putFloat("Radius", getRadius());
         tag.putFloat("Height", getConstructHeight());
+        tag.putBoolean("Impact", entityData.get(DATA_IMPACT));
         tag.putInt("Duration", getDuration());
         tag.putFloat("TargetX", this.entityData.get(DATA_TARGET_X));
         tag.putFloat("TargetY", this.entityData.get(DATA_TARGET_Y));
@@ -550,10 +573,5 @@ public class DragonConstructEntity extends Entity {
         tag.putInt("ExtraInt", getExtraInt());
         tag.putInt("Seed", getVisualSeed());
         tag.putInt("Age", this.tickCount);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

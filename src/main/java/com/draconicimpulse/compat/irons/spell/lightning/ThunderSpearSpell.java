@@ -15,7 +15,6 @@ import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -108,7 +107,6 @@ public class ThunderSpearSpell extends AbstractPrimitiveDragonSpell {
 
                 serverLevel.playSound(null, spawnPos.x, spawnPos.y, spawnPos.z, SoundEvents.TRIDENT_THUNDER, SoundSource.PLAYERS, 2.2F, 1.1F);
                 spawnMouthCastCircle(serverLevel, dragon, player, DragonElement.LIGHTNING, 0.95F, 10, true);
-                sendDraconicParticles(serverLevel, ParticleTypes.FLASH, spawnPos.x, spawnPos.y, spawnPos.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 SpellVfx.castFlash(serverLevel, spawnPos, DragonElement.LIGHTNING, scale);
 
                 LightningSpells.add(new LightningSpells.ThunderSpear(

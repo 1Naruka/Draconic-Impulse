@@ -1,44 +1,57 @@
 package com.draconicimpulse.compat.irons.client;
 
 import com.draconicimpulse.client.DraconicRenderTypes;
-import com.draconicimpulse.client.DragonClientEffects;
-import com.draconicimpulse.client.DragonPostVfxRenderer;
 import com.draconicimpulse.client.ShaderCompat;
 import com.draconicimpulse.compat.irons.entity.DragonConstructEntity;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
 import com.draconicimpulse.entity.DragonMath;
-
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import org.joml.Vector3f;
 
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
+import org.joml.Vector3f;
+
 public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntity> {
+    private final DragonMagicModels.FireCometBoltModel fireCometBoltModel;
+    private final DragonMagicModels.FireSolarOrbModel fireSolarOrbModel;
+    private final DragonMagicModels.FireMagmaMeteorModel fireMagmaMeteorModel;
+    private final DragonMagicModels.FireFlameWaveModel fireFlameWaveModel;
+    private final DragonMagicModels.LightningStormOrbModel lightningStormOrbModel;
+    private final DragonMagicModels.IceCrystalPillarModel iceCrystalPillarModel;
+    private final DragonMagicModels.IceGlacierChunkModel iceGlacierChunkModel;
+
     public DragonConstructRenderer(EntityRendererProvider.Context context) {
         super(context);
         this.shadowRadius = 0.0F;
         this.shadowStrength = 0.0F;
+        this.fireCometBoltModel = new DragonMagicModels.FireCometBoltModel(context.bakeLayer(DragonMagicModels.FIRE_COMET_BOLT));
+        this.fireSolarOrbModel = new DragonMagicModels.FireSolarOrbModel(context.bakeLayer(DragonMagicModels.FIRE_SOLAR_ORB));
+        this.fireMagmaMeteorModel = new DragonMagicModels.FireMagmaMeteorModel(context.bakeLayer(DragonMagicModels.FIRE_MAGMA_METEOR));
+        this.fireFlameWaveModel = new DragonMagicModels.FireFlameWaveModel(context.bakeLayer(DragonMagicModels.FIRE_FLAME_WAVE));
+        this.lightningStormOrbModel = new DragonMagicModels.LightningStormOrbModel(context.bakeLayer(DragonMagicModels.LIGHTNING_STORM_ORB));
+        this.iceCrystalPillarModel = new DragonMagicModels.IceCrystalPillarModel(context.bakeLayer(DragonMagicModels.ICE_CRYSTAL_PILLAR));
+        this.iceGlacierChunkModel = new DragonMagicModels.IceGlacierChunkModel(context.bakeLayer(DragonMagicModels.ICE_GLACIER_CHUNK));
     }
 
     @Override
     public ResourceLocation getTextureLocation(DragonConstructEntity entity) {
         return switch (entity.getStyle()) {
-            case DragonConstructEntity.STYLE_GLACIER_BLOCK -> MagicMesh.TEX_GLACIER_CHUNK;
-            case DragonConstructEntity.STYLE_AVALANCHE_SLAB -> MagicMesh.TEX_AVALANCHE_ICE;
-            case DragonConstructEntity.STYLE_EMBER_BRAND -> MagicMesh.TEX_CIRCLE_FIRE;
-            case DragonConstructEntity.STYLE_MAGMA_METEOR -> MagicMesh.TEX_MAGMA_METEOR;
-            case DragonConstructEntity.STYLE_FULMINATING_ORB -> MagicMesh.TEX_LIGHTNING_ORB[0];
-            case DragonConstructEntity.STYLE_TEMPEST_CAGE -> MagicMesh.TEX_PYLON_LIGHTNING;
-            case DragonConstructEntity.STYLE_IMPLOSION_CORE -> MagicMesh.TEX_IMPLOSION_CORE[0];
-            default -> MagicMesh.TEX_LIGHTNING_ARC[0];
+            case DragonConstructEntity.STYLE_GLACIER_BLOCK, DragonConstructEntity.STYLE_AVALANCHE_SLAB -> MagicMesh.TEX_ICE_GLACIER_CHUNK;
+            case DragonConstructEntity.STYLE_EMBER_BRAND -> MagicMesh.TEX_FIRE_COMET_BOLT;
+            case DragonConstructEntity.STYLE_MAGMA_METEOR -> entity.getExtraInt() == 1 ? MagicMesh.TEX_FIRE_SOLAR_ORB : MagicMesh.TEX_FIRE_MAGMA_METEOR;
+            case DragonConstructEntity.STYLE_FULMINATING_ORB -> MagicMesh.TEX_LIGHTNING_STORM_ORB;
+            case DragonConstructEntity.STYLE_TEMPEST_CAGE -> MagicMesh.TEX_MAGIC_BEAM;
+            case DragonConstructEntity.STYLE_IMPLOSION_CORE -> MagicMesh.TEX_FIRE_SOLAR_ORB;
+            default -> MagicMesh.TEX_MAGIC_BEAM;
         };
     }
 
@@ -49,197 +62,158 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
     ) {
         int duration = Math.max(2, entity.getDuration());
         float age = entity.tickCount + partialTick;
-        if (age >= duration) {
+        if (age >= duration || ShaderCompat.isRenderingShadowPass()) {
             return;
         }
 
         int style = entity.getStyle();
-        renderSolidPass(entity, style, age, duration, poseStack, bufferSource, packedLight);
+        renderBodyPass(entity, style, age, duration, partialTick, poseStack, bufferSource, packedLight);
 
-        if (ShaderCompat.isRenderingShadowPass()) {
-            return;
-        }
-        if (DragonClientEffects.isRenderingScreen()) {
-            renderEmissivePass(entity, style, age, duration, partialTick, poseStack, bufferSource);
-            return;
-        }
-        double rx = Mth.lerp(partialTick, entity.xOld, entity.getX());
-        double ry = Mth.lerp(partialTick, entity.yOld, entity.getY());
-        double rz = Mth.lerp(partialTick, entity.zOld, entity.getZ());
-        DragonPostVfxRenderer.enqueue(rx, ry, rz,
-                (postPose, postBuffers) -> renderEmissivePass(entity, style, age, duration, partialTick, postPose, postBuffers));
+        renderTranslucentPass(entity, style, age, duration, partialTick, poseStack, bufferSource, packedLight);
     }
 
-    private static void renderSolidPass(
-            DragonConstructEntity entity, int style, float age, int duration,
+    private void renderBodyPass(
+            DragonConstructEntity entity, int style, float age, int duration, float partialTick,
             PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
         switch (style) {
             case DragonConstructEntity.STYLE_MAGMA_METEOR ->
-                    renderMagmaMeteorSolid(entity, age, duration, poseStack, buffers);
+                    renderMagmaMeteorBody(entity, age, duration, poseStack, buffers, packedLight);
             case DragonConstructEntity.STYLE_GLACIER_BLOCK ->
-                    renderGlacierBlockSolid(entity, age, duration, poseStack, buffers, packedLight);
+                    renderGlacierBlockBody(entity, age, duration, poseStack, buffers, packedLight);
             case DragonConstructEntity.STYLE_AVALANCHE_SLAB ->
-                    renderAvalancheSlabSolid(entity, age, duration, poseStack, buffers, packedLight);
-            case DragonConstructEntity.STYLE_TEMPEST_CAGE ->
-                    renderTempestCageSolid(entity, age, duration, poseStack, buffers);
+                    renderAvalancheSlabBody(entity, age, duration, poseStack, buffers, packedLight);
+            case DragonConstructEntity.STYLE_FULMINATING_ORB ->
+                    renderFulminatingOrbBody(entity, age, duration, poseStack, buffers, packedLight);
             case DragonConstructEntity.STYLE_IMPLOSION_CORE ->
-                    renderImplosionCoreSolid(entity, age, duration, poseStack, buffers);
+                    renderImplosionCoreBody(entity, age, duration, poseStack, buffers, packedLight);
+            case DragonConstructEntity.STYLE_EMBER_BRAND ->
+                    renderEmberBrandBody(entity, age, duration, poseStack, buffers, packedLight);
+            case DragonConstructEntity.STYLE_LIGHTNING_BOLT ->
+                    renderLightningBoltBody(entity, age, duration, partialTick, poseStack, buffers, packedLight);
             default -> {
             }
         }
     }
 
-    private static void renderEmissivePass(
+    private void renderTranslucentPass(
             DragonConstructEntity entity, int style, float age, int duration, float partialTick,
-            PoseStack poseStack, MultiBufferSource buffers
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
         switch (style) {
             case DragonConstructEntity.STYLE_MAGMA_METEOR ->
-                    renderMagmaMeteorVfx(entity, age, duration, poseStack, buffers);
+                    renderMagmaMeteorTranslucent(entity, age, duration, poseStack, buffers, packedLight);
             case DragonConstructEntity.STYLE_GLACIER_BLOCK ->
-                    renderGlacierBlockVfx(entity, age, duration, poseStack, buffers);
+                    renderGlacierBlockTranslucent(entity, age, duration, poseStack, buffers, packedLight);
             case DragonConstructEntity.STYLE_FULMINATING_ORB ->
-                    renderFulminatingOrbVfx(entity, age, duration, poseStack, buffers);
+                    renderFulminatingOrbTranslucent(entity, age, duration, poseStack, buffers, packedLight);
             case DragonConstructEntity.STYLE_TEMPEST_CAGE ->
-                    renderTempestCageVfx(entity, age, duration, poseStack, buffers);
+                    renderTempestCageTranslucent(entity, age, duration, poseStack, buffers, packedLight);
             case DragonConstructEntity.STYLE_LIGHTNING_BOLT ->
-                    renderLightningBoltVfx(entity, age, duration, partialTick, poseStack, buffers);
+                    renderLightningBoltTranslucent(entity, age, duration, partialTick, poseStack, buffers);
             case DragonConstructEntity.STYLE_IMPLOSION_CORE ->
-                    renderImplosionCoreVfx(entity, age, duration, poseStack, buffers);
+                    renderImplosionCoreTranslucent(entity, age, duration, poseStack, buffers, packedLight);
             case DragonConstructEntity.STYLE_EMBER_BRAND ->
-                    renderEmberBrandVfx(entity, age, duration, poseStack, buffers);
+                    renderEmberBrandTranslucent(entity, age, duration, poseStack, buffers);
             case DragonConstructEntity.STYLE_AVALANCHE_SLAB ->
-                    renderAvalancheSlabVfx(entity, age, duration, poseStack, buffers);
+                    renderAvalancheSlabTranslucent(entity, age, duration, poseStack, buffers, packedLight);
             default -> {
             }
         }
     }
 
-    private static void renderMagmaMeteorSolid(
-            DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
+    private void renderMagmaMeteorBody(
+            DragonConstructEntity entity, float age, int duration,
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
         float radius = entity.getRadius();
         int seed = entity.getVisualSeed();
         boolean solar = entity.getExtraInt() == 1;
-        float inT = Mth.clamp(age / 2.0F, 0.0F, 1.0F);
-        float outT = Mth.clamp((duration - age) / 3.0F, 0.0F, 1.0F);
-        if (DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT) < 0.05F) {
+        float inT = Mth.clamp(age / Math.min(4.0F, duration * 0.45F), 0.0F, 1.0F);
+        float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.55F), 0.0F, 1.0F);
+        float env = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
+        if (env < 0.05F) {
             return;
         }
-        float curR = radius * (0.45F + 0.55F * MagicMesh.easeOutCubic(inT));
+        float curR = radius * DragonMath.spellScale(age, duration);
         float f = age + (seed & 63);
-        float swirlX = Mth.cos(0.08F * f) * 130.0F;
-        float swirlY = Mth.sin(0.08F * f) * 130.0F;
-        float swirlZ = Mth.cos(0.08F * f + 2.1F) * 130.0F;
+        int fireLight = LightTexture.FULL_BRIGHT;
+
+        VertexConsumer fireBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(
+                solar ? MagicMesh.TEX_FIRE_SOLAR_ORB : MagicMesh.TEX_FIRE_MAGMA_METEOR
+        ));
 
         poseStack.pushPose();
-        try {
-            poseStack.pushPose();
-            poseStack.mulPose(Axis.XP.rotationDegrees(swirlX));
-            poseStack.mulPose(Axis.YP.rotationDegrees(swirlY));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(swirlZ));
-
-            if (solar) {
-                VertexConsumer coreBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_FIRE_CORE));
-                MagicMesh.emitUvBox(poseStack, coreBuf, curR * 0.44F, curR * 0.44F, curR * 0.44F,
-                        false, 1.00F, 0.88F, 0.52F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
-            } else {
-                VertexConsumer coreBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_FIRE_CORE));
-                MagicMesh.emitUvBox(poseStack, coreBuf, curR * 0.38F, curR * 0.38F, curR * 0.38F,
-                        false, 1.00F, 0.84F, 0.46F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
-
-                VertexConsumer rockBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_MAGMA_METEOR));
-                MagicMesh.emitUvBox(poseStack, rockBuf, curR * 0.72F, curR * 0.72F, curR * 0.72F,
-                        false, 1.00F, 0.92F, 0.84F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
-            }
-
-            ResourceLocation swirlTex = MagicMesh.frame(MagicMesh.TEX_FIRE_SHELL, age, 1.6F, seed & 3);
-            VertexConsumer swirlBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(swirlTex));
-            poseStack.mulPose(Axis.XP.rotationDegrees(swirlX * 0.85F));
-            poseStack.mulPose(Axis.YP.rotationDegrees(-swirlY * 0.85F));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(swirlZ * 0.85F));
-            float cageR = curR * (solar ? 0.78F : 0.86F);
-            MagicMesh.emitUvBox(poseStack, swirlBuf, cageR, cageR, cageR,
-                    false, 1.00F, solar ? 0.86F : 0.80F, solar ? 0.58F : 0.48F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
-            poseStack.popPose();
-
-            Vec3 vel = entity.getCurrentSimVelocity();
-            poseStack.pushPose();
-            if (vel.lengthSqr() > 1.0E-5D) {
-                Vec3 dir = vel.normalize();
-                poseStack.mulPose(Axis.YP.rotationDegrees(-DragonMagicCircleEntity.yawFromDirection(dir)));
-                poseStack.mulPose(Axis.XP.rotationDegrees(DragonMagicCircleEntity.pitchFromDirection(dir)));
-            }
-            poseStack.translate(0.0D, 0.0D, -curR * 0.16D);
-            ResourceLocation mantleTex = MagicMesh.frame(MagicMesh.TEX_FIRE_SHELL, age, 1.4F, (seed + 2) & 3);
-            VertexConsumer mantleBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(mantleTex));
-            MagicMesh.emitUvBox(poseStack, mantleBuf, curR * 0.86F, curR * 0.86F, curR * 1.16F,
-                    true, 1.00F, solar ? 0.78F : 0.72F, solar ? 0.46F : 0.38F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
-            poseStack.popPose();
-        } finally {
-            poseStack.popPose();
+        if (solar) {
+            poseStack.mulPose(Axis.YP.rotationDegrees(f * 7.5F));
+            poseStack.scale(curR * 1.95F, curR * 1.95F, curR * 1.95F);
+            this.fireSolarOrbModel.pose(age, 1.35F, 1.0F + 0.06F * Mth.sin(age * 1.4F), 1.0F);
+            this.fireSolarOrbModel.render(poseStack, fireBuf, fireLight, 1.0F, 1.0F, 1.0F, 1.0F);
+        } else {
+            poseStack.mulPose(Axis.XP.rotationDegrees(f * 8.5F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(f * 11.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(Mth.sin(f * 0.14F) * 42.0F));
+            poseStack.scale(curR * 2.15F, curR * 2.15F, curR * 2.15F);
+            this.fireMagmaMeteorModel.pose(age, Mth.sin(age * 3.2F) * 0.18F, Mth.cos(age * 2.8F) * 0.18F, 1.0F + 0.04F * Mth.sin(age * 1.1F));
+            this.fireMagmaMeteorModel.render(poseStack, fireBuf, fireLight, 1.0F, 1.0F, 1.0F, 1.0F);
         }
+        poseStack.popPose();
     }
 
-    private static void renderMagmaMeteorVfx(
-            DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
+    private void renderMagmaMeteorTranslucent(
+            DragonConstructEntity entity, float age, int duration,
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
         float radius = entity.getRadius();
         int seed = entity.getVisualSeed();
         boolean solar = entity.getExtraInt() == 1;
-        float inT = Mth.clamp(age / 2.0F, 0.0F, 1.0F);
-        float outT = Mth.clamp((duration - age) / 3.0F, 0.0F, 1.0F);
+        float inT = Mth.clamp(age / Math.min(4.0F, duration * 0.45F), 0.0F, 1.0F);
+        float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.55F), 0.0F, 1.0F);
         float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
         if (alpha < 0.01F) {
             return;
         }
-        float curR = radius * (0.45F + 0.55F * MagicMesh.easeOutCubic(inT));
+        float curR = radius * DragonMath.spellScale(age, duration);
+        float f = age + (seed & 63);
+        int light = LightTexture.FULL_BRIGHT;
 
+        VertexConsumer shellBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(
+                solar ? MagicMesh.TEX_FIRE_SOLAR_ORB : MagicMesh.TEX_FIRE_MAGMA_METEOR
+        ));
         poseStack.pushPose();
-        try {
-            float f = age + (seed & 63);
-            poseStack.pushPose();
-            poseStack.mulPose(Axis.XP.rotationDegrees(Mth.cos(0.09F * f) * 140.0F));
-            poseStack.mulPose(Axis.YP.rotationDegrees(Mth.sin(0.09F * f) * 140.0F));
-            ResourceLocation auraTex = MagicMesh.frame(MagicMesh.TEX_FIRE_SHELL, age, 1.5F, (seed + 1) & 3);
-            VertexConsumer auraBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(auraTex));
-            float auraR = curR * (solar ? 0.94F : 0.98F);
-            MagicMesh.emitBox(poseStack, auraBuf, auraR, auraR, auraR,
-                    1.00F, solar ? 0.86F : 0.78F, solar ? 0.52F : 0.42F, alpha * (solar ? 0.76F : 0.68F), false, LightTexture.FULL_BRIGHT);
-            poseStack.popPose();
-
-            Vec3 vel = entity.getCurrentSimVelocity();
-            if (vel.lengthSqr() <= 1.0E-5D) {
-                return;
-            }
-            Vec3 dir = vel.normalize();
-            float yaw = DragonMagicCircleEntity.yawFromDirection(dir);
-            float pitch = DragonMagicCircleEntity.pitchFromDirection(dir);
-
-            poseStack.mulPose(Axis.YP.rotationDegrees(-yaw));
-            poseStack.mulPose(Axis.XP.rotationDegrees(pitch));
-
-            VertexConsumer wakeBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_VORTEX_FIRE));
-            float tailLen = curR * (solar ? 2.9F : 3.4F);
-            float vScroll = age * 0.34F;
-            poseStack.pushPose();
-            poseStack.mulPose(Axis.ZP.rotationDegrees(age * 11.0F));
-            MagicMesh.emitCrossedPlanesZ(poseStack, wakeBuf, -tailLen, curR * 0.35F, curR * 0.84F,
-                    vScroll, vScroll + 1.6F, 1.00F, solar ? 0.86F : 0.76F, solar ? 0.52F : 0.40F, alpha * 0.78F, false, LightTexture.FULL_BRIGHT);
-            poseStack.popPose();
-
-            if (solar) {
-                VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
-                MagicMesh.emitFlatXY(poseStack, ringBuf, curR * 1.04F, curR * 1.04F, -curR * 0.12F, age * 12.0F,
-                        1.00F, 0.68F, 0.18F, alpha * 0.72F);
-            }
-        } finally {
-            poseStack.popPose();
+        if (solar) {
+            poseStack.mulPose(Axis.YP.rotationDegrees(-f * 5.5F));
+            poseStack.scale(curR * 2.22F, curR * 2.22F, curR * 2.22F);
+            this.fireSolarOrbModel.pose(age + 6.0F, -1.10F, 1.06F, 1.08F);
+            this.fireSolarOrbModel.render(poseStack, shellBuf, light, 1.00F, 0.80F, 0.44F, alpha * 0.34F);
+        } else {
+            poseStack.mulPose(Axis.XP.rotationDegrees(-f * 6.5F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(f * 9.0F));
+            poseStack.scale(curR * 2.42F, curR * 2.42F, curR * 2.42F);
+            this.fireMagmaMeteorModel.pose(age + 4.0F, 0.0F, 0.0F, 1.06F);
+            this.fireMagmaMeteorModel.render(poseStack, shellBuf, light, 1.00F, 0.72F, 0.34F, alpha * 0.38F);
         }
+        poseStack.popPose();
+
+        Vec3 vel = entity.getCurrentSimVelocity();
+        if (vel.lengthSqr() <= 1.0E-5D) {
+            return;
+        }
+        Vec3 dir = vel.normalize();
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.YP.rotationDegrees(-DragonMagicCircleEntity.yawFromDirection(dir)));
+        poseStack.mulPose(Axis.XP.rotationDegrees(DragonMagicCircleEntity.pitchFromDirection(dir)));
+        VertexConsumer wakeBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_VORTEX_FIRE));
+        float tailLen = curR * (solar ? 2.5F : 3.0F);
+        float vScroll = age * 0.34F;
+        poseStack.mulPose(Axis.ZP.rotationDegrees(age * 9.0F));
+        MagicMesh.emitStarPlanesZ(poseStack, wakeBuf, 2, -tailLen, curR * 0.25F, curR * 0.34F, curR * 0.78F,
+                vScroll, vScroll + 1.6F, 1.00F, solar ? 0.80F : 0.72F, solar ? 0.44F : 0.34F,
+                alpha * 0.52F, true, false, LightTexture.FULL_BRIGHT);
+        poseStack.popPose();
     }
 
-    private static void renderGlacierBlockSolid(
+    private void renderGlacierBlockBody(
             DragonConstructEntity entity, float age, int duration,
             PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
@@ -247,172 +221,151 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         int hoverTicks = Math.max(4, entity.getExtraInt());
         int seed = entity.getVisualSeed();
 
-        float formT = Mth.clamp(age / Math.min(7.0F, hoverTicks * 0.6F), 0.0F, 1.0F);
-        float outT = Mth.clamp((duration - age) / 4.0F, 0.0F, 1.0F);
+        float formT = Mth.clamp(age / Math.min(4.0F, hoverTicks * 0.6F), 0.0F, 1.0F);
+        float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.55F), 0.0F, 1.0F);
         if (formT * outT < 0.02F) {
             return;
         }
-        float scale = 0.28F + 0.72F * MagicMesh.easeOutBack(formT);
+        float scale = DragonMath.spellScale(age, duration);
         boolean falling = age > hoverTicks;
-        int light = LightTexture.pack(Math.max(12, LightTexture.block(packedLight)), Math.max(12, LightTexture.sky(packedLight)));
+        float preDropVib = !falling ? Mth.clamp((age - hoverTicks * 0.65F) / Math.max(2.0F, hoverTicks * 0.35F), 0.0F, 1.0F) : 0.0F;
+        int light = MagicMesh.packMinLight(packedLight, 12);
 
         poseStack.pushPose();
-        try {
-            if (!falling) {
-                poseStack.translate(0.0D, Mth.sin(age * 0.45F) * 0.18F, 0.0D);
-            }
-            poseStack.mulPose(Axis.YP.rotationDegrees(age * (falling ? 5.2F : 2.0F) + (seed & 255)));
-            poseStack.mulPose(Axis.XP.rotationDegrees(Mth.sin(age * 0.12F) * 6.0F));
+        if (!falling) {
+            poseStack.translate(
+                    Mth.sin(age * 6.5F) * preDropVib * 0.10F,
+                    Mth.sin(age * 0.45F) * 0.18F,
+                    Mth.cos(age * 5.8F) * preDropVib * 0.10F
+            );
+        }
+        poseStack.mulPose(Axis.YP.rotationDegrees(age * (falling ? 5.2F : 2.0F) + (seed & 255)));
+        poseStack.mulPose(Axis.XP.rotationDegrees(Mth.sin(age * 0.12F) * 6.0F));
 
-            float r = radius * scale;
-            VertexConsumer chunkBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_GLACIER_CHUNK));
-            MagicMesh.emitFacetedIceSlab(poseStack, chunkBuf, r * 0.84F, r * 1.02F, r * 0.80F, r * 0.14F, 0.96F, 0.99F, 1.00F, light);
+        float r = radius * scale;
+        VertexConsumer chunkBuf = buffers.getBuffer(RenderType.entityTranslucent(MagicMesh.TEX_ICE_GLACIER_CHUNK));
+        poseStack.pushPose();
+        poseStack.scale(r * 1.78F, r * 1.92F, r * 1.74F);
+        this.iceGlacierChunkModel.pose(age, Mth.sin(age * 7.0F) * preDropVib * 0.35F, Mth.cos(age * 6.2F) * preDropVib * 0.35F, 1.0F + preDropVib * 0.08F);
+        this.iceGlacierChunkModel.render(poseStack, chunkBuf, light, 1.0F, 1.0F, 1.0F, 1.0F);
+        poseStack.popPose();
 
+        VertexConsumer crystalBuf = buffers.getBuffer(RenderType.entityTranslucent(MagicMesh.TEX_ICE_CRYSTAL_PILLAR));
+        for (int i = 0; i < 2; i++) {
             poseStack.pushPose();
-            poseStack.mulPose(Axis.YP.rotationDegrees(42.0F));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(14.0F));
-            VertexConsumer slabBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_AVALANCHE_ICE));
-            MagicMesh.emitFacetedIceSlab(poseStack, slabBuf, r * 0.68F, r * 0.78F, r * 0.64F, -r * 0.12F, 0.88F, 0.97F, 1.00F, light);
-            poseStack.popPose();
-
-            VertexConsumer crystalBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_ICE_CRYSTAL));
-            for (int i = 0; i < 6; i++) {
-                float az = i * 60.0F + MagicMesh.hashSigned(seed, 50 + i) * 18.0F;
-                float el = (i % 2 == 0 ? 44.0F : -30.0F) + MagicMesh.hashSigned(seed, 70 + i) * 18.0F;
-                float tuskLen = r * (0.68F + 0.30F * MagicMesh.hash01(seed, 90 + i));
-                float tuskRad = r * (0.24F + 0.08F * MagicMesh.hash01(seed, 110 + i));
-                poseStack.pushPose();
-                poseStack.mulPose(Axis.YP.rotationDegrees(az));
-                poseStack.mulPose(Axis.XP.rotationDegrees(el));
-                MagicMesh.emitIcePrismZ(poseStack, crystalBuf, 4, r * 0.44F, tuskRad, r * 0.44F + tuskLen * 0.48F, tuskRad * 0.55F,
-                        0.88F, 0.36F, Mth.HALF_PI * 0.5F, 0.90F, 0.97F, 1.00F, light);
-                MagicMesh.emitIcePrismZ(poseStack, crystalBuf, 4, r * 0.44F + tuskLen * 0.48F, tuskRad * 0.55F, r * 0.44F + tuskLen, 0.0F,
-                        0.36F, 0.00F, Mth.HALF_PI * 0.5F, 0.98F, 1.00F, 1.00F, light);
-                poseStack.popPose();
-            }
-        } finally {
+            poseStack.mulPose(Axis.XP.rotationDegrees(i == 0 ? 180.0F : 0.0F));
+            poseStack.mulPose(Axis.YP.rotationDegrees(i * 65.0F + 25.0F));
+            poseStack.translate(0.0D, r * 0.32D, 0.0D);
+            poseStack.scale(r * 1.95F, r * 0.96F, r * 1.95F);
+            this.iceCrystalPillarModel.poseErupt(age, Math.min(4.0F, hoverTicks * 0.6F), 1.0F, preDropVib * 0.06F);
+            this.iceCrystalPillarModel.render(poseStack, crystalBuf, light, 1.0F, 1.0F, 1.0F, 1.0F);
             poseStack.popPose();
         }
+        poseStack.popPose();
     }
 
-    private static void renderGlacierBlockVfx(
-            DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
+    private void renderGlacierBlockTranslucent(
+            DragonConstructEntity entity, float age, int duration,
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
         float radius = entity.getRadius();
         int hoverTicks = Math.max(4, entity.getExtraInt());
-        float formT = Mth.clamp(age / Math.min(7.0F, hoverTicks * 0.6F), 0.0F, 1.0F);
-        float outT = Mth.clamp((duration - age) / 4.0F, 0.0F, 1.0F);
+        int seed = entity.getVisualSeed();
+        float formT = Mth.clamp(age / Math.min(4.0F, hoverTicks * 0.6F), 0.0F, 1.0F);
+        float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.55F), 0.0F, 1.0F);
         float alpha = DragonMath.smoothstep(formT) * DragonMath.smoothstep(outT);
         if (alpha < 0.01F) {
             return;
         }
-        float scale = 0.28F + 0.72F * MagicMesh.easeOutBack(formT);
+        float scale = DragonMath.spellScale(age, duration);
         boolean falling = age > hoverTicks;
+        int light = MagicMesh.packMinLight(packedLight, 12);
 
         poseStack.pushPose();
-        try {
-            if (falling) {
-                VertexConsumer windBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_VORTEX_ICE));
-                poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
-                poseStack.mulPose(Axis.ZP.rotationDegrees(age * 9.0F));
-                float vScroll = -age * 0.28F;
-                MagicMesh.emitCrossedPlanesZ(poseStack, windBuf, -radius * 0.3F, radius * 3.2F * scale, radius * 1.15F * scale,
-                        vScroll, vScroll + 2.0F, 0.72F, 0.96F, 1.00F, alpha * 0.72F, false, LightTexture.FULL_BRIGHT);
-            } else {
-                VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_CIRCLE_ICE));
-                MagicMesh.emitFlatXZ(poseStack, ringBuf, radius * 1.35F * scale, -radius * 0.85F, age * 4.5F,
-                        0.76F, 0.96F, 1.00F, alpha * 0.70F);
-            }
-        } finally {
-            poseStack.popPose();
+        poseStack.mulPose(Axis.YP.rotationDegrees(age * (falling ? 5.2F : 2.0F) + (seed & 255)));
+        poseStack.scale(radius * scale * 1.96F, radius * scale * 2.08F, radius * scale * 1.92F);
+        VertexConsumer glazeBuf = buffers.getBuffer(RenderType.entityTranslucent(MagicMesh.TEX_ICE_GLACIER_CHUNK));
+        this.iceGlacierChunkModel.pose(age + 2.0F, 0.0F, 0.0F, 1.06F);
+        this.iceGlacierChunkModel.render(poseStack, glazeBuf, light, 0.80F, 0.96F, 1.00F, alpha * 0.30F);
+        poseStack.popPose();
+
+        poseStack.pushPose();
+        if (falling) {
+            VertexConsumer windBuf = buffers.getBuffer(RenderType.entityTranslucent(MagicMesh.TEX_VORTEX_ICE));
+            poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(age * 8.0F));
+            float vScroll = -age * 0.28F;
+            MagicMesh.emitStarPlanesZ(poseStack, windBuf, 2, -radius * 0.3F, radius * 2.9F * scale,
+                    radius * 1.00F * scale, radius * 0.40F * scale, vScroll, vScroll + 1.8F,
+                    0.74F, 0.94F, 1.00F, alpha * 0.44F, true, false, light);
+        } else {
+            float fade = DragonMath.smoothstep((hoverTicks - age) / 2.0F);
+            MagicMesh.emitCircle(poseStack, buffers, DragonConstructEntity.ELEMENT_ICE,
+                    radius * 1.28F * scale, -radius * 0.85F, age, 1.25F, alpha * fade * 0.74F);
         }
+        poseStack.popPose();
     }
 
-    private static void renderFulminatingOrbVfx(
-            DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
+    private void renderFulminatingOrbBody(
+            DragonConstructEntity entity, float age, int duration,
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
+    ) {
+        float radius = entity.getRadius();
+        float inT = Mth.clamp(age / Math.min(4.0F, duration * 0.45F), 0.0F, 1.0F);
+        float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.55F), 0.0F, 1.0F);
+        if (inT * outT < 0.04F) {
+            return;
+        }
+        float env = DragonMath.spellScale(age, duration);
+        float r = radius * env;
+        float pulse = 1.0F + 0.08F * Mth.sin(age * 0.95F);
+        int light = LightTexture.FULL_BRIGHT;
+
+        VertexConsumer orbBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_LIGHTNING_STORM_ORB));
+        poseStack.pushPose();
+        poseStack.scale(r * 2.05F, r * 2.05F, r * 2.05F);
+        this.lightningStormOrbModel.pose(age, 1.25F, pulse);
+        this.lightningStormOrbModel.render(poseStack, orbBuf, light, 1.0F, 1.0F, 1.0F, 0.58F);
+        poseStack.popPose();
+    }
+
+    private void renderFulminatingOrbTranslucent(
+            DragonConstructEntity entity, float age, int duration,
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
         float radius = entity.getRadius();
         int seed = entity.getVisualSeed();
-        float inT = Mth.clamp(age / 3.5F, 0.0F, 1.0F);
-        float outT = Mth.clamp((duration - age) / 5.0F, 0.0F, 1.0F);
+        float inT = Mth.clamp(age / Math.min(4.0F, duration * 0.45F), 0.0F, 1.0F);
+        float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.55F), 0.0F, 1.0F);
         float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
         if (alpha < 0.01F) {
             return;
         }
-        float r = radius * (0.35F + 0.65F * MagicMesh.easeOutBack(inT)) * (1.0F + 0.06F * Mth.sin(age * 0.8F));
+        float r = radius * DragonMath.spellScale(age, duration);
+        int light = LightTexture.FULL_BRIGHT;
 
+        VertexConsumer shellBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_LIGHTNING_STORM_ORB));
         poseStack.pushPose();
-        try {
-            for (int i = 0; i < 3; i++) {
-                poseStack.pushPose();
-                float f = age + i * 77.0F;
-                float dirSign = (i % 2 == 0) ? 1.0F : -1.0F;
-                poseStack.mulPose(Axis.XP.rotationDegrees(Mth.cos(0.085F * f) * 180.0F * dirSign));
-                poseStack.mulPose(Axis.YP.rotationDegrees(Mth.sin(0.085F * f) * 180.0F * dirSign));
-                poseStack.mulPose(Axis.ZP.rotationDegrees(Mth.cos(0.075F * f + 1.8F) * 180.0F * dirSign));
+        poseStack.scale(r * 2.34F, r * 2.34F, r * 2.34F);
+        this.lightningStormOrbModel.pose(age + 12.0F, -1.05F, 1.04F);
+        this.lightningStormOrbModel.render(poseStack, shellBuf, light, 1.0F, 1.0F, 1.0F, alpha * 0.28F);
+        poseStack.popPose();
 
-                float boxR = r * (0.96F - i * 0.22F);
-                ResourceLocation tex = MagicMesh.frame(MagicMesh.TEX_LIGHTNING_ORB, age, 1.5F, i);
-                VertexConsumer buf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(tex));
-                float cr = i == 2 ? 0.96F : (i == 1 ? 0.45F : 0.64F);
-                float cg = i == 2 ? 0.98F : (i == 1 ? 0.92F : 0.46F);
-                float cb = 1.00F;
-                MagicMesh.emitBox(poseStack, buf, boxR, boxR, boxR, cr, cg, cb, alpha * (0.72F + i * 0.12F), false, LightTexture.FULL_BRIGHT);
-                poseStack.popPose();
-            }
-
-            ResourceLocation arcTex = MagicMesh.frame(MagicMesh.TEX_LIGHTNING_ARC, age, 1.2F, 0);
-            VertexConsumer arcBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(arcTex));
-            int phase = Mth.floor(age * 0.55F);
-            for (int i = 0; i < 4; i++) {
-                float a0 = i * Mth.HALF_PI + age * 0.26F;
-                float a1 = a0 + 1.35F;
-                Vector3f p0 = new Vector3f(Mth.cos(a0) * r * 0.65F, Mth.sin(age * 0.4F + i * 1.7F) * r * 0.55F, Mth.sin(a0) * r * 0.65F);
-                Vector3f p1 = new Vector3f(Mth.cos(a1) * r * 1.48F, Mth.cos(age * 0.35F + i * 2.1F) * r * 0.68F, Mth.sin(a1) * r * 1.48F);
-                MagicMesh.emitJaggedBolt(poseStack, arcBuf, p0, p1, Math.max(0.07F, r * 0.085F), r * 0.38F,
-                        4, 0, seed + i * 53, phase, -age * 0.28F, 0.44F, 0.88F, 1.00F, alpha * 0.90F);
-            }
-        } finally {
-            poseStack.popPose();
+        VertexConsumer arcBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_MAGIC_BEAM));
+        int phase = Mth.floor(age * 0.5F);
+        for (int i = 0; i < 4; i++) {
+            float a0 = i * Mth.HALF_PI + age * 0.26F;
+            float a1 = a0 + 1.35F;
+            Vector3f p0 = new Vector3f(Mth.cos(a0) * r * 0.65F, Mth.sin(age * 0.4F + i * 1.7F) * r * 0.55F, Mth.sin(a0) * r * 0.65F);
+            Vector3f p1 = new Vector3f(Mth.cos(a1) * r * 1.44F, Mth.cos(age * 0.35F + i * 2.1F) * r * 0.68F, Mth.sin(a1) * r * 1.44F);
+            MagicMesh.emitJaggedBolt(poseStack, arcBuf, p0, p1, Math.max(0.07F, r * 0.085F), r * 0.36F,
+                    5, 2, seed + i * 53, phase, alpha);
         }
     }
 
-    private static void renderTempestCageSolid(
-            DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
-    ) {
-        float cageR = entity.getRadius();
-        float pillarH = entity.getConstructHeight();
-        int count = Mth.clamp(entity.getExtraInt(), 4, 12);
-        float riseT = Mth.clamp(age / 6.0F, 0.0F, 1.0F);
-        float outT = Mth.clamp((duration - age) / 8.0F, 0.0F, 1.0F);
-        if (outT < 0.05F) {
-            return;
-        }
-        float curH = pillarH * MagicMesh.easeOutBack(riseT) * (0.25F + 0.75F * DragonMath.smoothstep(outT));
-        float pR = Math.max(0.28F, cageR * 0.058F);
-
-        VertexConsumer pylonBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_PYLON_LIGHTNING));
-        for (int i = 0; i < count; i++) {
-            float angle = (Mth.TWO_PI * i) / count;
-            float px = Mth.cos(angle) * cageR;
-            float pz = Mth.sin(angle) * cageR;
-
-            poseStack.pushPose();
-            poseStack.translate(px, 0.0D, pz);
-            poseStack.mulPose(Axis.YP.rotationDegrees(-angle * Mth.RAD_TO_DEG));
-            poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
-            MagicMesh.emitSquarePrismZ(poseStack, pylonBuf, -0.15F, pR * 1.45F, curH * 0.16F, pR * 1.05F,
-                    0.82F, 1.0F, 0.92F, 0.95F, 1.00F, 1.0F, true, LightTexture.FULL_BRIGHT);
-            MagicMesh.emitSquarePrismZ(poseStack, pylonBuf, curH * 0.16F, pR * 1.05F, curH * 0.86F, pR * 0.72F,
-                    0.18F, 0.82F, 0.95F, 0.97F, 1.00F, 1.0F, true, LightTexture.FULL_BRIGHT);
-            MagicMesh.emitSquarePrismZ(poseStack, pylonBuf, curH * 0.86F, pR * 0.72F, curH * 1.06F, 0.0F,
-                    0.0F, 0.18F, 0.98F, 0.98F, 1.00F, 1.0F, true, LightTexture.FULL_BRIGHT);
-            poseStack.popPose();
-        }
-    }
-
-    private static void renderTempestCageVfx(
-            DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
+    private void renderTempestCageTranslucent(
+            DragonConstructEntity entity, float age, int duration,
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
         float cageR = entity.getRadius();
         float pillarH = entity.getConstructHeight();
@@ -420,56 +373,81 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         int seed = entity.getVisualSeed();
 
         float riseT = Mth.clamp(age / 6.0F, 0.0F, 1.0F);
-        float outT = Mth.clamp((duration - age) / 10.0F, 0.0F, 1.0F);
+        float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.55F), 0.0F, 1.0F);
         float alpha = DragonMath.smoothstep(Mth.clamp(age / 3.0F, 0.0F, 1.0F)) * DragonMath.smoothstep(outT);
         if (alpha < 0.01F) {
             return;
         }
-        float curH = pillarH * MagicMesh.easeOutBack(riseT);
-        float pR = Math.max(0.28F, cageR * 0.058F);
-
-        VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
-        ResourceLocation arcTex = MagicMesh.frame(MagicMesh.TEX_LIGHTNING_ARC, age, 1.3F, 0);
-        VertexConsumer arcBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(arcTex));
-
+        float curH = pillarH * DragonMath.easeOutBack(riseT);
+        float pR = Math.max(0.32F, cageR * 0.068F);
+        VertexConsumer arcBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_MAGIC_BEAM));
+        int phase = Mth.floor(age * 0.5F);
         Vector3f[] midPts = new Vector3f[count];
         Vector3f[] topPts = new Vector3f[count];
         for (int i = 0; i < count; i++) {
             float angle = (Mth.TWO_PI * i) / count;
             float px = Mth.cos(angle) * cageR;
             float pz = Mth.sin(angle) * cageR;
-            midPts[i] = new Vector3f(px, curH * 0.48F, pz);
-            topPts[i] = new Vector3f(px, curH * 0.90F, pz);
-
-            poseStack.pushPose();
-            poseStack.translate(px, curH * 0.90F, pz);
-            MagicMesh.emitFlatXZ(poseStack, ringBuf, pR * 2.1F, 0.0F, age * 9.0F + i * 45.0F,
-                    0.44F, 0.92F, 1.00F, alpha * 0.88F);
-            poseStack.popPose();
+            float h = curH * (0.92F + 0.16F * DragonMath.hash01(seed, 30 + i)) * DragonMath.smoothstep(outT);
+            midPts[i] = new Vector3f(px, h * 0.48F, pz);
+            topPts[i] = new Vector3f(px, h, pz);
+            MagicMesh.emitJaggedBolt(poseStack, arcBuf, new Vector3f(px, 0.0F, pz), topPts[i],
+                    pR * 0.48F, pR, 8, 2, seed + i * 31, phase, alpha);
         }
 
         if (riseT > 0.40F) {
             float arcAlpha = alpha * DragonMath.smoothstep((riseT - 0.40F) / 0.60F);
-            int phase = Mth.floor(age * 0.50F);
             float arcW = Math.max(0.11F, cageR * 0.022F);
             float jitter = Math.max(0.30F, cageR * 0.08F);
 
             for (int i = 0; i < count; i++) {
                 int next = (i + 1) % count;
-                MagicMesh.emitJaggedBolt(poseStack, arcBuf, midPts[i], midPts[next], arcW, jitter, 5, 1,
-                        seed + i * 67, phase, -age * 0.25F, 0.40F, 0.90F, 1.00F, arcAlpha * 0.94F);
-                MagicMesh.emitJaggedBolt(poseStack, arcBuf, topPts[i], topPts[next], arcW * 1.15F, jitter * 1.1F, 5, 1,
-                        seed + 500 + i * 83, phase + 1, age * 0.22F, 0.66F, 0.42F, 1.00F, arcAlpha * 0.96F);
+                MagicMesh.emitJaggedBolt(poseStack, arcBuf, midPts[i], midPts[next], arcW, jitter, 5, 2,
+                        seed + i * 67, phase, arcAlpha);
+                MagicMesh.emitJaggedBolt(poseStack, arcBuf, topPts[i], topPts[next], arcW * 1.10F, jitter * 1.1F, 5, 2,
+                        seed + 500 + i * 83, phase, arcAlpha);
             }
         }
     }
 
-    private static void renderLightningBoltVfx(
+    private void renderLightningBoltBody(
+            DragonConstructEntity entity, float age, int duration, float partialTick,
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
+    ) {
+        float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.55F), 0.0F, 1.0F);
+        if (outT < 0.10F) {
+            return;
+        }
+        double rx = Mth.lerp(partialTick, entity.xOld, entity.getX());
+        double ry = Mth.lerp(partialTick, entity.yOld, entity.getY());
+        double rz = Mth.lerp(partialTick, entity.zOld, entity.getZ());
+        Vec3 target = entity.getTargetPos();
+
+        float dx = (float) (target.x - rx);
+        float dy = (float) (target.y - ry);
+        float dz = (float) (target.z - rz);
+        if (dx * dx + dy * dy + dz * dz < 0.01F) {
+            return;
+        }
+
+        float flashR = Math.max(0.30F, entity.getRadius() * 1.8F) * DragonMath.spellScale(age, duration);
+        int light = LightTexture.FULL_BRIGHT;
+        VertexConsumer orbBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_LIGHTNING_STORM_ORB));
+
+        poseStack.pushPose();
+        poseStack.translate(dx, dy, dz);
+        poseStack.scale(flashR * 1.8F, flashR * 1.8F, flashR * 1.8F);
+        this.lightningStormOrbModel.pose(age, 2.2F, 1.0F);
+        this.lightningStormOrbModel.render(poseStack, orbBuf, light, 1.0F, 1.0F, 1.0F, 0.58F);
+        poseStack.popPose();
+    }
+
+    private void renderLightningBoltTranslucent(
             DragonConstructEntity entity, float age, int duration, float partialTick,
             PoseStack poseStack, MultiBufferSource buffers
     ) {
-        float inT = Mth.clamp(age, 0.0F, 1.0F);
-        float outT = Mth.clamp((duration - age) / Math.max(2.0F, duration * 0.65F), 0.0F, 1.0F);
+        float inT = Mth.clamp(age / Math.min(4.0F, duration * 0.45F), 0.0F, 1.0F);
+        float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.55F), 0.0F, 1.0F);
         float flicker = 0.84F + 0.16F * Mth.sin(age * 5.0F);
         float alpha = inT * DragonMath.smoothstep(outT) * flicker;
         if (alpha < 0.01F) {
@@ -488,114 +466,49 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
             return;
         }
 
-        float width = Math.max(0.12F, entity.getRadius() * 1.55F) * (0.45F + 0.55F * DragonMath.smoothstep(outT));
-        int segments = Mth.clamp((int) (dist * 0.55F), 4, 14);
+        float width = Math.max(0.12F, entity.getRadius() * 1.50F) * DragonMath.spellScale(age, duration);
+        int segments = Mth.clamp((int) (dist * 0.45F), 4, 10);
         float jitter = Mth.clamp(dist * 0.075F, 0.35F, 2.2F);
         int branches = entity.getExtraInt();
-        int phase = Mth.floor(age * 0.55F);
+        int phase = Mth.floor(age * 0.5F);
         int seed = entity.getVisualSeed();
 
-        ResourceLocation arcTex = MagicMesh.frame(MagicMesh.TEX_LIGHTNING_ARC, age, 1.1F, seed & 3);
-        VertexConsumer arcBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(arcTex));
+        VertexConsumer arcBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_MAGIC_BEAM));
 
         MagicMesh.emitJaggedBolt(poseStack, arcBuf, start, end, width, jitter, segments, branches,
-                seed, phase, -age * 0.35F, 0.60F, 0.38F, 1.00F, alpha);
+                seed, phase, alpha);
 
         if (entity.getRadius() >= 0.16F) {
-            MagicMesh.emitJaggedBolt(poseStack, arcBuf, start, end, width * 0.62F, jitter * 1.35F,
-                    Math.max(4, segments - 2), Math.max(0, branches - 1),
-                    seed ^ 0x5A5A5A, phase + 3, age * 0.32F, 0.36F, 0.90F, 1.00F, alpha * 0.78F);
-        }
-
-        poseStack.pushPose();
-        poseStack.translate(end.x, end.y, end.z);
-        float flashR = Math.max(0.42F, width * 2.4F);
-        VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
-        MagicMesh.emitFlatXZ(poseStack, ringBuf, flashR, 0.12F, age * 14.0F, 0.55F, 0.90F, 1.00F, alpha * 0.86F);
-        poseStack.mulPose(Axis.YP.rotationDegrees(age * 16.0F));
-        MagicMesh.emitCrossedPlanesZ(poseStack, arcBuf, -flashR * 0.75F, flashR * 0.75F, flashR * 0.35F,
-                0.0F, 1.0F, 0.94F, 0.96F, 1.00F, alpha * 0.92F, false, LightTexture.FULL_BRIGHT);
-        poseStack.popPose();
-    }
-
-    private static void renderImplosionCoreSolid(
-            DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
-    ) {
-        int suctionTicks = Math.max(6, entity.getExtraInt());
-        if (age >= suctionTicks + 2.0F) {
-            return;
-        }
-        float radius = entity.getRadius();
-        float progress = Mth.clamp(age / (float) suctionTicks, 0.0F, 1.0F);
-        float coreR = Mth.lerp(progress, radius * 0.24F, radius * 0.12F)
-                * (0.45F + 0.55F * MagicMesh.easeOutBack(Mth.clamp(age / 4.0F, 0.0F, 1.0F)));
-        float jitter = progress * 0.14F;
-
-        poseStack.pushPose();
-        try {
-            poseStack.translate(Mth.sin(age * 7.2F) * jitter, Mth.cos(age * 6.4F) * jitter, Mth.sin(age * 5.8F) * jitter);
-            poseStack.mulPose(Axis.YP.rotationDegrees(age * (10.0F + 24.0F * progress)));
-            poseStack.mulPose(Axis.XP.rotationDegrees(age * (7.0F + 18.0F * progress)));
-
-            VertexConsumer heartBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_FIRE_CORE));
-            MagicMesh.emitUvBox(poseStack, heartBuf, coreR * 0.50F, coreR * 0.50F, coreR * 0.50F,
-                    false, 1.00F, 0.88F, 0.52F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
-
-            ResourceLocation coreTex = MagicMesh.frame(MagicMesh.TEX_IMPLOSION_CORE, age, 1.5F, 0);
-            VertexConsumer coreBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(coreTex));
-            MagicMesh.emitUvBox(poseStack, coreBuf, coreR, coreR, coreR,
-                    false, 1.00F, 0.86F, 0.58F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
-
-            poseStack.mulPose(Axis.YP.rotationDegrees(45.0F));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(45.0F));
-            ResourceLocation shellTex = MagicMesh.frame(MagicMesh.TEX_FIRE_SHELL, age, 1.3F, 1);
-            VertexConsumer shellBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(shellTex));
-            MagicMesh.emitUvBox(poseStack, shellBuf, coreR * 1.24F, coreR * 1.24F, coreR * 1.24F,
-                    false, 1.00F, 0.76F, 0.42F, 1.0F, false, true, LightTexture.FULL_BRIGHT);
-        } finally {
-            poseStack.popPose();
+            MagicMesh.emitJaggedBolt(poseStack, arcBuf, start, end, width * 0.62F, jitter * 1.30F,
+                    Math.max(4, segments - 2), Math.max(2, branches - 1),
+                    seed ^ 0x5A5A5A, phase, alpha * 0.68F);
         }
     }
 
-    private static void renderImplosionCoreVfx(
-            DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
+    private void renderImplosionCoreBody(
+            DragonConstructEntity entity, float age, int duration,
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
         int suctionTicks = Math.max(6, entity.getExtraInt());
         float maxR = entity.getRadius();
         int seed = entity.getVisualSeed();
+        int light = LightTexture.FULL_BRIGHT;
 
-        if (age < suctionTicks) {
+        if (age < suctionTicks + 2.0F) {
             float progress = Mth.clamp(age / (float) suctionTicks, 0.0F, 1.0F);
-            float inAlpha = DragonMath.smoothstep(Mth.clamp(age / 3.0F, 0.0F, 1.0F));
-            float shrinkR = Mth.lerp(progress * progress, maxR * 1.05F, maxR * 0.18F);
+            float coreR = Mth.lerp(progress, maxR * 0.28F, maxR * 0.14F)
+                    * DragonMath.spellScale(age, duration);
+            float jitter = progress * progress * 0.18F;
+            float ringPull = Mth.lerp(progress, 1.55F, 0.72F);
 
-            VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
-            VertexConsumer circleBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_CIRCLE_FIRE));
-            ResourceLocation flameTex = MagicMesh.frame(MagicMesh.TEX_LANCE_FIRE, age, 1.4F, 0);
-            VertexConsumer flameBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(flameTex));
-
-            MagicMesh.emitFlatXZ(poseStack, ringBuf, shrinkR, 0.0F, -age * 9.0F,
-                    1.00F, 0.46F, 0.09F, inAlpha * 0.82F);
-            MagicMesh.emitFlatXZ(poseStack, circleBuf, shrinkR * 0.68F, 0.06F, age * 6.5F,
-                    1.00F, 0.88F, 0.60F, inAlpha * 0.78F);
+            VertexConsumer coreBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_FIRE_SOLAR_ORB));
 
             poseStack.pushPose();
-            poseStack.mulPose(Axis.XP.rotationDegrees(54.0F));
-            MagicMesh.emitFlatXZ(poseStack, ringBuf, shrinkR * 0.82F, 0.0F, age * 11.0F,
-                    1.00F, 0.66F, 0.18F, inAlpha * 0.70F);
+            poseStack.translate(Mth.sin(age * 7.2F) * jitter, Mth.cos(age * 6.4F) * jitter, Mth.sin(age * 5.8F) * jitter);
+            poseStack.scale(coreR * 2.1F, coreR * 2.1F, coreR * 2.1F);
+            this.fireSolarOrbModel.pose(age, 1.0F + 2.2F * progress, 1.0F + 0.14F * progress * Mth.sin(age * 3.8F), ringPull);
+            this.fireSolarOrbModel.render(poseStack, coreBuf, light, 1.0F, 1.0F, 1.0F, 1.0F);
             poseStack.popPose();
-
-            for (int i = 0; i < 6; i++) {
-                float a = (Mth.TWO_PI * i) / 6.0F + age * 0.22F;
-                float tilt = ((i % 2 == 0) ? 26.0F : -26.0F) + MagicMesh.hashSigned(seed, 30 + i) * 14.0F;
-                poseStack.pushPose();
-                poseStack.mulPose(Axis.YP.rotationDegrees(a * Mth.RAD_TO_DEG));
-                poseStack.mulPose(Axis.XP.rotationDegrees(tilt));
-                MagicMesh.emitCrossedPlanesZ(poseStack, flameBuf, shrinkR * 0.18F, shrinkR * 1.02F,
-                        Math.max(0.24F, maxR * 0.095F), 1.0F, 0.0F,
-                        1.00F, 0.84F, 0.52F, inAlpha * 0.76F, false, LightTexture.FULL_BRIGHT);
-                poseStack.popPose();
-            }
             return;
         }
 
@@ -603,163 +516,198 @@ public class DragonConstructRenderer extends EntityRenderer<DragonConstructEntit
         float blastDur = Math.max(6.0F, duration - suctionTicks);
         float t = Mth.clamp(blastAge / blastDur, 0.0F, 1.0F);
         float inv = 1.0F - t;
-        float expand = MagicMesh.easeOutCubic(t);
+        if (inv < 0.16F) {
+            return;
+        }
+        float curR = Mth.lerp(DragonMath.easeOutCubic(t), maxR * 0.16F, maxR * 1.15F);
+        VertexConsumer cometBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_FIRE_COMET_BOLT));
+        for (int i = 0; i < 8; i++) {
+            float az = i * 45.0F + DragonMath.hashSigned(seed, 80 + i) * 10.0F;
+            float el = (i % 2 == 0) ? 20.0F : -18.0F;
+            float shardLen = curR * 0.56F * inv;
+            float shardRad = Math.max(0.24F, maxR * 0.10F) * (0.45F + 0.55F * inv);
+            poseStack.pushPose();
+            poseStack.mulPose(Axis.YP.rotationDegrees(az));
+            poseStack.mulPose(Axis.XP.rotationDegrees(el));
+            poseStack.translate(0.0D, 0.0D, curR * 0.48D);
+            poseStack.scale(shardRad * 3.8F, shardRad * 3.8F, shardLen);
+            this.fireCometBoltModel.pose(age + i * 2.0F, blastAge * 0.35F + i, 0.20F * t, 0.0F);
+            this.fireCometBoltModel.render(poseStack, cometBuf, light, 1.0F, 1.0F, 1.0F, 1.0F);
+            poseStack.popPose();
+        }
+    }
+
+    private void renderImplosionCoreTranslucent(
+            DragonConstructEntity entity, float age, int duration,
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
+    ) {
+        int suctionTicks = Math.max(6, entity.getExtraInt());
+        float maxR = entity.getRadius();
+        int light = LightTexture.FULL_BRIGHT;
+
+        if (age < suctionTicks) {
+            float progress = Mth.clamp(age / (float) suctionTicks, 0.0F, 1.0F);
+            float inAlpha = DragonMath.smoothstep(Mth.clamp(age / 3.0F, 0.0F, 1.0F));
+            float shrinkR = Mth.lerp(progress * progress, maxR * 1.04F, maxR * 0.18F);
+
+            float fade = DragonMath.smoothstep((suctionTicks - age) / 2.0F);
+            MagicMesh.emitCircle(poseStack, buffers, DragonConstructEntity.ELEMENT_FIRE,
+                    shrinkR * 0.76F * DragonMath.easeOutBack(age / 3.0F), 0.06F, age, 1.8F, inAlpha * fade * 0.78F);
+
+            VertexConsumer shellBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_FIRE_SOLAR_ORB));
+            float coreR = Mth.lerp(progress, maxR * 0.34F, maxR * 0.18F);
+            poseStack.pushPose();
+            poseStack.scale(coreR * 2.3F, coreR * 2.3F, coreR * 2.3F);
+            this.fireSolarOrbModel.pose(age + 4.0F, -(1.2F + 2.0F * progress), 1.05F, Mth.lerp(progress, 1.75F, 0.85F));
+            this.fireSolarOrbModel.render(poseStack, shellBuf, light, 1.00F, 0.72F, 0.34F, inAlpha * 0.34F);
+            poseStack.popPose();
+            return;
+        }
+
+        float blastAge = age - suctionTicks;
+        float blastDur = Math.max(6.0F, duration - suctionTicks);
+        float t = Mth.clamp(blastAge / blastDur, 0.0F, 1.0F);
+        float inv = 1.0F - t;
         float alpha = DragonMath.smoothstep(Mth.clamp(t * 9.0F, 0.0F, 1.0F)) * DragonMath.smoothstep(inv);
         if (alpha < 0.01F) {
             return;
         }
 
-        float curR = Mth.lerp(expand, maxR * 0.16F, maxR * 1.22F);
-        VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
-        VertexConsumer domeBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_VORTEX_FIRE));
-        ResourceLocation bladeTex = MagicMesh.frame(MagicMesh.TEX_LANCE_FIRE, blastAge, 1.2F, 0);
-        VertexConsumer bladeBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(bladeTex));
-
-        MagicMesh.emitFlatXZ(poseStack, ringBuf, curR, 0.05F, blastAge * 6.0F, 1.00F, 0.46F, 0.09F, alpha * 0.86F);
-        MagicMesh.emitFlatXZ(poseStack, ringBuf, curR * 0.76F, 0.18F, -blastAge * 9.0F, 1.00F, 0.72F, 0.22F, alpha * 0.78F);
-
-        poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(blastAge * 5.0F));
-        MagicMesh.emitFacetedDome(poseStack, domeBuf, curR * 0.84F, curR * 0.84F, curR * 0.84F, false,
-                blastAge * 0.03F, -blastAge * 0.06F, 2.0F, 1.6F, 1.00F, 0.78F, 0.42F, alpha * 0.62F);
-        poseStack.popPose();
-
-        for (int i = 0; i < 8; i++) {
-            float az = i * 45.0F + MagicMesh.hashSigned(seed, 80 + i) * 10.0F;
-            float el = ((i % 2 == 0) ? 20.0F : -18.0F);
+        float curR = Mth.lerp(DragonMath.easeOutCubic(t), maxR * 0.20F, maxR * 1.12F);
+        VertexConsumer shellBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_FIRE_FLAME_WAVE));
+        for (int i = 0; i < 4; i++) {
             poseStack.pushPose();
-            poseStack.mulPose(Axis.YP.rotationDegrees(az));
-            poseStack.mulPose(Axis.XP.rotationDegrees(el));
-            MagicMesh.emitCrossedPlanesZ(poseStack, bladeBuf, curR * 0.12F, curR * 1.05F,
-                    Math.max(0.34F, maxR * 0.14F) * (0.45F + 0.55F * inv), 0.0F, 1.0F,
-                    1.00F, i % 2 == 0 ? 0.88F : 0.76F, i % 2 == 0 ? 0.56F : 0.40F, alpha * 0.82F, false, LightTexture.FULL_BRIGHT);
+            poseStack.mulPose(Axis.YP.rotationDegrees(i * 90.0F + blastAge * 6.5F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(i % 2 == 0 ? 28.0F : -28.0F));
+            poseStack.translate(0.0D, 0.0D, curR * 0.42D);
+            poseStack.scale(curR * 1.10F, Math.max(0.45F, curR * 0.22F), curR * 0.90F);
+            this.fireFlameWaveModel.pose(age + i * 2.0F, 0.24F * t, 0.0F);
+            this.fireFlameWaveModel.render(poseStack, shellBuf, light, 1.00F, 0.74F, 0.34F, alpha * 0.36F);
             poseStack.popPose();
         }
     }
 
-    private static void renderEmberBrandVfx(
-            DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
+    private void renderEmberBrandBody(
+            DragonConstructEntity entity, float age, int duration,
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
         float t = Mth.clamp(age / (float) duration, 0.0F, 1.0F);
-        float inT = Mth.clamp(age / 3.0F, 0.0F, 1.0F);
-        float alpha = DragonMath.smoothstep(inT);
-        if (alpha < 0.01F) {
+        float inT = Mth.clamp(age / Math.min(4.0F, duration * 0.45F), 0.0F, 1.0F);
+        if (inT < 0.12F) {
             return;
         }
-
-        float baseR = entity.getRadius();
-        float h = entity.getConstructHeight();
-        float pulse = 1.0F + 0.08F * Mth.sin(age * (0.55F + 0.95F * t));
-        float tighten = Mth.lerp(t * t, 1.08F, 0.84F);
+        float baseR = entity.getRadius() * DragonMath.spellScale(age, duration);
+        float h = entity.getConstructHeight() * DragonMath.spellScale(age, duration);
+        float pulse = 1.0F + 0.06F * Mth.sin(age * (0.55F + 0.95F * t));
+        float tighten = Mth.lerp(t * t, 1.06F, 0.84F);
         float r = baseR * tighten * pulse;
         float heat = Mth.clamp((t - 0.62F) / 0.38F, 0.0F, 1.0F);
+        int light = LightTexture.FULL_BRIGHT;
 
-        VertexConsumer circleBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_CIRCLE_FIRE));
-        VertexConsumer ringBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_RING_SHOCKWAVE));
-        ResourceLocation fangTex = MagicMesh.frame(MagicMesh.TEX_LANCE_FIRE, age, 1.5F, 0);
-        VertexConsumer fangBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(fangTex));
-
-        MagicMesh.emitFlatXZ(poseStack, circleBuf, r * 1.16F, -h * 0.34F, age * (3.6F + 6.0F * t),
-                1.00F, Mth.lerp(heat, 0.80F, 0.92F), Mth.lerp(heat, 0.48F, 0.68F), alpha * 0.86F);
-        MagicMesh.emitFlatXZ(poseStack, ringBuf, r * 1.04F, 0.0F, -age * (5.5F + 8.0F * t),
-                1.00F, Mth.lerp(heat, 0.52F, 0.80F), Mth.lerp(heat, 0.10F, 0.30F), alpha * 0.82F);
-
+        VertexConsumer fangBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_FIRE_COMET_BOLT));
         for (int i = 0; i < 4; i++) {
             float a = age * (0.14F + 0.20F * t) + i * Mth.HALF_PI;
             float ox = Mth.cos(a) * r * 0.92F;
             float oz = Mth.sin(a) * r * 0.92F;
+            float vib = heat * Mth.sin(age * 6.0F + i * 2.0F) * 0.08F;
             poseStack.pushPose();
             poseStack.translate(ox, 0.08F * Mth.sin(age * 0.4F + i), oz);
             poseStack.mulPose(Axis.YP.rotationDegrees(-a * Mth.RAD_TO_DEG + 90.0F));
             poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
-            MagicMesh.emitCrossedPlanesZ(poseStack, fangBuf, -h * 0.32F, h * 0.42F, Math.max(0.18F, r * 0.26F),
-                    0.0F, 1.0F, 1.00F, Mth.lerp(heat, 0.78F, 0.92F), Mth.lerp(heat, 0.44F, 0.64F), alpha * 0.78F, false, LightTexture.FULL_BRIGHT);
+            poseStack.scale(Math.max(0.22F, r * 0.30F) * 2.3F, Math.max(0.22F, r * 0.30F) * 2.3F, Math.max(0.55F, h * 0.62F));
+            this.fireCometBoltModel.pose(age + i * 2.0F, age * 0.18F + i, 0.14F + vib, 0.0F);
+            this.fireCometBoltModel.render(poseStack, fangBuf, light,
+                    0.98F, Mth.lerp(heat, 0.92F, 0.98F), Mth.lerp(heat, 0.86F, 0.92F), 1.0F);
             poseStack.popPose();
         }
     }
 
-    private static void renderAvalancheSlabSolid(
+    private void renderEmberBrandTranslucent(
+            DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
+    ) {
+        float t = Mth.clamp(age / (float) duration, 0.0F, 1.0F);
+        float inT = Mth.clamp(age / Math.min(4.0F, duration * 0.45F), 0.0F, 1.0F);
+        float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep((duration - age) / 5.0F);
+        if (alpha < 0.01F) {
+            return;
+        }
+        float baseR = entity.getRadius() * DragonMath.spellScale(age, duration);
+        float h = entity.getConstructHeight() * DragonMath.spellScale(age, duration);
+        float pulse = 1.0F + 0.06F * Mth.sin(age * (0.55F + 0.95F * t));
+        float tighten = Mth.lerp(t * t, 1.06F, 0.84F);
+        float r = baseR * tighten * pulse;
+        MagicMesh.emitCircle(poseStack, buffers, DragonConstructEntity.ELEMENT_FIRE,
+                r * 1.12F, -h * 0.34F, age, 1.2F + 0.6F * t, alpha * 0.82F);
+    }
+
+    private void renderAvalancheSlabBody(
             DragonConstructEntity entity, float age, int duration,
             PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
-        float inT = Mth.clamp(age / 2.5F, 0.0F, 1.0F);
-        float outT = Mth.clamp((duration - age) / 4.0F, 0.0F, 1.0F);
+        float inT = Mth.clamp(age / Math.min(4.0F, duration * 0.45F), 0.0F, 1.0F);
+        float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.55F), 0.0F, 1.0F);
         if (inT * outT < 0.04F) {
             return;
         }
         int seed = entity.getVisualSeed();
-        float r = entity.getRadius() * (0.55F + 0.45F * MagicMesh.easeOutCubic(inT));
-        int light = LightTexture.pack(Math.max(13, LightTexture.block(packedLight)), Math.max(13, LightTexture.sky(packedLight)));
+        float r = entity.getRadius() * DragonMath.spellScale(age, duration);
+        int light = MagicMesh.packMinLight(packedLight, 12);
 
-        float aspectX = 0.95F + 0.28F * MagicMesh.hash01(seed, 11);
-        float aspectY = 0.72F + 0.28F * MagicMesh.hash01(seed, 19);
-        float aspectZ = 0.85F + 0.30F * MagicMesh.hash01(seed, 29);
-        float spinRate = 6.5F + 4.0F * MagicMesh.hash01(seed, 37);
+        float aspectX = 0.95F + 0.28F * DragonMath.hash01(seed, 11);
+        float aspectY = 0.72F + 0.28F * DragonMath.hash01(seed, 19);
+        float aspectZ = 0.85F + 0.30F * DragonMath.hash01(seed, 29);
+        float spinRate = 6.5F + 4.0F * DragonMath.hash01(seed, 37);
 
         poseStack.pushPose();
-        try {
-            poseStack.mulPose(Axis.YP.rotationDegrees((seed & 255) + age * spinRate * 0.55F));
-            poseStack.mulPose(Axis.XP.rotationDegrees(18.0F + age * spinRate));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(MagicMesh.hashSigned(seed, 43) * 26.0F));
+        poseStack.mulPose(Axis.YP.rotationDegrees((seed & 255) + age * spinRate * 0.55F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(18.0F + age * spinRate));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(DragonMath.hashSigned(seed, 43) * 26.0F));
 
-            VertexConsumer slabBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_AVALANCHE_ICE));
-            MagicMesh.emitFacetedIceSlab(poseStack, slabBuf, r * aspectX, r * aspectY, r * aspectZ, r * 0.24F,
-                    0.95F, 0.99F, 1.00F, light);
+        VertexConsumer slabBuf = buffers.getBuffer(RenderType.entityTranslucent(MagicMesh.TEX_ICE_GLACIER_CHUNK));
+        poseStack.pushPose();
+        poseStack.scale(r * 1.75F * aspectX, r * 1.75F * aspectY, r * 1.75F * aspectZ);
+        this.iceGlacierChunkModel.pose(age, 0.0F, 0.0F, 1.0F);
+        this.iceGlacierChunkModel.render(poseStack, slabBuf, light, 1.0F, 1.0F, 1.0F, 1.0F);
+        poseStack.popPose();
 
-            VertexConsumer chunkBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_GLACIER_CHUNK));
-            poseStack.pushPose();
-            poseStack.translate(r * 0.28F, -r * 0.14F, -r * 0.18F);
-            poseStack.mulPose(Axis.YP.rotationDegrees(48.0F));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(-24.0F));
-            MagicMesh.emitFacetedIceSlab(poseStack, chunkBuf, r * 0.62F, r * 0.52F, r * 0.58F, -r * 0.14F,
-                    0.86F, 0.96F, 1.00F, light);
-            poseStack.popPose();
+        VertexConsumer shardBuf = buffers.getBuffer(RenderType.entityTranslucent(MagicMesh.TEX_ICE_CRYSTAL_PILLAR));
+        poseStack.pushPose();
+        poseStack.translate(0.0D, r * 0.18D, 0.0D);
+        poseStack.scale(r * 1.72F, r * 0.92F, r * 1.72F);
+        this.iceCrystalPillarModel.poseErupt(age, 3.0F, 1.0F, 0.0F);
+        this.iceCrystalPillarModel.render(poseStack, shardBuf, light, 1.0F, 1.0F, 1.0F, 1.0F);
+        poseStack.popPose();
 
-            VertexConsumer shardBuf = buffers.getBuffer(DraconicRenderTypes.solidCutout(MagicMesh.TEX_ICE_CRYSTAL));
-            for (int i = 0; i < 4; i++) {
-                float az = i * 90.0F + MagicMesh.hashSigned(seed, 60 + i) * 22.0F;
-                float el = (i % 2 == 0 ? 32.0F : -26.0F);
-                poseStack.pushPose();
-                poseStack.mulPose(Axis.YP.rotationDegrees(az));
-                poseStack.mulPose(Axis.XP.rotationDegrees(el));
-                MagicMesh.emitIcePrismZ(poseStack, shardBuf, 4, r * 0.40F, r * 0.24F, r * 0.80F, r * 0.13F,
-                        0.86F, 0.34F, Mth.HALF_PI * 0.5F, 0.90F, 0.97F, 1.00F, light);
-                MagicMesh.emitIcePrismZ(poseStack, shardBuf, 4, r * 0.80F, r * 0.13F, r * 1.18F, 0.0F,
-                        0.34F, 0.00F, Mth.HALF_PI * 0.5F, 0.98F, 1.00F, 1.00F, light);
-                poseStack.popPose();
-            }
-        } finally {
-            poseStack.popPose();
-        }
+        poseStack.popPose();
     }
 
-    private static void renderAvalancheSlabVfx(
-            DragonConstructEntity entity, float age, int duration, PoseStack poseStack, MultiBufferSource buffers
+    private void renderAvalancheSlabTranslucent(
+            DragonConstructEntity entity, float age, int duration,
+            PoseStack poseStack, MultiBufferSource buffers, int packedLight
     ) {
-        float inT = Mth.clamp(age / 2.5F, 0.0F, 1.0F);
-        float outT = Mth.clamp((duration - age) / 4.0F, 0.0F, 1.0F);
+        float inT = Mth.clamp(age / Math.min(4.0F, duration * 0.45F), 0.0F, 1.0F);
+        float outT = Mth.clamp((duration - age) / Math.min(5.0F, duration * 0.55F), 0.0F, 1.0F);
         float alpha = DragonMath.smoothstep(inT) * DragonMath.smoothstep(outT);
         if (alpha < 0.01F) {
             return;
         }
-        float r = entity.getRadius();
+        float r = entity.getRadius() * DragonMath.spellScale(age, duration);
         Vec3 vel = entity.getCurrentSimVelocity();
+        int light = MagicMesh.packMinLight(packedLight, 12);
+
         poseStack.pushPose();
-        try {
-            if (vel.lengthSqr() > 1.0E-5D) {
-                Vec3 dir = vel.normalize();
-                poseStack.mulPose(Axis.YP.rotationDegrees(-DragonMagicCircleEntity.yawFromDirection(dir)));
-                poseStack.mulPose(Axis.XP.rotationDegrees(DragonMagicCircleEntity.pitchFromDirection(dir)));
-            } else {
-                poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
-            }
-            VertexConsumer wakeBuf = buffers.getBuffer(DraconicRenderTypes.magicEmissive(MagicMesh.TEX_VORTEX_ICE));
-            float vScroll = age * 0.30F;
-            poseStack.mulPose(Axis.ZP.rotationDegrees(age * 10.0F));
-            MagicMesh.emitCrossedPlanesZ(poseStack, wakeBuf, -r * 3.1F, r * 0.20F, r * 0.90F,
-                    vScroll, vScroll + 1.8F, 0.78F, 0.96F, 1.00F, alpha * 0.42F, false, LightTexture.FULL_BRIGHT);
-        } finally {
-            poseStack.popPose();
+        if (vel.lengthSqr() > 1.0E-5D) {
+            Vec3 dir = vel.normalize();
+            poseStack.mulPose(Axis.YP.rotationDegrees(-DragonMagicCircleEntity.yawFromDirection(dir)));
+            poseStack.mulPose(Axis.XP.rotationDegrees(DragonMagicCircleEntity.pitchFromDirection(dir)));
+        } else {
+            poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
         }
+        VertexConsumer wakeBuf = buffers.getBuffer(RenderType.entityTranslucent(MagicMesh.TEX_VORTEX_ICE));
+        float vScroll = age * 0.30F;
+        poseStack.mulPose(Axis.ZP.rotationDegrees(age * 9.0F));
+        MagicMesh.emitStarPlanesZ(poseStack, wakeBuf, 2, -r * 2.8F, r * 0.18F, r * 0.34F, r * 0.80F,
+                vScroll, vScroll + 1.6F, 0.78F, 0.96F, 1.00F, alpha * 0.36F, true, false, light);
+        poseStack.popPose();
     }
 }

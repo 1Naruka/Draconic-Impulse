@@ -17,7 +17,6 @@ import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -113,7 +112,6 @@ public class StormDashSpell extends AbstractPrimitiveDragonSpell {
                         1.8F * scale, 4.2F * scale, (float) (8.0D + 2.5D * scale), 14);
                 spawnDirectedVerticalCircle(serverLevel, chest.add(look.scale(1.0D * scale)), look,
                         DragonMagicCircleEntity.ELEMENT_LIGHTNING, 2.0F * scale, 14);
-                sendDraconicParticles(serverLevel, ParticleTypes.FLASH, chest.x, chest.y, chest.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 SpellVfx.castFlash(serverLevel, chest, DragonElement.LIGHTNING, scale * 1.25F);
 
                 LightningSpells.add(new LightningSpells.StormDash(

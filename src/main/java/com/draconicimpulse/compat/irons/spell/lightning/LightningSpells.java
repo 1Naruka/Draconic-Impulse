@@ -11,8 +11,18 @@ import com.draconicimpulse.compat.irons.spell.SpellVfx;
 import com.draconicimpulse.entity.DragonFriendlyFire;
 import com.draconicimpulse.entity.DragonMagicBeamEntity;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
+import com.draconicimpulse.network.S2CSpellAreaPacket.Shape;
 
-import io.redspace.ironsspellbooks.util.ParticleHelper;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
@@ -33,16 +43,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import javax.annotation.Nullable;
 
 public final class LightningSpells {
     private static final Map<UUID, Float> OVERCHARGE_MULTIPLIERS = new HashMap<>();
@@ -92,33 +92,20 @@ public final class LightningSpells {
     ) {
         DamageSource source = lightningDamage(level, SpellEffects.resolveDragon(level, dragonId), SpellEffects.resolveOwner(level, ownerId));
         float finalDamage = damage * overchargeMultiplier(dragonId);
-        SpellEffects.dealAoE(level, dragonId, ownerId, center, radius, finalDamage, 0.30D, knockback, 0.95D, source, hitSet,
+        SpellEffects.dealAoE(level, DragonElement.LIGHTNING, dragonId, ownerId, center, radius, finalDamage, 0.30D, knockback, 0.95D, source, hitSet,
                 stunSlowTicks > 0 ? target -> target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, stunSlowTicks, 1)) : null);
     }
 
     public static void drawArc(ServerLevel level, Vec3 from, Vec3 to, double jitter, int segments, boolean thick) {
         RandomSource rand = level.random;
-        Vec3 prev = from;
         for (int s = 1; s <= segments; s++) {
             double t = (double) s / segments;
-            Vec3 base = from.lerp(to, t);
-            Vec3 next = (s == segments) ? to : base.add(
-                    (rand.nextDouble() - 0.5D) * 2.0D * jitter,
-                    (rand.nextDouble() - 0.5D) * 2.0D * jitter,
-                    (rand.nextDouble() - 0.5D) * 2.0D * jitter
+            Vec3 point = from.lerp(to, t).add(
+                    (rand.nextDouble() - 0.5D) * jitter,
+                    (rand.nextDouble() - 0.5D) * jitter,
+                    (rand.nextDouble() - 0.5D) * jitter
             );
-            int subSteps = thick ? 3 : 2;
-            for (int k = 0; k < subSteps; k++) {
-                Vec3 p = prev.lerp(next, (double) k / subSteps);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRICITY, p.x, p.y, p.z, thick ? 2 : 1, 0.10D, 0.10D, 0.10D, 0.04D);
-                if (thick || k == 0) {
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRIC_SPARKS, p.x, p.y, p.z, thick ? 2 : 1, 0.14D, 0.14D, 0.14D, 0.08D);
-                }
-                if (thick && k == 1) {
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.VIOLET_SPARKS, p.x, p.y, p.z, 1, 0.16D, 0.16D, 0.16D, 0.06D);
-                }
-            }
-            prev = next;
+            SpellVfx.lightningTrail(level, point, 0.12D, thick ? 3 : 1);
         }
     }
 
@@ -147,9 +134,6 @@ public final class LightningSpells {
                     level, skyStart.add(1.6D, -1.5D, -1.6D), groundPos.add(0.4D, 0.2D, -0.4D),
                     boltThickness * 0.60F, 10, 2
             );
-            AbstractPrimitiveDragonSpell.spawnSphereDome(
-                    level, groundPos, DragonWaveEntity.ELEMENT_LIGHTNING, (float) (blastRadius * 0.85D), 12, true
-            );
         }
 
         DamageSource source = lightningDamage(level, SpellEffects.resolveDragon(level, dragonId), SpellEffects.resolveOwner(level, ownerId));
@@ -158,19 +142,20 @@ public final class LightningSpells {
         double shaftRadius = colossal ? (2.5D + 0.70D * scale) : (1.65D + 0.45D * scale);
         Set<UUID> boltHits = new HashSet<>();
         SpellEffects.dealSegmentDamage(
-                level, dragonId, ownerId, null, skyStart, groundPos, shaftRadius, finalDamage, source, boltHits,
+                level, DragonElement.LIGHTNING, dragonId, ownerId, null, skyStart, groundPos, shaftRadius, finalDamage, source, boltHits,
                 target -> {
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, slowTicks, colossal ? 2 : 1));
                     SpellEffects.pushAway(target, groundPos, colossal ? 0.90D : 0.50D, 0.65D);
                 }
         );
         dealAoE(level, dragonId, ownerId, groundPos, blastRadius, damage, slowTicks, colossal ? 0.95D : 0.55D, boltHits);
+        AbstractPrimitiveDragonSpell.spawnSphereDome(
+                level, groundPos, DragonWaveEntity.ELEMENT_LIGHTNING, (float) blastRadius, colossal ? 14 : 10, true
+        );
 
         level.playSound(null, groundPos.x, groundPos.y, groundPos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, colossal ? 3.2F : 2.2F, 0.85F + level.random.nextFloat() * 0.25F);
         level.playSound(null, groundPos.x, groundPos.y, groundPos.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, colossal ? 2.6F : 1.8F, 0.9F + level.random.nextFloat() * 0.2F);
 
-        AbstractPrimitiveDragonSpell.spawnExpandingRing(level, groundPos, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (blastRadius * 1.05D), colossal ? 14 : 10, -1);
-        SpellVfx.lightningImpact(level, groundPos, blastRadius, scale, colossal);
     }
 
     private static Vec3 pickStormStrikePos(
@@ -273,19 +258,13 @@ public final class LightningSpells {
             embedLance(lanceEntityId, impact, 7);
             double blastRadius = 4.6D + 1.5D * scale + 0.4D * spellLevel;
             dealAoE(level, dragonId, ownerId, impact, blastRadius, blastDamage, 45 + spellLevel * 10, 0.90D + 0.15D * scale);
+            AbstractPrimitiveDragonSpell.spawnSphereDome(
+                    level, impact, DragonWaveEntity.ELEMENT_LIGHTNING, (float) blastRadius, 14, true
+            );
 
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 2.8F, 1.05F);
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 2.2F, 1.25F);
 
-            AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_LIGHTNING, (float) (blastRadius * 0.90D), 14, false);
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(level, impact, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (blastRadius * 1.15D), 14, -1);
-            SpellVfx.lightningImpact(level, impact, blastRadius, scale, true);
-
-            for (int i = 0; i < 4; i++) {
-                double a = (Mth.TWO_PI * i) / 4.0D + level.random.nextDouble() * 0.45D;
-                Vec3 end = impact.add(Math.cos(a) * blastRadius * 0.95D, (level.random.nextDouble() - 0.25D) * 2.4D, Math.sin(a) * blastRadius * 0.95D);
-                AbstractPrimitiveDragonSpell.spawnLightningBolt(level, impact, end, 0.14F + 0.04F * scale, 8, 1);
-            }
         }
     }
 
@@ -344,7 +323,7 @@ public final class LightningSpells {
                     DamageSource source = lightningDamage(level, dragon, owner());
                     float dmg = trailDamage * overchargeMultiplier(dragonId);
                     SpellEffects.dealSegmentDamage(
-                            level, dragonId, ownerId, null, segPrev, chest, 1.8D + 0.55D * scale, dmg, source, dashHitSet,
+                            level, DragonElement.LIGHTNING, dragonId, ownerId, null, segPrev, chest, 1.8D + 0.55D * scale, dmg, source, dashHitSet,
                             target -> {
                                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 25, 1));
                                 SpellEffects.pushAway(target, chest, 0.35D, 0.35D);
@@ -394,19 +373,23 @@ public final class LightningSpells {
             float finalDmg = damage * overchargeMultiplier(dragonId);
             AABB entityBox = new AABB(chest, chest).inflate(currR + 1.4D);
             double minR = Math.max(0.0D, prevR - 1.5D);
+            List<Vec3> arcs = new ArrayList<>();
+            double outerRadius = currR + 1.2D;
             for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, entityBox)) {
                 if (!isTarget(target) || hitTargets.contains(target.getUUID())) {
                     continue;
                 }
                 double dist = target.getBoundingBox().getCenter().distanceTo(chest);
-                if (dist >= minR && dist <= currR + 1.2D) {
+                if (dist >= minR && dist <= outerRadius) {
                     hitTargets.add(target.getUUID());
-                    target.hurt(source, finalDmg);
+                    if (target.hurt(source, finalDmg)) {
+                        arcs.add(target.getBoundingBox().getCenter());
+                    }
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 32, 2));
                     SpellEffects.pushAway(target, chest, 1.35D + 0.22D * scale, 0.75D);
                 }
             }
-
+            SpellVfx.area(level, DragonElement.LIGHTNING, Shape.BAND, chest, chest, outerRadius, minR, arcs);
             int maxCounterBolts = 4 + spellLevel;
             double projR = currR + 2.5D;
             AABB projBox = new AABB(chest, chest).inflate(projR);
@@ -424,8 +407,7 @@ public final class LightningSpells {
                     continue;
                 }
                 Vec3 pp = proj.position();
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRIC_SPARKS, pp.x, pp.y, pp.z, 8, 0.25D, 0.25D, 0.25D, 0.18D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRICITY, pp.x, pp.y, pp.z, 4, 0.20D, 0.20D, 0.20D, 0.08D);
+                SpellVfx.lightningImpact(level, pp, 1.0D, scale, false);
                 proj.discard();
                 zappedNow++;
 
@@ -436,12 +418,10 @@ public final class LightningSpells {
                         Vec3 end = counterTarget.getBoundingBox().getCenter();
                         AbstractPrimitiveDragonSpell.spawnLightningBolt(level, pp, end, 0.14F + 0.04F * scale, 8, 2);
                         SpellEffects.dealSegmentDamage(
-                                level, dragonId, ownerId, null, pp, end, 1.05D + 0.25D * scale,
+                                level, DragonElement.LIGHTNING, dragonId, ownerId, null, pp, end, 1.05D + 0.25D * scale,
                                 finalDmg * 0.85F, source, new HashSet<>(),
                                 hit -> {
                                     hit.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 36, 3));
-                                    Vec3 hc = hit.getBoundingBox().getCenter();
-                                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRIC_SPARKS, hc.x, hc.y, hc.z, 8, 0.3D, 0.35D, 0.3D, 0.18D);
                                 }
                         );
                     } else {
@@ -493,9 +473,7 @@ public final class LightningSpells {
             this.scale = scale;
             this.tickDamage = tickDamage;
             this.duration = duration;
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(
-                    level, pos, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (2.0D + 0.65D * scale), 14, -1
-            );
+            SpellVfx.lightningImpact(level, pos, 2.0D + 0.65D * scale, scale, false);
         }
 
         @Override
@@ -505,21 +483,15 @@ public final class LightningSpells {
                 return false;
             }
             double radius = 2.2D + 0.75D * scale;
-            if (age % 20 == 0) {
-                AbstractPrimitiveDragonSpell.spawnExpandingRing(
-                        level, pos, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (radius * 0.95D), 12, -1
-                );
-            }
             if (age % 4 == 0) {
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRICITY, pos.x, pos.y, pos.z, 4, radius * 0.45D, radius * 0.35D, radius * 0.45D, 0.08D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.VIOLET_SPARKS, pos.x, pos.y, pos.z, 3, radius * 0.4D, radius * 0.3D, radius * 0.4D, 0.08D);
+                SpellVfx.lightningTrail(level, pos, radius * 0.4D, 3);
             }
             if (age % 10 == 0) {
                 if (prevPos != null) {
                     DamageSource source = lightningDamage(level, dragon(), owner());
                     float dmg = tickDamage * overchargeMultiplier(dragonId);
                     SpellEffects.dealSegmentDamage(
-                            level, dragonId, ownerId, null, prevPos, pos, radius * 0.85D, dmg, source, new HashSet<>(),
+                            level, DragonElement.LIGHTNING, dragonId, ownerId, null, prevPos, pos, radius * 0.85D, dmg, source, new HashSet<>(),
                             target -> {
                                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 25, 1));
                                 SpellEffects.pushAway(target, pos, 0.25D, 0.30D);
@@ -585,13 +557,6 @@ public final class LightningSpells {
             double boltRadius = 3.0D + 0.90D * scale;
             double skyHeight = 26.0D + 3.5D * scale;
 
-            if (age == 0) {
-                Vec3 pL = stepPoint(0, -lateral);
-                Vec3 pR = stepPoint(0, lateral);
-                AbstractPrimitiveDragonSpell.spawnExpandingRing(level, pL, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (boltRadius * 0.85D), 6, -1);
-                AbstractPrimitiveDragonSpell.spawnExpandingRing(level, pR, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (boltRadius * 0.85D), 6, -1);
-            }
-
             if (age > 0 && age % 4 == 0) {
                 Vec3 pL = stepPoint(strikesDone, -lateral);
                 Vec3 pR = stepPoint(strikesDone, lateral);
@@ -605,7 +570,7 @@ public final class LightningSpells {
                 Vec3 arcR = pR.add(0.0D, 0.9D, 0.0D);
                 AbstractPrimitiveDragonSpell.spawnLightningBolt(level, arcL, arcR, 0.14F + 0.04F * scale, 8, 2);
                 SpellEffects.dealSegmentDamage(
-                        level, dragonId, ownerId, null, arcL, arcR, 1.4D + 0.35D * scale, arcDmg, source, arcHits,
+                        level, DragonElement.LIGHTNING, dragonId, ownerId, null, arcL, arcR, 1.4D + 0.35D * scale, arcDmg, source, arcHits,
                         t -> t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 28, 3))
                 );
 
@@ -613,21 +578,20 @@ public final class LightningSpells {
                 if (prevStepCenter != null) {
                     AbstractPrimitiveDragonSpell.spawnLightningBolt(level, prevStepCenter, stepMid, 0.15F + 0.04F * scale, 9, 2);
                     SpellEffects.dealSegmentDamage(
-                            level, dragonId, ownerId, null, prevStepCenter, stepMid, 1.5D + 0.35D * scale, arcDmg, source, arcHits,
+                            level, DragonElement.LIGHTNING, dragonId, ownerId, null, prevStepCenter, stepMid, 1.5D + 0.35D * scale, arcDmg, source, arcHits,
                             t -> t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 28, 3))
                     );
                 }
                 prevStepCenter = stepMid;
                 strikesDone++;
 
-                if (strikesDone < totalSteps) {
-                    Vec3 nextL = stepPoint(strikesDone, -lateral);
-                    Vec3 nextR = stepPoint(strikesDone, lateral);
-                    AbstractPrimitiveDragonSpell.spawnExpandingRing(level, nextL, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (boltRadius * 0.85D), 6, -1);
-                    AbstractPrimitiveDragonSpell.spawnExpandingRing(level, nextR, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (boltRadius * 0.85D), 6, -1);
-                } else {
+                if (strikesDone >= totalSteps) {
                     return false;
                 }
+            }
+            if (age % 4 == 0) {
+                SpellVfx.lightningTrail(level, stepPoint(strikesDone, -lateral), boltRadius * 0.22D, 5);
+                SpellVfx.lightningTrail(level, stepPoint(strikesDone, lateral), boltRadius * 0.22D, 5);
             }
             age++;
             return true;
@@ -693,7 +657,7 @@ public final class LightningSpells {
                     Vec3 tc = target.getBoundingBox().getCenter();
                     AbstractPrimitiveDragonSpell.spawnLightningBolt(level, pos, tc, 0.14F + 0.04F * scale, 7, 2);
                     SpellEffects.dealSegmentDamage(
-                            level, dragonId, ownerId, null, pos, tc, 0.95D + 0.25D * scale, dmg, source, pulseHits,
+                            level, DragonElement.LIGHTNING, dragonId, ownerId, null, pos, tc, 0.95D + 0.25D * scale, dmg, source, pulseHits,
                             hit -> hit.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 25, 0))
                     );
                 }
@@ -719,13 +683,13 @@ public final class LightningSpells {
             finishConstruct(orbEntityId, impact);
             double blastRadius = 5.5D + 1.8D * scale;
             dealAoE(level, dragonId, ownerId, impact, blastRadius, detonateDamage, 55, 1.05D + 0.15D * scale);
+            AbstractPrimitiveDragonSpell.spawnSphereDome(
+                    level, impact, DragonWaveEntity.ELEMENT_LIGHTNING, (float) blastRadius, 16, true
+            );
 
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 3.0F, 0.9F);
             level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 2.4F, 1.1F);
 
-            AbstractPrimitiveDragonSpell.spawnSphereDome(level, impact, DragonWaveEntity.ELEMENT_LIGHTNING, (float) (blastRadius * 1.02D), 16, false);
-            AbstractPrimitiveDragonSpell.spawnExpandingRing(level, impact, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (blastRadius * 1.20D), 15, -1);
-            SpellVfx.lightningImpact(level, impact, blastRadius, scale, true);
         }
     }
 
@@ -758,11 +722,14 @@ public final class LightningSpells {
             }
 
             if (age % 5 == 0) {
+                RandomSource rand = level.random;
                 for (int i = 0; i < pillarCount; i++) {
-                    double angle = (Mth.TWO_PI * i) / pillarCount;
-                    double px = center.x + Math.cos(angle) * cageRadius;
-                    double pz = center.z + Math.sin(angle) * cageRadius;
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (i & 1) == 0 ? ParticleHelper.ELECTRICITY : ParticleHelper.ELECTRIC_SPARKS, px, center.y + pillarHeight * 0.55D, pz, 2, 0.28D, pillarHeight * 0.35D, 0.28D, 0.08D);
+                    double angle = (Mth.TWO_PI * i) / pillarCount + (rand.nextDouble() - 0.5D) * 0.24D;
+                    double r = cageRadius * (0.92D + rand.nextDouble() * 0.16D);
+                    double px = center.x + Math.cos(angle) * r;
+                    double pz = center.z + Math.sin(angle) * r;
+                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.ELECTRIC_SPARK,
+                            px, center.y + pillarHeight * (0.40D + rand.nextDouble() * 0.30D), pz, 2, 0.30D, pillarHeight * 0.32D, 0.30D, 0.09D);
                 }
             }
 
@@ -777,7 +744,8 @@ public final class LightningSpells {
                 );
                 DamageSource source = lightningDamage(level, dragon(), owner());
                 float dmg = tickDamage * overchargeMultiplier(dragonId);
-
+                List<Vec3> arcs = new ArrayList<>();
+                double damageRadius = cageRadius + 1.5D;
                 for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
                     if (!isTarget(target)) {
                         continue;
@@ -787,10 +755,11 @@ public final class LightningSpells {
                     double dz = tc.z - center.z;
                     double dist = Math.sqrt(dx * dx + dz * dz);
 
-                    if (dist <= cageRadius + 1.5D) {
-                        target.hurt(source, dmg);
+                    if (dist <= damageRadius) {
+                        if (target.hurt(source, dmg)) {
+                            arcs.add(tc);
+                        }
                         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 1));
-                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRIC_SPARKS, tc.x, tc.y, tc.z, 6, 0.35D, 0.4D, 0.35D, 0.14D);
 
                         if (dist >= cageRadius - 1.4D && dist > 0.1D) {
                             double pull = 0.85D + 0.12D * scale;
@@ -799,6 +768,7 @@ public final class LightningSpells {
                         }
                     }
                 }
+                SpellVfx.area(level, DragonElement.LIGHTNING, Shape.IMPACT, center, center, damageRadius, 0.0D, arcs);
             }
             return true;
         }
@@ -855,9 +825,9 @@ public final class LightningSpells {
 
             if (age % 3 == 0) {
                 Vec3[] wings = AbstractPrimitiveDragonSpell.getDragonWingOrigins(dragon);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRICITY, chest.x, chest.y, chest.z, 4, 0.75D * scale, 0.55D * scale, 0.75D * scale, 0.10D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRIC_SPARKS, wings[0].x, wings[0].y, wings[0].z, 3, 0.35D * scale, 0.35D * scale, 0.35D * scale, 0.10D);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, SpellVfx.VIOLET_SPARKS, wings[1].x, wings[1].y, wings[1].z, 3, 0.35D * scale, 0.35D * scale, 0.35D * scale, 0.10D);
+                SpellVfx.lightningTrail(level, chest, 0.65D * scale, 3);
+                SpellVfx.lightningTrail(level, wings[0], 0.35D * scale, 2);
+                SpellVfx.lightningTrail(level, wings[1], 0.35D * scale, 2);
                 if (age % 12 == 0) {
                     AbstractPrimitiveDragonSpell.spawnLightningBolt(level, wings[0], wings[1], 0.09F + 0.03F * scale, 5, 1);
                 }
@@ -865,11 +835,6 @@ public final class LightningSpells {
 
             if (age % 15 == 0) {
                 double auraRadius = 4.5D + 1.5D * scale;
-                if (age % 30 == 0) {
-                    AbstractPrimitiveDragonSpell.spawnExpandingRing(
-                            level, chest, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (auraRadius * 0.85D), 14, dragon.getId()
-                    );
-                }
                 dealAoE(level, dragonId, ownerId, chest, auraRadius, auraShockDamage, 20, 0.30D);
             }
             return true;
@@ -903,7 +868,6 @@ public final class LightningSpells {
 
             if (age % 4 == 0) {
                 SpellVfx.stormCloud(level, new Vec3(center.x, cloudY, center.z), stormRadius * 0.62D, 1.5D, true);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleHelper.ELECTRICITY, center.x, cloudY - 1.5D, center.z, 10, stormRadius * 0.62D, 1.3D, stormRadius * 0.62D, 0.10D);
             }
             if (age % 10 == 0) {
                 double a1 = level.random.nextDouble() * Mth.TWO_PI;
@@ -931,7 +895,6 @@ public final class LightningSpells {
         private final int spellLevel;
         private final int chargeTicks = 10;
         private final int beamTicks = 20;
-        private Vec3 lastEndPoint;
         private int beamEntityId = -1;
         private int helixEntityId = -1;
 
@@ -981,13 +944,17 @@ public final class LightningSpells {
                             level, dragon, owner, DragonElement.LIGHTNING, 1.45F, chargeTicks + 6, true, 0.55F
                     );
                 }
-                double r = (1.6D - (age / (double) chargeTicks) * 1.1D) * (1.2D + 0.6D * scale);
-                for (int i = 0; i < 4; i++) {
-                    double a = age * 0.7D + (Mth.TWO_PI * i) / 4.0D;
-                    double ox = Math.cos(a) * r;
-                    double oz = Math.sin(a) * r;
-                    double oy = Math.sin(a * 2.0D) * r * 0.5D;
-                    AbstractPrimitiveDragonSpell.sendDraconicParticles(level, (i & 1) == 0 ? ParticleHelper.ELECTRICITY : ParticleHelper.ELECTRIC_SPARKS, spawnPos.x + ox, spawnPos.y + oy, spawnPos.z + oz, 2, 0.12D, 0.12D, 0.12D, 0.08D);
+                if ((age & 1) == 0) {
+                    RandomSource rand = level.random;
+                    double r = (1.5D - (age / (double) chargeTicks) * 1.0D) * (1.1D + 0.55D * scale);
+                    for (int i = 0; i < 2; i++) {
+                        double a = rand.nextDouble() * Mth.TWO_PI;
+                        double ox = Math.cos(a) * r;
+                        double oz = Math.sin(a) * r;
+                        double oy = (rand.nextDouble() - 0.5D) * r * 0.8D;
+                        AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.ELECTRIC_SPARK,
+                                spawnPos.x + ox, spawnPos.y + oy, spawnPos.z + oz, 2, 0.18D, 0.18D, 0.18D, 0.09D);
+                    }
                 }
                 if (age == 1 || age == 5 || age == 9) {
                     level.playSound(null, spawnPos.x, spawnPos.y, spawnPos.z, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 2.2F, 0.7F + age * 0.12F);
@@ -1000,9 +967,7 @@ public final class LightningSpells {
             Vec3 rayEnd = spawnPos.add(dir.scale(maxRange));
             BlockHitResult hit = clipBlock(spawnPos, rayEnd, owner);
             Vec3 beamEnd = hit.getType() != HitResult.Type.MISS ? hit.getLocation() : rayEnd;
-            lastEndPoint = beamEnd;
 
-            double actualRange = spawnPos.distanceTo(beamEnd);
             double beamRadius = 2.4D + 0.90D * scale;
 
             if (beamAge == 1) {
@@ -1028,25 +993,14 @@ public final class LightningSpells {
                 this.helixEntityId = helix.getId();
                 level.playSound(null, spawnPos.x, spawnPos.y, spawnPos.z, SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 3.0F, 0.75F);
                 level.playSound(null, spawnPos.x, spawnPos.y, spawnPos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 3.2F, 0.7F);
-                AbstractPrimitiveDragonSpell.sendDraconicParticles(level, ParticleTypes.FLASH, spawnPos.x, spawnPos.y, spawnPos.z, 2, 0.2D, 0.2D, 0.2D, 0.0D);
-            }
-
-            if (beamAge % 2 == 1) {
-                int steps = Math.max(8, Math.min(18, (int) (actualRange / 2.8D)));
-                for (int i = 1; i <= steps; i++) {
-                    Vec3 p = spawnPos.lerp(beamEnd, (double) i / steps);
-                    SpellVfx.lightningTrail(level, p, 0.65D * scale, 2);
-                }
-            }
-            if (beamAge % 5 == 0) {
-                AbstractPrimitiveDragonSpell.spawnLightningBolt(level, spawnPos, beamEnd, 0.18F + 0.08F * scale, 6, 2);
+                SpellVfx.castFlash(level, spawnPos, DragonElement.LIGHTNING, scale);
             }
 
             if (beamAge % 2 == 1) {
                 DamageSource source = lightningDamage(level, dragon, owner);
                 float dmg = beamTickDamage * overchargeMultiplier(dragonId);
                 SpellEffects.dealSegmentDamage(
-                        level, dragonId, ownerId, null, spawnPos, beamEnd, beamRadius, dmg, source, new HashSet<>(),
+                        level, DragonElement.LIGHTNING, dragonId, ownerId, null, spawnPos, beamEnd, beamRadius, dmg, source, new HashSet<>(),
                         target -> {
                             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 2));
                             target.push(dir.x * 0.45D, 0.12D, dir.z * 0.45D);
@@ -1056,16 +1010,15 @@ public final class LightningSpells {
             }
 
             if (beamAge >= beamTicks) {
-                Vec3 blastCenter = lastEndPoint != null ? lastEndPoint : beamEnd;
                 double shockwaveRadius = 10.0D + 3.0D * scale + spellLevel * 0.8D;
-                dealAoE(level, dragonId, ownerId, blastCenter, shockwaveRadius, shockwaveDamage, 80, 1.55D + 0.25D * scale);
+                dealAoE(level, dragonId, ownerId, beamEnd, shockwaveRadius, shockwaveDamage, 80, 1.55D + 0.25D * scale);
+                AbstractPrimitiveDragonSpell.spawnSphereDome(
+                        level, beamEnd, DragonWaveEntity.ELEMENT_LIGHTNING, (float) shockwaveRadius, 18, true
+                );
 
-                level.playSound(null, blastCenter.x, blastCenter.y, blastCenter.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 4.0F, 0.65F);
-                level.playSound(null, blastCenter.x, blastCenter.y, blastCenter.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 3.5F, 0.75F);
+                level.playSound(null, beamEnd.x, beamEnd.y, beamEnd.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 4.0F, 0.65F);
+                level.playSound(null, beamEnd.x, beamEnd.y, beamEnd.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 3.5F, 0.75F);
 
-                AbstractPrimitiveDragonSpell.spawnSphereDome(level, blastCenter, DragonWaveEntity.ELEMENT_LIGHTNING, (float) (shockwaveRadius * 1.05D), 22, false);
-                AbstractPrimitiveDragonSpell.spawnExpandingRing(level, blastCenter, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (shockwaveRadius * 1.25D), 18, -1);
-                SpellVfx.lightningImpact(level, blastCenter, shockwaveRadius, scale, true);
                 return false;
             }
             return true;

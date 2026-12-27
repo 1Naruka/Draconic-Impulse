@@ -1155,7 +1155,7 @@ public final class DragonWindTrailRenderer {
             boolean emissiveCore
     ) {
         double scale = basis.scale;
-        float eased = strength * strength * (3.0F - 2.0F * strength);
+        float eased = DragonMath.smoothstep(strength);
 
         Vec3 vel = new Vec3(dragon.getX() - dragon.xo, dragon.getY() - dragon.yo, dragon.getZ() - dragon.zo);
         double velLenSq = vel.lengthSqr();

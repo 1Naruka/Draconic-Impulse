@@ -20,6 +20,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
 import net.minecraft.client.CameraType;
@@ -526,8 +527,7 @@ public final class DragonClientEffects {
         if (intensity <= 0.10F) {
             return;
         }
-        float s = Mth.clamp((intensity - 0.10F) / 0.90F, 0.0F, 1.0F);
-        float easedS = s * s * (3.0F - 2.0F * s);
+        float easedS = DragonMath.smoothstep(0.10F, 1.00F, intensity);
         float cx = w * 0.5F;
         float cy = h * 0.5F;
         float maxR = Mth.sqrt(cx * cx + cy * cy);
@@ -729,7 +729,7 @@ public final class DragonClientEffects {
             }
         }
 
-        @SubscribeEvent
+        @SubscribeEvent(priority = EventPriority.LOWEST)
         public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || !mc.player.isAlive() || mc.player.isDeadOrDying()) {
@@ -739,66 +739,28 @@ public final class DragonClientEffects {
             if (mc.isPaused() || event.getCamera().getEntity() != mc.player) {
                 return;
             }
-
             if (event.getCamera() instanceof DragonCameraAccess access && access.draconicimpulse$isUsingQuaternionCamera()) {
                 return;
             }
 
             float partialTick = Mth.clamp((float) event.getPartialTick(), 0.0F, 1.0F);
-            float rollIntensity = DraconicImpulseConfig.getCameraRollIntensity();
-            boolean screenshake = DraconicImpulseConfig.isScreenshakeEnabled();
-
-            float landingShake = (screenshake && DraconicImpulseConfig.isHeavyLandingShockwaveEnabled())
-                    ? DragonCameraDynamics.getInterpolatedLandingShake(partialTick)
-                    : 0.0F;
-            float ultShake = screenshake
-                    ? DragonCameraDynamics.getInterpolatedUltimateShake(partialTick)
-                    : 0.0F;
-
-            float lightRollDelta = 0.0F;
-            LivingEntity lightMount = getRiddenLightMount();
-            if (lightMount instanceof LightMountFlightAccess flight && DraconicImpulseConfig.isLightMountFlightEffectsEnabled()) {
-                float bank = flight.draconicimpulse$getBankAngle(partialTick);
-                boolean firstPerson = mc.options.getCameraType().isFirstPerson();
-                float reverseSign = mc.options.getCameraType() == net.minecraft.client.CameraType.THIRD_PERSON_FRONT ? -1.0F : 1.0F;
-                float mult = firstPerson ? 0.42F : (0.24F * reverseSign);
-                lightRollDelta = bank * mult * rollIntensity;
-            }
-
-            if (landingShake <= DragonCameraDynamics.SHAKE_EPSILON
-                    && ultShake <= DragonCameraDynamics.SHAKE_EPSILON
-                    && Math.abs(lightRollDelta) <= 0.01F) {
-                return;
-            }
-
-            float pitchDelta = 0.0F;
-            float yawDelta = 0.0F;
-            float rollDelta = Float.isFinite(lightRollDelta) ? lightRollDelta : 0.0F;
-
-            if (landingShake > DragonCameraDynamics.SHAKE_EPSILON) {
-                float time = DragonCameraDynamics.getLandingShakeTick() + partialTick;
-                float amp = landingShake * 2.8F * DragonCameraDynamics.DRAGON_SHAKE_SCALE;
-                pitchDelta += Mth.sin(time * 3.9F) * amp * 0.85F;
-                yawDelta += Mth.cos(time * 3.1F + 0.8F) * amp * 0.50F;
-                rollDelta += Mth.sin(time * 4.7F + 1.4F) * amp * rollIntensity;
-            }
-
-            if (ultShake > DragonCameraDynamics.SHAKE_EPSILON) {
-                float time = DragonCameraDynamics.getUltimateShakeTick() + partialTick;
-                float amp = ultShake * 2.6F * DragonCameraDynamics.DRAGON_SHAKE_SCALE;
-                pitchDelta += Mth.sin(time * 3.4F) * amp * 0.90F;
-                yawDelta += Mth.cos(time * 2.8F + 1.1F) * amp * 0.60F;
-                rollDelta += Mth.sin(time * 4.1F + 0.5F) * amp * 0.95F * rollIntensity;
-            }
-
-            if (!Float.isFinite(pitchDelta) || !Float.isFinite(yawDelta) || !Float.isFinite(rollDelta)) {
+            CameraType cameraType = mc.options.getCameraType();
+            Vector3f shake = DragonCameraDynamics.computeShake(getRiddenDragon(), cameraType.isFirstPerson(), partialTick);
+            if (!shake.isFinite()) {
                 DragonCameraDynamics.resetShakes();
                 return;
             }
 
-            event.setPitch(Mth.clamp(event.getPitch() + pitchDelta, -89.0F, 89.0F));
-            event.setYaw(event.getYaw() + yawDelta);
-            event.setRoll(event.getRoll() + rollDelta);
+            if (getRiddenLightMount() instanceof LightMountFlightAccess flight && DraconicImpulseConfig.isLightMountFlightEffectsEnabled()) {
+                float bank = flight.draconicimpulse$getBankAngle(partialTick);
+                float mult = cameraType.isFirstPerson() ? 0.42F : (cameraType == CameraType.THIRD_PERSON_FRONT ? -0.24F : 0.24F);
+                shake.z += bank * mult * DraconicImpulseConfig.getCameraRollIntensity();
+            }
+            if (shake.lengthSquared() > 0.0F) {
+                event.setPitch(event.getPitch() + shake.x());
+                event.setYaw(event.getYaw() + shake.y());
+                event.setRoll(event.getRoll() + shake.z());
+            }
         }
 
         @SubscribeEvent
@@ -852,7 +814,8 @@ public final class DragonClientEffects {
                 mc.player.setXRot(cleanPitch);
                 mc.player.xRotO = cleanPitch;
                 mc.player.yRotO = mc.player.getYRot();
-                DragonCameraDynamics.reset();
+                DragonCameraDynamics.resetSpringsOnly();
+                DragonCameraDynamics.resetShakes();
                 stopWindSound();
             }
             wasRidingDragon = (dragon != null);

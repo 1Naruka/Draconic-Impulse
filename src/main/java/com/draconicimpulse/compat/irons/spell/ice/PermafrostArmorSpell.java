@@ -7,7 +7,6 @@ import com.draconicimpulse.compat.irons.PrimitiveSchoolRegistry;
 import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.compat.irons.spell.AbstractPrimitiveDragonSpell;
 import com.draconicimpulse.compat.irons.spell.SpellVfx;
-import com.draconicimpulse.entity.DragonMagicCircleEntity;
 
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
@@ -16,7 +15,6 @@ import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
-import io.redspace.ironsspellbooks.util.ParticleHelper;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -122,12 +120,7 @@ public class PermafrostArmorSpell extends AbstractPrimitiveDragonSpell {
                         serverLevel, chest, DragonWaveEntity.ELEMENT_ICE,
                         (float) (1.75D + 0.95D * scale), (float) (2.9D + 1.45D * scale), duration, dragon.getId()
                 );
-                spawnExpandingRing(serverLevel, chest, DragonMagicCircleEntity.ELEMENT_ICE,
-                        (float) (3.0D + 1.3D * scale), 14, -1);
-
-                double spread = 1.15D + 0.60D * scale;
-                sendDraconicParticles(serverLevel, ParticleHelper.SNOWFLAKE, chest.x, chest.y, chest.z, (int) (10 + 4 * scale), spread, spread * 0.60D, spread, 0.08D);
-                sendDraconicParticles(serverLevel, SpellVfx.ICE_SPARKS, chest.x, chest.y, chest.z, (int) (10 + 4 * scale), spread, spread * 0.60D, spread, 0.10D);
+                SpellVfx.iceImpact(serverLevel, chest, 3.0D + 1.3D * scale, scale, false);
 
                 IceSpells.add(new IceSpells.PermafrostArmor(
                         serverLevel, dragon.getUUID(), player.getUUID(), duration

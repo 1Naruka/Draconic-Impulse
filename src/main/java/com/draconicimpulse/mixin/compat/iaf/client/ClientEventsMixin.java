@@ -1,6 +1,8 @@
 package com.draconicimpulse.mixin.compat.iaf.client;
 
+import com.draconicimpulse.client.DragonCameraAccess;
 import com.draconicimpulse.client.DragonClientEffects;
+import com.draconicimpulse.client.ShoulderSurfingCompat;
 import com.draconicimpulse.compat.irons.IronsCompat;
 import com.draconicimpulse.entity.DragonSeats;
 
@@ -17,10 +19,28 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.client.event.RenderLivingEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 
 @Mixin(ClientEvents.class)
 public abstract class ClientEventsMixin {
+    @Inject(
+            method = "onCameraSetup(Lnet/minecraftforge/client/event/ViewportEvent$ComputeCameraAngles;)V",
+            at = @At("HEAD"),
+            cancellable = true,
+            remap = false
+    )
+    private void draconicimpulse$skipDragonCamera(ViewportEvent.ComputeCameraAngles event, CallbackInfo ci) {
+        Minecraft mc = Minecraft.getInstance();
+        if (ShoulderSurfingCompat.isActive()
+                || (event.getCamera() instanceof DragonCameraAccess access && access.draconicimpulse$isUsingQuaternionCamera())
+                || (mc.player != null
+                && mc.player.getVehicle() instanceof EntityDragonBase dragon
+                && DragonSeats.isPlayerSeatPassenger(dragon, mc.player))) {
+            ci.cancel();
+        }
+    }
+
     @Inject(
             method = "onPreRenderLiving(Lnet/minecraftforge/client/event/RenderLivingEvent$Pre;)V",
             at = @At("HEAD"),

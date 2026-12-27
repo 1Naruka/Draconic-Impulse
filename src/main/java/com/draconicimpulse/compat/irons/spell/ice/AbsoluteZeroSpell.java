@@ -16,7 +16,6 @@ import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
-import io.redspace.ironsspellbooks.util.ParticleHelper;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -126,16 +125,16 @@ public class AbsoluteZeroSpell extends AbstractPrimitiveDragonSpell {
             if (dragon != null) {
                 float scale = getDragonScale(dragon);
                 Vec3 chest = getDragonChestOrigin(dragon);
-                double gatherRadius = 2.8D * scale;
-                for (int i = 0; i < 3; i++) {
+                if ((dragon.tickCount & 1) == 0) {
+                    double gatherRadius = 2.6D * scale;
                     double angle = serverLevel.random.nextDouble() * Mth.TWO_PI;
-                    double elev = (serverLevel.random.nextDouble() - 0.5D) * gatherRadius;
+                    double elev = (serverLevel.random.nextDouble() - 0.5D) * gatherRadius * 0.75D;
                     double px = chest.x + Math.cos(angle) * gatherRadius;
                     double py = chest.y + elev;
                     double pz = chest.z + Math.sin(angle) * gatherRadius;
-                    sendDraconicParticles(serverLevel, ParticleHelper.SNOWFLAKE, px, py, pz, 1, 0.10D, 0.10D, 0.10D, 0.05D);
+                    sendDraconicParticles(serverLevel, ParticleTypes.SNOWFLAKE, px, py, pz, 2, 0.28D, 0.24D, 0.28D, 0.04D);
+                    sendDraconicParticles(serverLevel, SpellVfx.PACKED_ICE_SHARDS, chest.x, chest.y, chest.z, 3, 0.65D * scale, 0.45D * scale, 0.65D * scale, 0.08D);
                 }
-                sendDraconicParticles(serverLevel, SpellVfx.ICE_SPARKS, chest.x, chest.y, chest.z, 4, 0.48D * scale, 0.48D * scale, 0.48D * scale, 0.06D);
 
                 if ((dragon.tickCount & 3) == 0) {
                     double chillR = 10.0D + 3.0D * scale;
@@ -157,15 +156,10 @@ public class AbsoluteZeroSpell extends AbstractPrimitiveDragonSpell {
             if (dragon != null) {
                 float scale = getDragonScale(dragon);
                 Vec3 chest = getDragonChestOrigin(dragon);
-                float maxRadius = (float) (16.0D + 5.0D * scale + spellLevel * 1.6D);
 
                 serverLevel.playSound(null, chest.x, chest.y, chest.z, SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 3.6F, 0.45F);
                 serverLevel.playSound(null, chest.x, chest.y, chest.z, SoundEvents.PLAYER_HURT_FREEZE, SoundSource.PLAYERS, 3.0F, 0.55F);
-                spawnSphereDome(serverLevel, chest, DragonWaveEntity.ELEMENT_ICE, maxRadius, 18, false);
-                spawnExpandingRing(serverLevel, chest, DragonMagicCircleEntity.ELEMENT_ICE, maxRadius * 0.94F, 16, -1);
-                sendDraconicParticles(serverLevel, ParticleTypes.FLASH, chest.x, chest.y, chest.z, 2, 0.5D, 0.5D, 0.5D, 0.0D);
-                sendDraconicParticles(serverLevel, ParticleHelper.SNOWFLAKE, chest.x, chest.y, chest.z, (int) (18 + 6 * scale), 1.3D * scale, 0.9D * scale, 1.3D * scale, 0.20D);
-                sendDraconicParticles(serverLevel, SpellVfx.ICE_SPARKS, chest.x, chest.y, chest.z, (int) (16 + 6 * scale), 1.3D * scale, 0.9D * scale, 1.3D * scale, 0.22D);
+                SpellVfx.iceImpact(serverLevel, chest, 4.0D * scale, scale, true);
 
                 IceSpells.add(new IceSpells.AbsoluteZeroPulse(
                         serverLevel, dragon.getUUID(), player.getUUID(), chest, scale, getDamage(spellLevel, player), spellLevel

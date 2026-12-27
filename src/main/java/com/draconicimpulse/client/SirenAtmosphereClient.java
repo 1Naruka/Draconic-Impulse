@@ -2,6 +2,7 @@ package com.draconicimpulse.client;
 
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.compat.iaf.IafCompat;
+import com.draconicimpulse.entity.DragonMath;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
@@ -145,7 +146,7 @@ public final class SirenAtmosphereClient {
             return;
         }
 
-        float smooth = raw * raw * (3.0F - 2.0F * raw);
+        float smooth = DragonMath.smoothstep(raw);
         float pulse = 0.88F + 0.12F * Mth.sin((pulseTicks + partialTick) * 0.11F);
         float eff = smooth * pulse;
 

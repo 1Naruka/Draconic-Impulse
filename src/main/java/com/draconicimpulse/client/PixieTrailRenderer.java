@@ -3,6 +3,7 @@ package com.draconicimpulse.client;
 import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafCompat;
+import com.draconicimpulse.entity.DragonMath;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -372,8 +373,7 @@ public final class PixieTrailRenderer {
     }
 
     private static float computeRibbonAlpha(float t) {
-        float headIn = Mth.clamp(t / 0.14F, 0.0F, 1.0F);
-        headIn = headIn * headIn * (3.0F - 2.0F * headIn);
+        float headIn = DragonMath.smoothstep(t / 0.14F);
         float tailOut = (1.0F - t) * (1.0F - t);
         return headIn * tailOut;
     }

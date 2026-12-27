@@ -1,9 +1,13 @@
 package com.draconicimpulse.client;
 
 import com.draconicimpulse.DraconicImpulse;
-
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -14,11 +18,6 @@ import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
 
 @Mod.EventBusSubscriber(modid = DraconicImpulse.MODID, value = Dist.CLIENT)
 public final class DragonPostVfxRenderer {
@@ -45,6 +44,7 @@ public final class DragonPostVfxRenderer {
     }
 
     public static void clear() {
+        SpellAreaRenderer.clear();
         QUEUE.clear();
         USED_TYPES.clear();
     }
@@ -56,6 +56,9 @@ public final class DragonPostVfxRenderer {
 
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
+        if (ShaderCompat.isRenderingShadowPass()) {
+            return;
+        }
         RenderLevelStageEvent.Stage stage = event.getStage();
         if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
             if (!QUEUE.isEmpty()) {
@@ -63,13 +66,18 @@ public final class DragonPostVfxRenderer {
             }
             return;
         }
-        if (stage != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || QUEUE.isEmpty()) {
+        if (stage != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             return;
         }
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
             clear();
+            return;
+        }
+
+        SpellAreaRenderer.enqueue(mc.level, event.getPartialTick());
+        if (QUEUE.isEmpty()) {
             return;
         }
 

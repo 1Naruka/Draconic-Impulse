@@ -80,7 +80,7 @@ public abstract class CeEntityAmphithereMixin extends TamableAnimal implements L
     @Inject(method = "switchNavigator", at = @At("TAIL"), remap = false)
     private void draconicimpulse$useSmoothFlyMoveControl(int navigatorType, CallbackInfo ci) {
         if (this.navigatorType == 1) {
-            this.moveControl = new SmoothFlyMoveControl((EntityAmphithere) (Object) this);
+            this.moveControl = new SmoothFlyMoveControl(this, this.draconicimpulse$flightGoal);
         }
     }
 
@@ -102,6 +102,14 @@ public abstract class CeEntityAmphithereMixin extends TamableAnimal implements L
                 && self.isFlying()
                 && this.draconicimpulse$flightGoal != null
                 && this.draconicimpulse$flightGoal.shouldHoldFlight()) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "flightReworkTravel", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
+    private void draconicimpulse$preserveWildFlight(CallbackInfo ci) {
+        if (!this.level().isClientSide && this.draconicimpulse$flightGoal.isWildFlight()
+                && !this.isInWater() && !this.isInLava()) {
             ci.cancel();
         }
     }

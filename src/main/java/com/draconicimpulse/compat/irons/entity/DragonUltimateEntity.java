@@ -1,24 +1,18 @@
 package com.draconicimpulse.compat.irons.entity;
 
+import com.draconicimpulse.entity.DragonSpellEntity;
+
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
-public class DragonUltimateEntity extends Entity {
-    public static final int ELEMENT_FIRE = 0;
-    public static final int ELEMENT_ICE = 1;
-    public static final int ELEMENT_LIGHTNING = 2;
-
+public class DragonUltimateEntity extends DragonSpellEntity {
     private static final EntityDataAccessor<Integer> DATA_ELEMENT =
             SynchedEntityData.defineId(DragonUltimateEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> DATA_RADIUS =
@@ -38,9 +32,6 @@ public class DragonUltimateEntity extends Entity {
 
     public DragonUltimateEntity(EntityType<? extends DragonUltimateEntity> type, Level level) {
         super(type, level);
-        this.noPhysics = true;
-        this.setNoGravity(true);
-        this.noCulling = true;
     }
 
     public static DragonUltimateEntity create(
@@ -78,6 +69,7 @@ public class DragonUltimateEntity extends Entity {
         this.entityData.define(DATA_SEED, 1);
     }
 
+    @Override
     public int getElement() {
         return this.entityData.get(DATA_ELEMENT);
     }
@@ -94,6 +86,7 @@ public class DragonUltimateEntity extends Entity {
         this.entityData.set(DATA_RADIUS, Math.max(10.0F, radius));
     }
 
+    @Override
     public int getDuration() {
         return this.entityData.get(DATA_DURATION);
     }
@@ -139,13 +132,8 @@ public class DragonUltimateEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        this.xo = this.getX();
-        this.yo = this.getY();
-        this.zo = this.getZ();
 
-        if (!this.level().isClientSide && this.tickCount >= getDuration()) {
-            this.discard();
-        }
+        finishTick(false);
     }
 
     @Override
@@ -206,10 +194,5 @@ public class DragonUltimateEntity extends Entity {
         tag.putFloat("FocalZ", getFocalZ());
         tag.putInt("Seed", getVisualSeed());
         tag.putInt("Age", this.tickCount);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

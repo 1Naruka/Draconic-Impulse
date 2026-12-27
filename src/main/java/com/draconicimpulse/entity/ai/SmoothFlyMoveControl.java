@@ -11,16 +11,18 @@ import net.minecraft.world.phys.Vec3;
 
 public final class SmoothFlyMoveControl extends MoveControl {
     private final TamableAnimal amp;
+    private final AmphithereFlightGoal flightGoal;
 
-    public SmoothFlyMoveControl(TamableAnimal amp) {
+    public SmoothFlyMoveControl(TamableAnimal amp, AmphithereFlightGoal flightGoal) {
         super(amp);
         this.amp = amp;
+        this.flightGoal = flightGoal;
     }
 
     @Override
     public void tick() {
         IafAmphithere data = IafCompat.amphithere(amp);
-        if (!data.iaf$canMove() || amp.getControllingPassenger() != null || data.iaf$isFallen()) {
+        if (flightGoal.isWildFlight() || !data.iaf$canMove() || amp.getControllingPassenger() != null || data.iaf$isFallen()) {
             this.operation = Operation.WAIT;
             return;
         }

@@ -55,6 +55,8 @@ public final class ClientConfigScreen extends Screen {
         this.optionList.addToggle("enableFirstPersonHeadFollow", c.enableFirstPersonHeadFollow);
         this.optionList.addDoubleSlider("cameraRollIntensity", c.cameraRollIntensity, 0.0D, 1.5D, 0.05D);
         this.optionList.addToggle("enableScreenshake", c.enableScreenshake);
+        this.optionList.addDoubleSlider("dragonShakeIntensity", c.dragonShakeIntensity, 0.0D, 2.0D, 0.05D);
+        this.optionList.addDoubleSlider("dragonCameraDistance", c.dragonCameraDistance, 0.0D, 12.0D, 0.25D);
 
         this.optionList.addSection("visual_effects");
         this.optionList.addToggle("enableSpeedLines", c.enableSpeedLines);
@@ -111,6 +113,8 @@ public final class ClientConfigScreen extends Screen {
         c.enableFirstPersonHeadFollow.set(c.enableFirstPersonHeadFollow.getDefault());
         c.cameraRollIntensity.set(c.cameraRollIntensity.getDefault());
         c.enableScreenshake.set(c.enableScreenshake.getDefault());
+        c.dragonShakeIntensity.set(c.dragonShakeIntensity.getDefault());
+        c.dragonCameraDistance.set(c.dragonCameraDistance.getDefault());
         c.enableSpeedLines.set(c.enableSpeedLines.getDefault());
         c.enableWindTrails.set(c.enableWindTrails.getDefault());
         c.enableDragonDownwash.set(c.enableDragonDownwash.getDefault());
@@ -200,6 +204,12 @@ public final class ClientConfigScreen extends Screen {
                     min, max, readValue(configValue), step, 2, true
             ) {
                 @Override
+                public void setValue(double value) {
+                    super.setValue(value);
+                    this.applyValue();
+                }
+
+                @Override
                 protected void applyValue() {
                     if (DraconicImpulseConfig.CLIENT_SPEC.isLoaded()) {
                         configValue.set(Math.round(this.getValue() * 100.0D) / 100.0D);
@@ -217,6 +227,12 @@ public final class ClientConfigScreen extends Screen {
                     Component.empty(), Component.literal("px"),
                     min, max, readValue(configValue), step, 0, true
             ) {
+                @Override
+                public void setValue(double value) {
+                    super.setValue(value);
+                    this.applyValue();
+                }
+
                 @Override
                 protected void applyValue() {
                     if (DraconicImpulseConfig.CLIENT_SPEC.isLoaded()) {

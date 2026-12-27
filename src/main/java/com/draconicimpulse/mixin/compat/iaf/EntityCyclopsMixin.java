@@ -5,6 +5,7 @@ import com.draconicimpulse.compat.iaf.IafCyclops;
 import com.draconicimpulse.entity.CyclopsEyeLaser;
 import com.draconicimpulse.entity.CyclopsGrab;
 import com.draconicimpulse.entity.CyclopsLaserAccess;
+import com.draconicimpulse.entity.DragonMath;
 
 import com.github.alexthe666.citadel.animation.Animation;
 import com.github.alexthe666.citadel.animation.AnimationHandler;
@@ -146,10 +147,8 @@ public abstract class EntityCyclopsMixin implements CyclopsLaserAccess, IafCyclo
         }
 
         float tick = self.getAnimationTick();
-        float liftT = Mth.clamp((tick - 8.5F) / 14.5F, 0.0F, 1.0F);
-        float liftSmooth = liftT * liftT * (3.0F - 2.0F * liftT);
-        float pullT = Mth.clamp((tick - 12.5F) / 14.0F, 0.0F, 1.0F);
-        float pullSmooth = pullT * pullT * (3.0F - 2.0F * pullT);
+        float liftSmooth = DragonMath.smoothstep((tick - 8.5F) / 14.5F);
+        float pullSmooth = DragonMath.smoothstep((tick - 12.5F) / 14.0F);
 
         double raiseUp = liftSmooth * 5.25D + Mth.sin(liftSmooth * Mth.PI) * 0.22D;
         float radius = -2.75F + pullSmooth * 0.85F;

@@ -3,14 +3,12 @@ package com.draconicimpulse.compat.irons.entity;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
 import com.draconicimpulse.entity.DragonMath;
+import com.draconicimpulse.entity.DragonSpellEntity;
 import com.draconicimpulse.entity.DragonSpellOrigin;
 
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
+import javax.annotation.Nullable;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -25,15 +23,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
-import javax.annotation.Nullable;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
-public class DragonWaveEntity extends Entity {
-    public static final int ELEMENT_FIRE = 0;
-    public static final int ELEMENT_ICE = 1;
-    public static final int ELEMENT_LIGHTNING = 2;
-
+public class DragonWaveEntity extends DragonSpellEntity {
     public static final int STYLE_SPHERE_DOME = 0;
     public static final int STYLE_DRAGON_COCOON = 1;
     public static final int STYLE_GUST_ARC = 3;
@@ -60,9 +54,6 @@ public class DragonWaveEntity extends Entity {
 
     public DragonWaveEntity(EntityType<? extends DragonWaveEntity> type, Level level) {
         super(type, level);
-        this.noPhysics = true;
-        this.setNoGravity(true);
-        this.noCulling = true;
     }
 
     public static DragonWaveEntity createSphereDome(
@@ -179,6 +170,7 @@ public class DragonWaveEntity extends Entity {
         this.entityData.define(DATA_TRAVEL_DIST, 14.0F);
     }
 
+    @Override
     public int getElement() {
         return this.entityData.get(DATA_ELEMENT);
     }
@@ -211,6 +203,7 @@ public class DragonWaveEntity extends Entity {
         this.entityData.set(DATA_SECONDARY, size);
     }
 
+    @Override
     public int getDuration() {
         return this.entityData.get(DATA_DURATION);
     }
@@ -243,6 +236,10 @@ public class DragonWaveEntity extends Entity {
         this.entityData.set(DATA_FOLLOW_DRAGON_ID, dragonId);
     }
 
+    public float gustDistance(float age) {
+        return Mth.lerp(DragonMath.easeOutCubic(age / getDuration()), 0.8F, getTravelDist());
+    }
+
     public float getTravelDist() {
         return this.entityData.get(DATA_TRAVEL_DIST);
     }
@@ -261,9 +258,6 @@ public class DragonWaveEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        this.xo = this.getX();
-        this.yo = this.getY();
-        this.zo = this.getZ();
 
         int dragonId = getFollowDragonId();
         if (dragonId >= 0) {
@@ -282,9 +276,7 @@ public class DragonWaveEntity extends Entity {
             }
         }
 
-        if (!this.level().isClientSide && this.tickCount >= getDuration()) {
-            this.discard();
-        }
+        finishTick(getStyle() == STYLE_GUST_ARC);
     }
 
     @Override
@@ -409,10 +401,5 @@ public class DragonWaveEntity extends Entity {
         tag.putInt("FollowDragonId", getFollowDragonId());
         tag.putFloat("TravelDist", getTravelDist());
         tag.putInt("Age", this.tickCount);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

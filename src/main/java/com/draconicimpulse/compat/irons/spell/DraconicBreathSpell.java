@@ -165,9 +165,10 @@ public class DraconicBreathSpell extends AbstractPrimitiveDragonSpell {
         IafCompat.dragon(dragon).iaf$setFireStopTicks(10);
         if (level instanceof ServerLevel serverLevel) {
             ensureBreathCircle(serverLevel, dragon, player);
-            if ((dragon.tickCount & 3) == 0) {
+            DragonElement element = DragonElement.fromDragon(dragon);
+            if (element != DragonElement.ICE && (dragon.tickCount & 3) == 0) {
                 var cast = getDragonCastOrigin(dragon, player);
-                SpellVfx.castFlash(serverLevel, cast.spellSpawnPos(), DragonElement.fromDragon(dragon), cast.scale() * 0.75F);
+                SpellVfx.castFlash(serverLevel, cast.spellSpawnPos(), element, cast.scale() * 0.75F);
             }
         }
     }

@@ -1,9 +1,22 @@
 package com.draconicimpulse.compat.irons.spell;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
+import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.compat.irons.entity.DragonConstructEntity;
 import com.draconicimpulse.compat.irons.entity.DragonLanceEntity;
 import com.draconicimpulse.entity.DragonFriendlyFire;
+import com.draconicimpulse.network.S2CSpellAreaPacket.Shape;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+
+import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -21,16 +34,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
-import java.util.function.Consumer;
-import java.util.function.Predicate;
-import javax.annotation.Nullable;
 
 public final class SpellEffects {
     private static final List<ActiveEffect> EFFECTS = new ArrayList<>();
@@ -143,7 +146,7 @@ public final class SpellEffects {
     }
 
     public static void dealAoE(
-            ServerLevel level,
+            ServerLevel level, DragonElement element,
             UUID dragonId,
             UUID ownerId,
             Vec3 center,
@@ -155,11 +158,11 @@ public final class SpellEffects {
             DamageSource source,
             @Nullable Consumer<LivingEntity> onHit
     ) {
-        dealAoE(level, dragonId, ownerId, center, radius, damage, falloffSlope, knockback, maxLiftY, source, null, onHit);
+        dealAoE(level, element, dragonId, ownerId, center, radius, damage, falloffSlope, knockback, maxLiftY, source, null, onHit);
     }
 
     public static void dealAoE(
-            ServerLevel level,
+            ServerLevel level, DragonElement element,
             UUID dragonId,
             UUID ownerId,
             Vec3 center,
@@ -175,7 +178,7 @@ public final class SpellEffects {
         AABB box = new AABB(center, center).inflate(radius + 1.0D);
         double radiusSq = radius * radius;
         double safeRadius = Math.max(0.5D, radius);
-
+        List<Vec3> arcs = new ArrayList<>();
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, box)) {
             if (!isSafeTarget(level, dragonId, ownerId, target)) {
                 continue;
@@ -191,7 +194,9 @@ public final class SpellEffects {
                 hitSet.add(target.getUUID());
             }
             double falloff = 1.0D - falloffSlope * (Math.sqrt(distSq) / safeRadius);
-            target.hurt(source, (float) (damage * falloff));
+            if (target.hurt(source, (float) (damage * falloff)) && element == DragonElement.LIGHTNING) {
+                arcs.add(target.getBoundingBox().getCenter());
+            }
             if (onHit != null) {
                 onHit.accept(target);
             }
@@ -199,6 +204,7 @@ public final class SpellEffects {
                 pushAway(target, center, knockback, maxLiftY);
             }
         }
+        SpellVfx.area(level, element, Shape.IMPACT, center, center, radius, 0.0D, arcs);
     }
 
     public static double distanceToAabbSegmentSq(AABB box, Vec3 start, Vec3 end) {
@@ -269,7 +275,7 @@ public final class SpellEffects {
     }
 
     public static int dealSegmentDamage(
-            ServerLevel level,
+            ServerLevel level, DragonElement element,
             UUID dragonId,
             @Nullable UUID ownerId,
             @Nullable Set<UUID> protectedIds,
@@ -282,17 +288,21 @@ public final class SpellEffects {
             @Nullable Consumer<LivingEntity> onHit
     ) {
         Set<UUID> hits = hitSet != null ? hitSet : new HashSet<>();
+        List<Vec3> arcs = new ArrayList<>();
         int count = 0;
         for (LivingEntity target : collectTargetsAlongSegment(level, dragonId, ownerId, protectedIds, start, end, radius)) {
             if (!hits.add(target.getUUID())) {
                 continue;
             }
-            target.hurt(source, damage);
+            if (target.hurt(source, damage) && element == DragonElement.LIGHTNING) {
+                arcs.add(target.getBoundingBox().getCenter());
+            }
             if (onHit != null) {
                 onHit.accept(target);
             }
             count++;
         }
+        SpellVfx.area(level, element, Shape.SEGMENT, start, end, radius, 0.0D, arcs);
         return count;
     }
 

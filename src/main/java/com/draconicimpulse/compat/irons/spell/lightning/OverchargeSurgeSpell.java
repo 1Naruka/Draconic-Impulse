@@ -7,7 +7,6 @@ import com.draconicimpulse.compat.irons.PrimitiveSchoolRegistry;
 import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.compat.irons.spell.AbstractPrimitiveDragonSpell;
 import com.draconicimpulse.compat.irons.spell.SpellVfx;
-import com.draconicimpulse.entity.DragonMagicCircleEntity;
 
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
@@ -16,9 +15,7 @@ import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
-import io.redspace.ironsspellbooks.util.ParticleHelper;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -124,13 +121,7 @@ public class OverchargeSurgeSpell extends AbstractPrimitiveDragonSpell {
                         serverLevel, chest, DragonWaveEntity.ELEMENT_LIGHTNING,
                         (float) (1.85D + 1.0D * scale), (float) (3.0D + 1.5D * scale), duration, dragon.getId()
                 );
-                spawnExpandingRing(serverLevel, chest, DragonMagicCircleEntity.ELEMENT_LIGHTNING,
-                        (float) (4.2D + 1.6D * scale), 15, -1);
-
-                double spread = 1.3D + 0.65D * scale;
-                sendDraconicParticles(serverLevel, ParticleTypes.FLASH, chest.x, chest.y, chest.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
-                sendDraconicParticles(serverLevel, ParticleHelper.ELECTRICITY, chest.x, chest.y, chest.z, (int) (14 + 5 * scale), spread, spread * 0.7D, spread, 0.16D);
-                sendDraconicParticles(serverLevel, SpellVfx.VIOLET_SPARKS, chest.x, chest.y, chest.z, (int) (12 + 4 * scale), spread, spread * 0.7D, spread, 0.22D);
+                SpellVfx.lightningImpact(serverLevel, chest, 4.2D + 1.6D * scale, scale, true);
 
                 LightningSpells.add(new LightningSpells.OverchargeSurge(
                         serverLevel, dragon.getUUID(), player.getUUID(), duration, damageMultiplier, auraShock, spellLevel

@@ -26,6 +26,9 @@ public final class ModParticles {
     public static final RegistryObject<SimpleParticleType> DRAGON_ICE_MIST =
             PARTICLES.register("dragon_ice_mist", () -> new SimpleParticleType(true));
 
+    public static final RegistryObject<SimpleParticleType> DRAGON_ICE_SPARK =
+            PARTICLES.register("dragon_ice_spark", () -> new SimpleParticleType(true));
+
     public static final RegistryObject<SimpleParticleType> PIXIE_DUST =
             PARTICLES.register("pixie_dust", () -> new SimpleParticleType(false));
 

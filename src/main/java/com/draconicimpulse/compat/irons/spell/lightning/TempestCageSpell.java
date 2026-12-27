@@ -16,6 +16,9 @@ import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
 
+import java.util.List;
+import java.util.Optional;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -28,9 +31,6 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.List;
-import java.util.Optional;
 
 @AutoSpellConfig
 public class TempestCageSpell extends AbstractPrimitiveDragonSpell {
@@ -116,7 +116,7 @@ public class TempestCageSpell extends AbstractPrimitiveDragonSpell {
                 float cageR = (float) (5.5D + 1.6D * scale);
                 float cageH = (float) (7.0D + 2.0D * scale);
                 int pillarCount = 6 + (spellLevel >= 4 ? 2 : 0);
-                spawnGroundSeal(serverLevel, center, DragonMagicCircleEntity.ELEMENT_LIGHTNING, cageR * 0.92F, 28, -1);
+                spawnGroundSeal(serverLevel, center, DragonMagicCircleEntity.ELEMENT_LIGHTNING, cageR + 1.5F, 28, -1);
                 spawnTempestCage(serverLevel, center, cageR, cageH, pillarCount, duration);
 
                 LightningSpells.add(new LightningSpells.TempestCage(

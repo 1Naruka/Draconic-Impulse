@@ -161,7 +161,7 @@ public final class DragonRiderRenderer {
                         matrixStackIn.translate(0.0F, 0.555F * dragonSize, -0.5F * dragonSize);
                     }
 
-                    float preyYaw = Mth.lerp(partialTicks, passenger.yRotO, passenger.getYRot());
+                    float preyYaw = Mth.rotLerp(partialTicks, passenger.yRotO, passenger.getYRot());
                     matrixStackIn.mulPose(Axis.ZP.rotationDegrees(180.0F));
                     matrixStackIn.mulPose(Axis.YP.rotationDegrees(preyYaw + 180.0F));
                     matrixStackIn.scale(1.0F / dragonSize, 1.0F / dragonSize, 1.0F / dragonSize);

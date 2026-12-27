@@ -16,7 +16,6 @@ import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -112,7 +111,6 @@ public class CryoLanceSpell extends AbstractPrimitiveDragonSpell {
                 spawnDirectedBeam(serverLevel, spawnPos, dir, beamMaxRange,
                         DragonMagicBeamEntity.ELEMENT_ICE, DragonMagicBeamEntity.STYLE_RAPID,
                         0.16F + 0.08F * scale, 10, player);
-                sendDraconicParticles(serverLevel, ParticleTypes.FLASH, spawnPos.x, spawnPos.y, spawnPos.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
                 SpellVfx.castFlash(serverLevel, spawnPos, DragonElement.ICE, scale);
 
                 IceSpells.add(new IceSpells.CryoLance(

@@ -2,9 +2,9 @@ package com.draconicimpulse.entity;
 
 import com.draconicimpulse.compat.iaf.IafCompat;
 
+import javax.annotation.Nullable;
+
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -19,15 +19,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
-import javax.annotation.Nullable;
-
-public class DragonMagicBeamEntity extends Entity {
-    public static final int ELEMENT_FIRE = 0;
-    public static final int ELEMENT_ICE = 1;
-    public static final int ELEMENT_LIGHTNING = 2;
-
+public class DragonMagicBeamEntity extends DragonSpellEntity {
     public static final int STYLE_BEAM = 0;
     public static final int STYLE_PILLAR = 1;
     public static final int STYLE_RAPID = 2;
@@ -57,9 +50,6 @@ public class DragonMagicBeamEntity extends Entity {
 
     public DragonMagicBeamEntity(EntityType<? extends DragonMagicBeamEntity> type, Level level) {
         super(type, level);
-        this.noPhysics = true;
-        this.setNoGravity(true);
-        this.noCulling = true;
     }
 
     public static DragonMagicBeamEntity create(
@@ -109,6 +99,7 @@ public class DragonMagicBeamEntity extends Entity {
         this.entityData.define(DATA_SHOW_IMPACT, true);
     }
 
+    @Override
     public int getElement() {
         return this.entityData.get(DATA_ELEMENT);
     }
@@ -149,6 +140,7 @@ public class DragonMagicBeamEntity extends Entity {
         return Mth.lerp(partialTick, prevBeamLength, current);
     }
 
+    @Override
     public int getDuration() {
         return this.entityData.get(DATA_DURATION);
     }
@@ -207,9 +199,6 @@ public class DragonMagicBeamEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        this.xo = this.getX();
-        this.yo = this.getY();
-        this.zo = this.getZ();
         this.prevBeamLength = getBeamLength();
 
         int dragonId = getFollowDragonId();
@@ -239,9 +228,7 @@ public class DragonMagicBeamEntity extends Entity {
             }
         }
 
-        if (!this.level().isClientSide && this.tickCount >= getDuration()) {
-            this.discard();
-        }
+        finishTick(false);
     }
 
     @Nullable
@@ -341,10 +328,5 @@ public class DragonMagicBeamEntity extends Entity {
         tag.putFloat("MaxRange", getMaxRange());
         tag.putBoolean("ShowImpact", shouldShowImpact());
         tag.putInt("Age", this.tickCount);
-    }
-
-    @Override
-    public Packet<ClientGamePacketListener> getAddEntityPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

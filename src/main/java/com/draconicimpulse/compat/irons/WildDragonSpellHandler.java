@@ -3,6 +3,7 @@ package com.draconicimpulse.compat.irons;
 import com.draconicimpulse.DraconicImpulseConfig;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
+import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.compat.irons.entity.DragonVortexEntity;
 import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.compat.irons.spell.AbstractPrimitiveDragonSpell;
@@ -16,6 +17,15 @@ import com.draconicimpulse.entity.DragonMagicCircleEntity;
 import com.draconicimpulse.entity.DragonSacrificeAccess;
 import com.draconicimpulse.entity.DragonSpellOrigin;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import javax.annotation.Nullable;
+
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -28,14 +38,6 @@ import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import javax.annotation.Nullable;
 
 public final class WildDragonSpellHandler {
     private static final Map<UUID, Long> NEXT_CAST_TIME = new HashMap<>();
@@ -451,7 +453,7 @@ public final class WildDragonSpellHandler {
                 AbstractPrimitiveDragonSpell.spawnExpandingRing(level, tc, DragonMagicCircleEntity.ELEMENT_LIGHTNING, 2.2F + 0.5F * scale, 10, -1);
                 AbstractPrimitiveDragonSpell.spawnSphereDome(level, tc, DragonWaveEntity.ELEMENT_LIGHTNING, 1.1F + 0.25F * scale, 8, false);
                 SpellEffects.dealSegmentDamage(
-                        level, dragonId, ownerId, null, spawnPos, tc, 1.35D + 0.35D * scale, basePower,
+                        level, DragonElement.LIGHTNING, dragonId, ownerId, null, spawnPos, tc, 1.35D + 0.35D * scale, basePower,
                         LightningSpells.lightningDamage(level, dragon, owner), new HashSet<>(), null
                 );
             }
@@ -501,7 +503,7 @@ public final class WildDragonSpellHandler {
                 AbstractPrimitiveDragonSpell.spawnHelixPillar(level, targetGround, DragonWaveEntity.ELEMENT_LIGHTNING,
                         r * 0.68F, (float) pillarH, 0.0F, -90.0F, dur, -1);
                 SpellEffects.dealSegmentDamage(
-                        level, dragonId, ownerId, null,
+                        level, DragonElement.LIGHTNING, dragonId, ownerId, null,
                         targetGround.add(0.0D, pillarH, 0.0D), targetGround, 2.2D + 0.7D * scale, basePower,
                         LightningSpells.lightningDamage(level, dragon, owner), new HashSet<>(), null
                 );

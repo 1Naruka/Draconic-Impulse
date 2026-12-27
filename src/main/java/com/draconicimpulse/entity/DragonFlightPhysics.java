@@ -1,8 +1,11 @@
 package com.draconicimpulse.entity;
 
 import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.client.ShoulderSurfingCompat;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.network.C2SAerialSprintPacket;
+import com.draconicimpulse.network.C2SBarrelRollPacket;
+import com.draconicimpulse.network.C2SFlightOrientationPacket;
 import com.draconicimpulse.network.ModNetworking;
 
 import org.joml.Quaternionf;
@@ -53,26 +56,26 @@ public final class DragonFlightPhysics {
     private static final int ROLL_DURATION = 20;
     private static final int ROLL_COOLDOWN = 32;
     private static final int ROLL_IMPULSE_TICKS = 8;
+    private static final byte ROLL_LEFT = 16;
+    private static final byte ROLL_RIGHT = 32;
 
     private final Quaternionf flightQuat = new Quaternionf();
     private final Quaternionf prevFlightQuat = new Quaternionf();
     private final Quaternionf bodyQuat = new Quaternionf();
     private final Quaternionf prevBodyQuat = new Quaternionf();
+    private final Quaternionf lastSentFlight = new Quaternionf(0.0F, 0.0F, 0.0F, 0.0F);
     private boolean freeFlightInitialized = false;
     private boolean freeFlightActive = false;
     private float freeFlightBlend = 0.0F;
     private float prevFreeFlightBlend = 0.0F;
     private float mouseYawAccum = 0.0F;
     private float mousePitchAccum = 0.0F;
-    private float tickMouseYawRate = 0.0F;
     private float tickMousePitchRate = 0.0F;
     private int mouseIdleTicks = 20;
 
     private float bankAngle = 0.0F;
     private float prevBankAngle = 0.0F;
-    private float lastYaw = 0.0F;
     private float lastYawDelta = 0.0F;
-    private boolean yawInitialized = false;
 
     private double realSpeed = 0.0D;
     private double realHorizSpeed = 0.0D;
@@ -90,6 +93,7 @@ public final class DragonFlightPhysics {
     private int rollTicks = 0;
     private int rollCooldown = 0;
     private int rollDir = 1;
+    private int lastRollFlags;
     private float rollAngle = 0.0F;
     private float prevRollAngle = 0.0F;
 
@@ -169,9 +173,9 @@ public final class DragonFlightPhysics {
                     rider.setYRot(rider.getYRot() + yawDiff);
                     rider.yRotO += yawDiff;
                 }
-                self.setYRot(targetYaw);
-                self.yBodyRot = targetYaw;
-                self.yHeadRot = targetYaw;
+                self.setYRot(self.yRotO + Mth.wrapDegrees(targetYaw - self.yRotO));
+                self.yBodyRot = self.yBodyRotO + Mth.wrapDegrees(targetYaw - self.yBodyRotO);
+                self.yHeadRot = self.yHeadRotO + Mth.wrapDegrees(targetYaw - self.yHeadRotO);
             }
             if (rider != null) {
                 rider.setXRot(targetPitch);
@@ -241,31 +245,34 @@ public final class DragonFlightPhysics {
 
     private static Quaternionf computeLevelTargetQuat(Quaternionf current, float fallbackYawDeg) {
         Vector3f fwd = new Vector3f(0.0F, 0.0F, 1.0F).rotate(current);
-        double hx = fwd.x();
-        double hz = fwd.z();
-        double hLenSqr = hx * hx + hz * hz;
+        Vector3f up = new Vector3f(0.0F, 1.0F, 0.0F).rotate(current);
+        float fwdHoriz = Mth.sqrt(fwd.x() * fwd.x() + fwd.z() * fwd.z());
+        float fwdWeight = DragonMath.smoothstep(0.18F, 0.50F, fwdHoriz);
+        float upSign = fwd.y() >= 0.0F ? -1.0F : 1.0F;
+        float upHoriz = Mth.sqrt(up.x() * up.x() + up.z() * up.z());
 
-        float targetYawDeg;
-        if (hLenSqr > 0.01D) {
-            targetYawDeg = (float) (Mth.atan2(-hx, hz) * Mth.RAD_TO_DEG);
-        } else {
-            Vector3f up = new Vector3f(0.0F, 1.0F, 0.0F).rotate(current);
-            double sign = fwd.y() >= 0.0F ? -1.0D : 1.0D;
-            double ux = up.x() * sign;
-            double uz = up.z() * sign;
-            if (ux * ux + uz * uz > 0.01D) {
-                targetYawDeg = (float) (Mth.atan2(-ux, uz) * Mth.RAD_TO_DEG);
-            } else {
-                targetYawDeg = fallbackYawDeg;
-            }
+        float hx = 0.0F;
+        float hz = 0.0F;
+        if (fwdHoriz > 1.0E-4F) {
+            hx += (fwd.x() / fwdHoriz) * fwdWeight;
+            hz += (fwd.z() / fwdHoriz) * fwdWeight;
         }
+        if (upHoriz > 1.0E-4F) {
+            float upWeight = 1.0F - fwdWeight;
+            hx += (up.x() * upSign / upHoriz) * upWeight;
+            hz += (up.z() * upSign / upHoriz) * upWeight;
+        }
+
+        float targetYawDeg = (hx * hx + hz * hz > 0.04F)
+                ? (float) (Mth.atan2(-hx, hz) * Mth.RAD_TO_DEG)
+                : fallbackYawDeg;
         return new Quaternionf().rotationYXZ(-targetYawDeg * Mth.DEG_TO_RAD, 0.0F, 0.0F);
     }
 
     private static Quaternionf computeZeroRollTargetQuat(Quaternionf current) {
         Vector3f fwd = new Vector3f(0.0F, 0.0F, 1.0F).rotate(current);
         double hLen = Math.sqrt(fwd.x() * fwd.x() + fwd.z() * fwd.z());
-        if (hLen < 0.05D) {
+        if (hLen < 0.25D) {
             return new Quaternionf(current);
         }
         float yawDeg = (float) (Mth.atan2(-fwd.x(), fwd.z()) * Mth.RAD_TO_DEG);
@@ -273,16 +280,16 @@ public final class DragonFlightPhysics {
         return new Quaternionf().rotationYXZ(-yawDeg * Mth.DEG_TO_RAD, pitchDeg * Mth.DEG_TO_RAD, 0.0F);
     }
 
-    public void updateFreeFlightOrientation(TamableAnimal self, DragonRescueHandler rescueHandler) {
+    public void updateFreeFlightOrientation(TamableAnimal self, DragonRescueHandler rescueHandler, Quaternionf syncedFlight) {
         this.prevFlightQuat.set(this.flightQuat);
         this.prevBodyQuat.set(this.bodyQuat);
         this.prevFreeFlightBlend = this.freeFlightBlend;
 
-        this.tickMouseYawRate = this.mouseYawAccum;
+        float tickMouseYawRate = this.mouseYawAccum;
         this.tickMousePitchRate = this.mousePitchAccum;
         this.mouseYawAccum = 0.0F;
         this.mousePitchAccum = 0.0F;
-        if (Math.abs(this.tickMouseYawRate) > 0.05F
+        if (Math.abs(tickMouseYawRate) > 0.05F
                 || Math.abs(this.tickMousePitchRate) > 0.05F) {
             this.mouseIdleTicks = 0;
         } else {
@@ -293,22 +300,44 @@ public final class DragonFlightPhysics {
         Player rider = (controller instanceof Player p) ? p : null;
 
         boolean isOrbiting = self instanceof DragonPlatformAccess p && p.draconicimpulse$isOrbitMode();
-        boolean canFreeFly = rider != null
+        boolean localPilot = rider != null && self.isControlledByLocalInstance();
+        boolean canFreeFly = rider != null && self.level().isClientSide
                 && !isOrbiting
-                && self.isControlledByLocalInstance()
-                && (!self.level().isClientSide || DraconicImpulseConfig.isFree360FlightEnabled())
+                && (localPilot ? DraconicImpulseConfig.isFree360FlightEnabled() : syncedFlight.lengthSquared() > 0.0F)
                 && (IafCompat.dragon(self).iaf$isFlying() || IafCompat.dragon(self).iaf$isHovering())
                 && !self.onGround()
                 && !self.isInWater()
                 && !self.isInLava()
                 && !IafCompat.dragon(self).iaf$isModelDead();
 
+        if (!canFreeFly && this.lastSentFlight.lengthSquared() > 0.0F) {
+            this.lastSentFlight.set(0.0F, 0.0F, 0.0F, 0.0F);
+            if (localPilot) {
+                ModNetworking.CHANNEL.sendToServer(new C2SFlightOrientationPacket(self.getId(), new Quaternionf(this.lastSentFlight)));
+            }
+        }
+
         if (canFreeFly) {
             if (!this.freeFlightInitialized) {
                 this.resetFlightOrientation(rider.getYRot(), rider.getXRot());
+            } else if (localPilot && ShoulderSurfingCompat.isActive()) {
+                // Decoupled input can turn the rider without calling Entity.turn.
+                this.setFlightAngles(rider.getYRot(), rider.getXRot());
             }
             this.freeFlightActive = true;
-            this.freeFlightBlend = approach(this.freeFlightBlend, 1.0F, 0.28F);
+            this.freeFlightBlend = Mth.approach(this.freeFlightBlend, 1.0F, 0.20F);
+
+            if (!localPilot) {
+                this.flightQuat.set(syncedFlight);
+                Quaternionf delta = new Quaternionf(this.prevFlightQuat).conjugate().mul(this.flightQuat);
+                if (delta.w < 0.0F) {
+                    delta.mul(-1.0F);
+                }
+                this.tickMousePitchRate = 2.0F * (float) Mth.atan2(delta.x, delta.w) * Mth.RAD_TO_DEG;
+                if (delta.w < 0.999999F) {
+                    this.mouseIdleTicks = 0;
+                }
+            }
 
             boolean holdingForward = rider.zza > FORWARD_INPUT_THRESHOLD;
             boolean pressingBack = rider.zza < -FORWARD_INPUT_THRESHOLD;
@@ -316,19 +345,19 @@ public final class DragonFlightPhysics {
             Vector3f fwd = new Vector3f(0.0F, 0.0F, 1.0F).rotate(this.flightQuat);
             Vector3f up = new Vector3f(0.0F, 1.0F, 0.0F).rotate(this.flightQuat);
 
-            if (!holdingForward && !pressingBack) {
+            if (localPilot && !holdingForward && !pressingBack) {
                 boolean inverted = up.y() < 0.35F;
                 if (inverted && this.mouseIdleTicks >= 2) {
                     Quaternionf levelTarget = computeLevelTargetQuat(this.flightQuat, rider.getYRot());
                     this.flightQuat.slerp(levelTarget, 0.11F).normalize();
                     syncRiderAnglesFromQuat(rider, this.flightQuat);
                 } else if (!inverted && this.mouseIdleTicks >= 4
-                        && Math.abs(fwd.y()) < 0.92F
+                        && Math.abs(fwd.y()) < 0.85F
                         && (Math.abs(up.x()) > 0.02F || Math.abs(up.z()) > 0.02F)) {
                     Quaternionf zeroRoll = computeZeroRollTargetQuat(this.flightQuat);
                     this.flightQuat.slerp(zeroRoll, 0.10F).normalize();
                 }
-            } else if (holdingForward && up.y() > 0.45F && Math.abs(fwd.y()) < 0.72F) {
+            } else if (localPilot && holdingForward && up.y() > 0.45F && Math.abs(fwd.y()) < 0.72F) {
                 Quaternionf zeroRoll = computeZeroRollTargetQuat(this.flightQuat);
                 this.flightQuat.slerp(zeroRoll, 0.09F).normalize();
             }
@@ -338,7 +367,7 @@ public final class DragonFlightPhysics {
             if (rescueHandler.isRescueCatchActive()) {
                 Quaternionf pullUpTarget = rescueHandler.computeRescuePullUpTargetQuat();
                 this.bodyQuat.slerp(pullUpTarget, 0.30F).normalize();
-                if (this.mouseIdleTicks >= 1) {
+                if (localPilot && this.mouseIdleTicks >= 1) {
                     this.flightQuat.slerp(pullUpTarget, 0.16F).normalize();
                     syncRiderAnglesFromQuat(rider, this.flightQuat);
                 }
@@ -346,11 +375,19 @@ public final class DragonFlightPhysics {
                 this.bodyQuat.slerp(this.flightQuat, bodySlerpRate).normalize();
             }
 
-            Vector3f bodyFwd = new Vector3f(0.0F, 0.0F, 1.0F).rotate(this.bodyQuat);
-            if (bodyFwd.x() * bodyFwd.x() + bodyFwd.z() * bodyFwd.z() > 0.01F) {
-                float bYaw = (float) (Mth.atan2(-bodyFwd.x(), bodyFwd.z()) * Mth.RAD_TO_DEG);
-                self.yBodyRot = self.yBodyRot + Mth.wrapDegrees(bYaw - self.yBodyRot);
+            if (!localPilot) {
+                return;
             }
+            if (Math.abs(this.lastSentFlight.dot(this.flightQuat)) < 0.999999F || self.tickCount % 10 == 0) {
+                this.lastSentFlight.set(this.flightQuat);
+                ModNetworking.CHANNEL.sendToServer(new C2SFlightOrientationPacket(self.getId(), new Quaternionf(this.flightQuat)));
+            }
+
+            float targetYaw = DragonMath.deriveContinuousYawDeg(this.bodyQuat, self.yBodyRot);
+            self.yBodyRotO = Mth.wrapDegrees(self.yBodyRotO);
+            self.yBodyRot = self.yBodyRotO + Mth.wrapDegrees(targetYaw - self.yBodyRotO);
+            self.yRotO = Mth.wrapDegrees(self.yRotO);
+            self.setYRot(self.yRotO + Mth.wrapDegrees(self.yBodyRot - self.yRotO));
         } else {
             if (rider == null || IafCompat.dragon(self).iaf$isModelDead()) {
                 this.freeFlightActive = false;
@@ -365,9 +402,11 @@ public final class DragonFlightPhysics {
                 Quaternionf levelTarget = computeLevelTargetQuat(this.flightQuat, rider.getYRot());
                 this.flightQuat.slerp(levelTarget, 0.34F).normalize();
                 this.bodyQuat.slerp(levelTarget, 0.38F).normalize();
-                syncRiderAnglesFromQuat(rider, this.flightQuat);
+                if (localPilot) {
+                    syncRiderAnglesFromQuat(rider, this.flightQuat);
+                }
 
-                this.freeFlightBlend = approach(this.freeFlightBlend, 0.0F, 0.28F);
+                this.freeFlightBlend = Mth.approach(this.freeFlightBlend, 0.0F, 0.20F);
                 if (this.freeFlightBlend <= 0.005F) {
                     this.freeFlightBlend = 0.0F;
                     this.freeFlightActive = false;
@@ -383,13 +422,10 @@ public final class DragonFlightPhysics {
 
     private static void syncRiderAnglesFromQuat(Player rider, Quaternionf quat) {
         Vector3f fwd = new Vector3f(0.0F, 0.0F, 1.0F).rotate(quat);
-        double horiz = Math.sqrt(fwd.x() * fwd.x() + fwd.z() * fwd.z());
-        if (horiz > 0.08D) {
-            float targetYaw = (float) (Mth.atan2(-fwd.x(), fwd.z()) * Mth.RAD_TO_DEG);
-            float yawDiff = Mth.wrapDegrees(targetYaw - rider.getYRot());
-            rider.setYRot(rider.getYRot() + yawDiff);
-            rider.yRotO += yawDiff;
-        }
+        float targetYaw = DragonMath.deriveContinuousYawDeg(quat, rider.getYRot());
+        float yawDiff = Mth.wrapDegrees(targetYaw - rider.getYRot());
+        rider.setYRot(rider.getYRot() + yawDiff);
+        rider.yRotO += yawDiff;
         float targetPitch = Mth.clamp(
                 (float) (-Math.asin(Mth.clamp(fwd.y(), -1.0F, 1.0F)) * Mth.RAD_TO_DEG),
                 -89.9F,
@@ -428,7 +464,7 @@ public final class DragonFlightPhysics {
 
         float targetBoost = this.aerialSprint ? 1.0F : 0.0F;
         float rate = targetBoost > this.boostFactor ? 0.14F : 0.22F;
-        this.boostFactor = approach(this.boostFactor, targetBoost, rate);
+        this.boostFactor = DragonMath.approach(this.boostFactor, targetBoost, rate);
     }
 
     public float getEffectivePitchDegrees(Player rider) {
@@ -581,18 +617,14 @@ public final class DragonFlightPhysics {
     public void updateBanking(TamableAnimal self, float hoverFactor) {
         this.prevBankAngle = this.bankAngle;
 
-        float currentYaw = self.yBodyRot;
-        float yawDelta;
-        if (!this.yawInitialized) {
-            this.lastYaw = currentYaw;
-            this.lastYawDelta = 0.0F;
-            this.yawInitialized = true;
-            yawDelta = 0.0F;
-        } else {
-            yawDelta = Mth.wrapDegrees(currentYaw - this.lastYaw);
-            this.lastYaw = currentYaw;
-            this.lastYawDelta = yawDelta;
+        float yawDelta = Mth.wrapDegrees(self.yBodyRot - self.yBodyRotO);
+        if (this.freeFlightActive) {
+            Quaternionf delta = new Quaternionf(this.prevBodyQuat).conjugate().mul(this.bodyQuat);
+            Vector3f localForward = delta.transformPositiveZ(new Vector3f());
+            yawDelta = (float) (Mth.atan2(-localForward.x(), localForward.z()) * Mth.RAD_TO_DEG);
         }
+        // A vertical crossing or a position correction can flip the projected heading in one tick.
+        this.lastYawDelta = Math.abs(yawDelta) > 45.0F ? 0.0F : yawDelta;
 
         LivingEntity controller = self.getControllingPassenger();
         boolean isOrbiting = self instanceof DragonPlatformAccess p
@@ -607,33 +639,20 @@ public final class DragonFlightPhysics {
         float targetBank = 0.0F;
         if (isOrbiting) {
             int orbitDir = ((DragonPlatformAccess) self).draconicimpulse$getOrbitDirection();
-            targetBank = Mth.clamp(13.5F * orbitDir + yawDelta * 1.4F, -22.0F, 22.0F);
-        } else if (isMountedFlying) {
-            float effectiveYawRate;
-            if (this.freeFlightActive) {
-                Quaternionf localDelta = new Quaternionf(this.bodyQuat)
-                        .conjugate()
-                        .mul(this.flightQuat);
-                Vector3f localAim = new Vector3f(0.0F, 0.0F, 1.0F).rotate(localDelta);
-                float pursuitYaw = (float) (Mth.atan2(-localAim.x(), localAim.z()) * Mth.RAD_TO_DEG);
-                effectiveYawRate = this.tickMouseYawRate * 0.85F + pursuitYaw * 0.45F;
-            } else {
-                effectiveYawRate = yawDelta;
-            }
-
-            if (Math.abs(effectiveYawRate) >= 0.05F) {
-                float hoverBankDamp = Mth.lerp(hoverFactor, 1.0F, 0.28F);
-                float agilityMult = ElementalFlight.getLightningAgilityMultiplier(self);
-                targetBank = Mth.clamp(
-                        effectiveYawRate * BANK_SENSITIVITY * hoverBankDamp * agilityMult,
-                        -MAX_BANK_ANGLE,
-                        MAX_BANK_ANGLE
-                );
-            }
+            targetBank = Mth.clamp(13.5F * orbitDir + this.lastYawDelta * 1.4F, -22.0F, 22.0F);
+        } else if (isMountedFlying && Math.abs(this.lastYawDelta) >= 0.05F) {
+            float hoverBankDamp = Mth.lerp(hoverFactor, 1.0F, 0.28F);
+            float agilityMult = ElementalFlight.getLightningAgilityMultiplier(self);
+            targetBank = Mth.clamp(
+                    this.lastYawDelta * BANK_SENSITIVITY * hoverBankDamp * agilityMult,
+                    -MAX_BANK_ANGLE,
+                    MAX_BANK_ANGLE
+            );
         }
 
         float lerpFactor = self.onGround() ? BANK_LERP_GROUND : BANK_LERP_AIR;
-        this.bankAngle = Mth.lerp(lerpFactor, this.bankAngle, targetBank);
+        float bankStep = Mth.clamp(targetBank - this.bankAngle, -MAX_BANK_ANGLE, MAX_BANK_ANGLE);
+        this.bankAngle += bankStep * lerpFactor;
 
         if (targetBank == 0.0F && Math.abs(this.bankAngle) < 0.01F) {
             this.bankAngle = 0.0F;
@@ -975,7 +994,11 @@ public final class DragonFlightPhysics {
         }
     }
 
-    public void updateBarrelRoll(TamableAnimal self) {
+    public byte getRollFlags() {
+        return this.rollTicks > 0 ? (this.rollDir < 0 ? ROLL_LEFT : ROLL_RIGHT) : 0;
+    }
+
+    public void updateBarrelRoll(TamableAnimal self, byte airState) {
         this.prevRollAngle = this.rollAngle;
         if (this.rollCooldown > 0) {
             this.rollCooldown--;
@@ -987,17 +1010,27 @@ public final class DragonFlightPhysics {
                 || IafCompat.dragon(self).iaf$isModelDead()
                 || DragonSeats.getPlayerRider(self) == null;
         if (invalidState) {
+            this.lastRollFlags = 0;
             this.rollTicks = 0;
             this.rollAngle = 0.0F;
             this.prevRollAngle = 0.0F;
             return;
         }
 
+        if (self.level().isClientSide) {
+            int flags = airState & (ROLL_LEFT | ROLL_RIGHT);
+            if (flags != 0 && flags != this.lastRollFlags && !self.isControlledByLocalInstance()) {
+                this.rollDir = flags == ROLL_LEFT ? -1 : 1;
+                this.rollTicks = ROLL_DURATION;
+                this.prevRollAngle = 0.0F;
+            }
+            this.lastRollFlags = flags;
+        }
+
         if (this.rollTicks > 0) {
             this.rollTicks--;
             int elapsed = ROLL_DURATION - this.rollTicks;
-            float t = Mth.clamp(elapsed / (float) ROLL_DURATION, 0.0F, 1.0F);
-            float eased = t * t * (3.0F - 2.0F * t);
+            float eased = DragonMath.smoothstep(elapsed / (float) ROLL_DURATION);
             this.rollAngle = this.rollDir * 360.0F * eased;
         } else {
             this.rollAngle = 0.0F;
@@ -1018,17 +1051,19 @@ public final class DragonFlightPhysics {
             return false;
         }
 
-        IafCompat.dragon(self).iaf$setFlying(true);
-        IafCompat.dragon(self).iaf$setHovering(false);
-
         this.rollDir = direction < 0 ? -1 : 1;
         this.rollTicks = ROLL_DURATION;
         this.rollCooldown = ROLL_COOLDOWN;
         this.rollAngle = 0.0F;
         this.prevRollAngle = 0.0F;
 
-        self.level().playLocalSound(self.getX(), self.getY(), self.getZ(),
-                SoundEvents.ENDER_DRAGON_FLAP, SoundSource.NEUTRAL, 1.30F, 1.55F, false);
+        if (self.level().isClientSide && self.isControlledByLocalInstance()) {
+            IafCompat.dragon(self).iaf$setFlying(true);
+            IafCompat.dragon(self).iaf$setHovering(false);
+            ModNetworking.CHANNEL.sendToServer(new C2SBarrelRollPacket(self.getId(), this.rollDir));
+            self.level().playLocalSound(self.getX(), self.getY(), self.getZ(),
+                    SoundEvents.ENDER_DRAGON_FLAP, SoundSource.NEUTRAL, 1.30F, 1.55F, false);
+        }
         return true;
     }
 
@@ -1040,7 +1075,7 @@ public final class DragonFlightPhysics {
         if (!this.isBarrelRolling()) {
             return 0.0F;
         }
-        return Mth.lerp(partialTicks, this.prevRollAngle, this.rollAngle);
+        return Mth.rotLerp(partialTicks, this.prevRollAngle, this.rollAngle);
     }
 
     public float getCameraRollImpact(float partialTicks) {
@@ -1057,11 +1092,11 @@ public final class DragonFlightPhysics {
     }
 
     public boolean isFreeFlightOrientationActive() {
-        return this.freeFlightActive || this.freeFlightBlend > 0.002F;
+        return this.freeFlightActive || this.freeFlightBlend > 0.0F || this.prevFreeFlightBlend > 0.0F;
     }
 
     public float getInterpolatedFreeFlightBlend(float partialTick) {
-        return Mth.lerp(partialTick, this.prevFreeFlightBlend, this.freeFlightBlend);
+        return DragonMath.smoothstep(Mth.lerp(partialTick, this.prevFreeFlightBlend, this.freeFlightBlend));
     }
 
     public void applyMouseTurn(TamableAnimal self, float deltaYawDeg, float deltaPitchDeg) {
@@ -1126,13 +1161,19 @@ public final class DragonFlightPhysics {
         if (!this.isFreeFlightOrientationActive()) {
             return 0.0F;
         }
-        Vec3 up = this.getFlightUp(partialTick);
-        return Mth.clamp((float) ((1.0D - up.y) * 0.5D), 0.0F, 1.0F);
+        Quaternionf body = new Quaternionf();
+        this.getInterpolatedBodyOrientation(partialTick, body);
+        Vector3f up = body.transformPositiveY(new Vector3f());
+        return Mth.clamp((1.0F - up.y()) * 0.5F, 0.0F, 1.0F) * this.getInterpolatedFreeFlightBlend(partialTick);
+    }
+
+    private void setFlightAngles(float yawDeg, float pitchDeg) {
+        float clampedPitch = Mth.clamp(pitchDeg, -89.0F, 89.0F);
+        this.flightQuat.rotationYXZ(-yawDeg * Mth.DEG_TO_RAD, clampedPitch * Mth.DEG_TO_RAD, 0.0F);
     }
 
     public void resetFlightOrientation(float yawDeg, float pitchDeg) {
-        float clampedPitch = Mth.clamp(pitchDeg, -89.0F, 89.0F);
-        this.flightQuat.rotationYXZ(-yawDeg * Mth.DEG_TO_RAD, clampedPitch * Mth.DEG_TO_RAD, 0.0F);
+        this.setFlightAngles(yawDeg, pitchDeg);
         this.prevFlightQuat.set(this.flightQuat);
         this.bodyQuat.set(this.flightQuat);
         this.prevBodyQuat.set(this.flightQuat);
@@ -1174,10 +1215,6 @@ public final class DragonFlightPhysics {
 
     public float getLastYawDelta() {
         return this.lastYawDelta;
-    }
-
-    public float getTickMouseYawRate() {
-        return this.tickMouseYawRate;
     }
 
     public float getTickMousePitchRate() {
@@ -1234,13 +1271,5 @@ public final class DragonFlightPhysics {
 
     public double getRealVerticalSpeed() {
         return this.realDy;
-    }
-
-    public static float approach(float current, float target, float rate) {
-        float next = Mth.lerp(rate, current, target);
-        if (target == 0.0F && Math.abs(next) < 0.004F) {
-            return 0.0F;
-        }
-        return next;
     }
 }

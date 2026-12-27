@@ -7,7 +7,6 @@ import com.draconicimpulse.compat.irons.PrimitiveSchoolRegistry;
 import com.draconicimpulse.compat.irons.entity.DragonVortexEntity;
 import com.draconicimpulse.compat.irons.spell.AbstractPrimitiveDragonSpell;
 import com.draconicimpulse.compat.irons.spell.SpellVfx;
-import com.draconicimpulse.entity.DragonMagicCircleEntity;
 
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
@@ -16,7 +15,6 @@ import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
-import io.redspace.ironsspellbooks.util.ParticleHelper;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -118,12 +116,10 @@ public class BlizzardWingSpell extends AbstractPrimitiveDragonSpell {
                         blizzardR * 0.72F, blizzardR * 0.96F, blizzardH * 1.15F,
                         duration, dragon.getId(), 0.0F
                 );
-                spawnExpandingRing(serverLevel, chest, DragonMagicCircleEntity.ELEMENT_ICE, blizzardR * 0.85F, 16, -1);
 
                 Vec3[] wings = getDragonWingOrigins(dragon);
                 for (Vec3 wingPos : wings) {
-                    sendDraconicParticles(serverLevel, ParticleHelper.SNOWFLAKE, wingPos.x, wingPos.y, wingPos.z, (int) (10 + 4 * scale), 0.70D * scale, 0.42D * scale, 0.70D * scale, 0.14D);
-                    sendDraconicParticles(serverLevel, SpellVfx.ICE_SPARKS, wingPos.x, wingPos.y, wingPos.z, (int) (8 + 3 * scale), 0.70D * scale, 0.42D * scale, 0.70D * scale, 0.14D);
+                    SpellVfx.iceImpact(serverLevel, wingPos, 2.6D * scale, scale, false);
                 }
 
                 IceSpells.add(new IceSpells.BlizzardWing(

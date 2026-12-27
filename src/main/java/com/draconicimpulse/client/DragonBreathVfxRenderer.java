@@ -1,11 +1,13 @@
 package com.draconicimpulse.client;
 
 import com.draconicimpulse.DraconicImpulse;
+import com.draconicimpulse.client.DragonMagicCircleRenderer.LightningCircle;
 import com.draconicimpulse.client.particle.ModParticleProviders;
 import com.draconicimpulse.compat.iaf.DragonKind;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.compat.iaf.IafDragon;
 import com.draconicimpulse.entity.DragonBreathMath;
+import com.draconicimpulse.entity.DragonMath;
 import com.draconicimpulse.entity.DragonSeats;
 import com.draconicimpulse.network.S2CLightningChainPacket;
 
@@ -13,8 +15,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -34,6 +34,9 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -46,6 +49,7 @@ public final class DragonBreathVfxRenderer {
 
     private static final float SHADER_BLOOM_OUTER = 0.34F;
     private static final float SHADER_BLOOM_CORE = 0.60F;
+    private static final float CIRCLE_CLEARANCE = 0.45F;
     private static final double PARTICLE_CULL_DIST_SQR = 224.0D * 224.0D;
 
     private static final Map<Integer, ActiveBreath> ACTIVE_BREATHS = new HashMap<>();
@@ -64,6 +68,7 @@ public final class DragonBreathVfxRenderer {
         Vec3 hitNormal;
         int fadeTicks;
         boolean activeThisTick;
+        LightningCircle circle;
 
         ActiveBreath(int dragonId, DragonKind kind, DragonBreathMath.BreathRay ray, float renderSize, boolean playerMounted) {
             this.dragonId = dragonId;
@@ -259,14 +264,16 @@ public final class DragonBreathVfxRenderer {
         double x = charge.getX();
         double y = charge.getY() + charge.getBbHeight() * 0.5D;
         double z = charge.getZ();
-        ModParticleProviders.spawnIceMist(level,
-                x + (rng.nextDouble() - 0.5D) * 0.45D,
-                y + (rng.nextDouble() - 0.5D) * 0.45D,
-                z + (rng.nextDouble() - 0.5D) * 0.45D,
-                (rng.nextDouble() - 0.5D) * 0.08D,
-                0.02D,
-                (rng.nextDouble() - 0.5D) * 0.08D,
-                0.85F);
+        for (int i = 0; i < 2; i++) {
+            ModParticleProviders.spawnIceSpark(level,
+                    x + (rng.nextDouble() - 0.5D) * 0.45D,
+                    y + (rng.nextDouble() - 0.5D) * 0.45D,
+                    z + (rng.nextDouble() - 0.5D) * 0.45D,
+                    (rng.nextDouble() - 0.5D) * 0.11D,
+                    (rng.nextDouble() - 0.5D) * 0.09D,
+                    (rng.nextDouble() - 0.5D) * 0.11D,
+                    0.80F + rng.nextFloat() * 0.30F);
+        }
     }
 
     private static void spawnBreathParticles(
@@ -341,77 +348,94 @@ public final class DragonBreathVfxRenderer {
                         playerMounted ? scale : particleScale * 0.85F);
             }
         } else if (kind == DragonKind.ICE) {
-            float particleScale = playerMounted ? scale : scale * 0.65F;
-            float alphaScale = playerMounted ? 1.0F : 0.52F;
-            int mouthMist = Mth.clamp((int) (5 + scale * 5.0F), 5, 16);
+            float particleScale = playerMounted ? scale : scale * 0.68F;
+            float sparkAlpha = ShaderCompat.isShaderPackActive()
+                    ? (playerMounted ? 0.86F : 0.66F)
+                    : (playerMounted ? 0.94F : 0.72F);
+
+            int mouthSparks = Mth.clamp((int) (4 + scale * 3.2F), 4, 10);
             if (!playerMounted) {
-                mouthMist = Math.max(2, Math.round(mouthMist * 0.45F));
+                mouthSparks = Math.max(2, Math.round(mouthSparks * 0.45F));
             }
-            for (int i = 0; i < mouthMist; i++) {
-                double t = rng.nextDouble() * 0.22D;
-                double coneSpread = (0.10D + t * 0.38D) * scale * spreadMult;
+            for (int i = 0; i < mouthSparks; i++) {
+                double t = rng.nextDouble() * 0.24D;
+                double coneSpread = (0.08D + t * 0.34D) * scale * spreadMult;
                 double angle = rng.nextDouble() * Mth.TWO_PI;
                 double r = Math.sqrt(rng.nextDouble()) * coneSpread;
                 Vec3 origin = start.lerp(end, t)
                         .add(right.scale(Math.cos(angle) * r))
                         .add(up.scale(Math.sin(angle) * r));
 
-                double speed = (0.76D + rng.nextDouble() * 0.52D) * Mth.clamp(0.85F + scale * 0.22F, 0.90F, 1.45F);
-                double spreadVel = 0.08D * particleScale;
+                double speed = (0.86D + rng.nextDouble() * 0.60D) * Mth.clamp(0.85F + scale * 0.22F, 0.90F, 1.48F);
+                double spreadVel = 0.075D * particleScale;
+                float sizeJitter = 0.78F + rng.nextFloat() * 0.40F;
                 ModParticleProviders.setNextMaxLifetime(maxBreathParticleTicks(len, t, speed));
-                ModParticleProviders.setNextAlpha(alphaScale);
-                ModParticleProviders.spawnIceMist(level, origin.x, origin.y, origin.z,
+                ModParticleProviders.setNextAlpha(sparkAlpha * (0.86F + rng.nextFloat() * 0.14F));
+                ModParticleProviders.spawnIceSpark(level, origin.x, origin.y, origin.z,
                         dir.x * speed + (rng.nextDouble() - 0.5D) * spreadVel,
                         dir.y * speed + (rng.nextDouble() - 0.5D) * spreadVel,
                         dir.z * speed + (rng.nextDouble() - 0.5D) * spreadVel,
-                        particleScale);
+                        particleScale * sizeJitter);
             }
 
-            int coneMist = Mth.clamp((int) (len * 0.45D * Math.max(0.75F, scale * 0.7F)), 6, 34);
+            int streamSparks = Mth.clamp((int) (len * 0.32D * Math.max(0.72F, scale * 0.62F)), 5, 22);
             if (!playerMounted) {
-                coneMist = Math.max(3, Math.round(coneMist * 0.42F));
+                streamSparks = Math.max(3, Math.round(streamSparks * 0.42F));
             }
-            for (int i = 0; i < coneMist; i++) {
-                double t = 0.18D + rng.nextDouble() * 0.80D;
-                double coneSpread = (0.18D + t * 0.95D) * scale * spreadMult;
+            for (int i = 0; i < streamSparks; i++) {
+                double t = 0.16D + rng.nextDouble() * 0.80D;
+                double coneSpread = (0.14D + t * 0.88D) * scale * spreadMult;
                 double angle = rng.nextDouble() * Mth.TWO_PI;
                 double r = Math.sqrt(rng.nextDouble()) * coneSpread;
                 Vec3 pos = start.lerp(end, t)
                         .add(right.scale(Math.cos(angle) * r))
                         .add(up.scale(Math.sin(angle) * r));
 
-                double speed = 0.48D + rng.nextDouble() * 0.38D;
+                double speed = 0.58D + rng.nextDouble() * 0.46D;
+                float sizeJitter = (0.82F + rng.nextFloat() * 0.44F) * (0.90F + (float) t * 0.24F);
                 ModParticleProviders.setNextMaxLifetime(maxBreathParticleTicks(len, t, speed));
-                ModParticleProviders.setNextAlpha(alphaScale);
-                ModParticleProviders.spawnIceMist(level, pos.x, pos.y, pos.z,
-                        dir.x * speed + (rng.nextDouble() - 0.5D) * 0.09D,
-                        dir.y * speed - 0.02D,
-                        dir.z * speed + (rng.nextDouble() - 0.5D) * 0.09D,
-                        particleScale * (0.95F + (float) t * 0.35F));
+                ModParticleProviders.setNextAlpha(sparkAlpha * (0.84F + rng.nextFloat() * 0.16F));
+                ModParticleProviders.spawnIceSpark(level, pos.x, pos.y, pos.z,
+                        dir.x * speed + (rng.nextDouble() - 0.5D) * 0.095D,
+                        dir.y * speed - 0.012D + (rng.nextDouble() - 0.5D) * 0.065D,
+                        dir.z * speed + (rng.nextDouble() - 0.5D) * 0.095D,
+                        particleScale * sizeJitter);
             }
 
             if (ray.hitBlock()) {
-                int groundFog = Mth.clamp((int) (4 + scale * 4.0F), 4, 12);
+                int impactSparks = Mth.clamp((int) (3 + scale * 2.4F), 3, 8);
                 if (!playerMounted) {
-                    groundFog = Math.max(2, Math.round(groundFog * 0.40F));
+                    impactSparks = Math.max(2, Math.round(impactSparks * 0.42F));
                 }
                 Vec3 n = ray.hitNormal();
-                for (int i = 0; i < groundFog; i++) {
+                Vec3 tangentA = perpendicular(n.lengthSqr() > 0.01D ? n.normalize() : dir.scale(-1.0D));
+                Vec3 tangentB = (n.lengthSqr() > 0.01D ? n.normalize() : dir.scale(-1.0D)).cross(tangentA).normalize();
+                for (int i = 0; i < impactSparks; i++) {
                     double angle = rng.nextDouble() * Mth.TWO_PI;
-                    double dist = rng.nextDouble() * 0.9D * scale * spreadMult;
-                    double speed = (0.10D + rng.nextDouble() * 0.16D) * Math.max(0.75F, particleScale * 0.85F);
-                    ModParticleProviders.setNextAlpha(alphaScale);
-                    ModParticleProviders.spawnIceMist(level,
-                            end.x + Math.cos(angle) * dist + n.x * 0.12D,
-                            end.y + 0.12D + n.y * 0.10D,
-                            end.z + Math.sin(angle) * dist + n.z * 0.12D,
-                            Math.cos(angle) * speed + n.x * 0.05D,
-                            0.02D + rng.nextDouble() * 0.04D + n.y * 0.04D,
-                            Math.sin(angle) * speed + n.z * 0.05D,
-                            particleScale * 1.15F);
+                    double dist = rng.nextDouble() * 0.72D * scale * spreadMult;
+                    double speed = (0.14D + rng.nextDouble() * 0.20D) * Math.max(0.75F, particleScale * 0.85F);
+                    Vec3 radial = tangentA.scale(Math.cos(angle)).add(tangentB.scale(Math.sin(angle)));
+                    ModParticleProviders.setNextAlpha(sparkAlpha);
+                    ModParticleProviders.spawnIceSpark(level,
+                            end.x + radial.x * dist + n.x * 0.12D,
+                            end.y + radial.y * dist + n.y * 0.12D + 0.06D,
+                            end.z + radial.z * dist + n.z * 0.12D,
+                            radial.x * speed + n.x * (0.08D + rng.nextDouble() * 0.08D),
+                            radial.y * speed + n.y * (0.08D + rng.nextDouble() * 0.08D) + 0.03D,
+                            radial.z * speed + n.z * (0.08D + rng.nextDouble() * 0.08D),
+                            particleScale * (0.80F + rng.nextFloat() * 0.42F));
                 }
             }
         }
+    }
+
+    static boolean deferLightningCircle(int dragonId, LightningCircle circle) {
+        ActiveBreath breath = ACTIVE_BREATHS.get(dragonId);
+        if (breath == null || breath.kind != DragonKind.LIGHTNING || breath.circle != null) {
+            return false;
+        }
+        breath.circle = circle;
+        return true;
     }
 
     @SubscribeEvent
@@ -469,6 +493,12 @@ public final class DragonBreathVfxRenderer {
             if (coreRt != outerRt) {
                 bufferSource.endBatch(coreRt);
             }
+            for (ActiveBreath breath : ACTIVE_BREATHS.values()) {
+                if (breath.circle != null) {
+                    breath.circle.render(poseStack, bufferSource, camPos);
+                    breath.circle = null;
+                }
+            }
         } finally {
             poseStack.popPose();
             RenderSystem.depthMask(true);
@@ -515,6 +545,15 @@ public final class DragonBreathVfxRenderer {
         double len = start.distanceTo(end);
         if (len < 0.35D || fade <= 0.01F) {
             return;
+        }
+
+        if (b.circle != null) {
+            Vec3 toImpact = end.subtract(b.circle.center());
+            if (toImpact.dot(b.circle.aim()) <= CIRCLE_CLEARANCE) {
+                return;
+            }
+            dir = toImpact.normalize();
+            start = b.circle.center().add(dir.scale(CIRCLE_CLEARANCE));
         }
 
         renderLightningBreath(buf, mat, norm, start, end, dir, len, renderSize, fade, hitSurface, hitNormal, camPos, gameTime, boltStep, b.dragonId, corePass, playerMounted);
@@ -574,8 +613,8 @@ public final class DragonBreathVfxRenderer {
         for (int a = 0; a < secondaryCount; a++) {
             int arcStep = (int) ((gameTime + a) / 2L);
             int arcSeed = seed * 131 + arcStep * 59 + a * 271;
-            double baseAng = (Mth.TWO_PI * a) / secondaryCount + hash(arcSeed + 3) * 0.85D;
-            double mouthR = (0.07D + hash(arcSeed + 7) * 0.09D) * wScale;
+            double baseAng = (Mth.TWO_PI * a) / secondaryCount + DragonMath.hash01(arcSeed + 3, 1) * 0.85D;
+            double mouthR = (0.07D + DragonMath.hash01(arcSeed + 7, 1) * 0.09D) * wScale;
             Vec3 arcStart = start
                     .add(right.scale(Math.cos(baseAng) * mouthR))
                     .add(up.scale(Math.sin(baseAng) * mouthR));
@@ -587,8 +626,8 @@ public final class DragonBreathVfxRenderer {
 
             Vec3[] secPts = buildSecondaryArc(arcStart, arcEnd, dir, right, up, secDepth,
                     orbitRadius, maxDisp * 0.58F, twistTurns, baseAng, arcSeed);
-            float secStartW = startW * (0.44F + 0.14F * hash(arcSeed + 11));
-            float secEndW = endW * (0.38F + 0.14F * hash(arcSeed + 17));
+            float secStartW = startW * (0.44F + 0.14F * DragonMath.hash01(arcSeed + 11, 1));
+            float secEndW = endW * (0.38F + 0.14F * DragonMath.hash01(arcSeed + 17, 1));
             emitConnectedBolt(buf, mat, norm, secPts, secStartW, secEndW, camPos, cr, cg, cb, secAlpha, bloom);
         }
 
@@ -599,12 +638,12 @@ public final class DragonBreathVfxRenderer {
         for (int i = 0; i < branches; i++) {
             int bSeed = stepSeed + (i + 1) * 191;
             float baseFrac = 0.14F + (i + 0.5F) * (0.74F / branches);
-            float frac = Mth.clamp(baseFrac + (hash(bSeed + 3) - 0.5F) * 0.08F, 0.12F, 0.90F);
+            float frac = Mth.clamp(baseFrac + (DragonMath.hash01(bSeed + 3, 1) - 0.5F) * 0.08F, 0.12F, 0.90F);
             int idx = Mth.clamp((int) (frac * (mainPts.length - 1)), 1, mainPts.length - 2);
             Vec3 anchor = mainPts[idx];
-            double ang = hash(bSeed + 17) * Mth.TWO_PI;
-            double spread = 0.50D + hash(bSeed + 23) * 0.35D;
-            double branchLen = Mth.clamp((float) (len * (0.08D + hash(bSeed + 29) * 0.06D)), 0.95F, 2.55F) * wScale;
+            double ang = DragonMath.hash01(bSeed + 17, 1) * Mth.TWO_PI;
+            double spread = 0.50D + DragonMath.hash01(bSeed + 23, 1) * 0.35D;
+            double branchLen = Mth.clamp((float) (len * (0.08D + DragonMath.hash01(bSeed + 29, 1) * 0.06D)), 0.95F, 2.55F) * wScale;
             Vec3 branchDir = dir.scale(0.76D)
                     .add(right.scale(Math.cos(ang) * spread))
                     .add(up.scale(Math.sin(ang) * spread))
@@ -639,8 +678,8 @@ public final class DragonBreathVfxRenderer {
         for (int i = 1; i < last; i++) {
             float t = i / (float) last;
             float env = Mth.sin(t * Mth.PI);
-            double ang = baseAngle + t * twistTurns * Mth.TWO_PI + (hash(seed + i * 43) - 0.5D) * 0.90D;
-            double r = orbitRadius * env * (0.55D + hash(seed + i * 89 + 5) * 0.75D);
+            double ang = baseAngle + t * twistTurns * Mth.TWO_PI + (DragonMath.hash01(seed + i * 43, 1) - 0.5D) * 0.90D;
+            double r = orbitRadius * env * (0.55D + DragonMath.hash01(seed + i * 89 + 5, 1) * 0.75D);
             pts[i] = pts[i]
                     .add(right.scale(Math.cos(ang) * r))
                     .add(up.scale(Math.sin(ang) * r));
@@ -671,8 +710,8 @@ public final class DragonBreathVfxRenderer {
             count = Math.max(2, count / 2);
         }
         for (int i = 0; i < count; i++) {
-            float h1 = hash(seed + i * 29);
-            float h2 = hash(seed + i * 61 + 7);
+            float h1 = DragonMath.hash01(seed + i * 29, 1);
+            float h2 = DragonMath.hash01(seed + i * 61 + 7, 1);
             double ang = (Mth.TWO_PI * i) / count + (h1 - 0.5D) * 0.85D;
             double len = (0.55D + h2 * 0.80D) * wScale;
             double radial = 0.55D + h1 * 0.40D;
@@ -715,8 +754,8 @@ public final class DragonBreathVfxRenderer {
             count = Math.max(2, count / 2);
         }
         for (int i = 0; i < count; i++) {
-            float h1 = hash(seed + i * 31);
-            float h2 = hash(seed + i * 67 + 13);
+            float h1 = DragonMath.hash01(seed + i * 31, 1);
+            float h2 = DragonMath.hash01(seed + i * 67 + 13, 1);
             double ang = (Mth.TWO_PI * i) / count + (h1 - 0.5D) * 0.85D;
             double len = (0.55D + h2 * 0.80D) * wScale;
             Vec3 cDir = tangentA.scale(Math.cos(ang) * 0.86D)
@@ -771,14 +810,14 @@ public final class DragonBreathVfxRenderer {
         Vec3 up = dir.cross(right).normalize();
 
         if (len > 0.8D) {
-            double ang = hash(stepSeed + 19) * Mth.TWO_PI;
+            double ang = DragonMath.hash01(stepSeed + 19, 1) * Mth.TWO_PI;
             float orbit = Mth.clamp((float) (len * 0.055D), 0.12F, 0.34F);
             Vec3[] twinPts = buildSecondaryArc(arc.from, arc.to, dir, right, up, depth, orbit, maxDisp * 0.55F, 0.85F, ang, stepSeed + 113);
             emitConnectedBolt(buf, mat, norm, twinPts, startW * 0.46F, endW * 0.38F, camPos, cr, cg, cb, alpha * 0.78F, bloom);
         }
 
         for (int i = 0; i < 2; i++) {
-            float h = hash(stepSeed + 53 + i * 37);
+            float h = DragonMath.hash01(stepSeed + 53 + i * 37, 1);
             double ang = h * Mth.TWO_PI + i * Mth.PI;
             Vec3 cDir = right.scale(Math.cos(ang)).add(up.scale(Math.sin(ang))).add(dir.scale(0.32D)).normalize();
             Vec3 cEnd = arc.to.add(cDir.scale(0.45D + h * 0.42D));
@@ -807,8 +846,8 @@ public final class DragonBreathVfxRenderer {
                 float t = i / (float) count;
                 float env = Mth.sin(t * Mth.PI);
                 float fade = 0.25F + 0.75F * env;
-                float dx = (hash(salt + i * 37) - 0.5F) * 2.0F * amp * fade;
-                float dy = (hash(salt + i * 73 + 11) - 0.5F) * 2.0F * amp * fade;
+                float dx = DragonMath.hashSigned(salt + i * 37, 1) * amp * fade;
+                float dy = DragonMath.hashSigned(salt + i * 73 + 11, 1) * amp * fade;
                 pts[i] = new Vec3(
                         (a.x + b.x) * 0.5D + right.x * dx + up.x * dy,
                         (a.y + b.y) * 0.5D + right.y * dx + up.y * dy,
@@ -925,12 +964,5 @@ public final class DragonBreathVfxRenderer {
     private static Vec3 perpendicular(Vec3 v) {
         Vec3 axis = Math.abs(v.y) < 0.92D ? new Vec3(0.0D, 1.0D, 0.0D) : new Vec3(1.0D, 0.0D, 0.0D);
         return v.cross(axis).normalize();
-    }
-
-    private static float hash(int n) {
-        int x = n * 374761393 + 668265263;
-        x = (x ^ (x >>> 13)) * 1274126177;
-        x = x ^ (x >>> 16);
-        return (x & 0xFFFF) / 65535.0F;
     }
 }

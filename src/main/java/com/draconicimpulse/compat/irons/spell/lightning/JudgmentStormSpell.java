@@ -19,6 +19,12 @@ import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -34,12 +40,6 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
 
 @AutoSpellConfig
 public class JudgmentStormSpell extends AbstractPrimitiveDragonSpell {
@@ -124,7 +124,6 @@ public class JudgmentStormSpell extends AbstractPrimitiveDragonSpell {
 
                 spawnMouthCastCircle(serverLevel, dragon, player, DragonElement.LIGHTNING, 1.10F, 14, true);
                 SpellVfx.castFlash(serverLevel, getDragonMouthOrigin(dragon, player), DragonElement.LIGHTNING, scale);
-                SpellVfx.lightningImpact(serverLevel, center, 5.2D + 1.6D * scale, scale, true);
                 float stormR = (float) (11.0D + 3.2D * scale);
                 double cloudHeight = 18.0D + 3.5D * scale;
                 Vec3 skyCenter = center.add(0.0D, cloudHeight, 0.0D);
@@ -133,13 +132,12 @@ public class JudgmentStormSpell extends AbstractPrimitiveDragonSpell {
                         DragonMagicBeamEntity.ELEMENT_LIGHTNING, 0.82F + 0.36F * scale, 36);
                 spawnHelixPillar(serverLevel, skyCenter, DragonWaveEntity.ELEMENT_LIGHTNING,
                         1.85F + 0.72F * scale, (float) cloudHeight, 0.0F, 90.0F, 36, -1);
-                spawnSphereDome(serverLevel, center, DragonWaveEntity.ELEMENT_LIGHTNING, (float) (5.5D + 1.8D * scale), 20, true);
 
                 DamageSource pillarSource = LightningSpells.lightningDamage(serverLevel, dragon, player);
                 float pillarDmg = boltDamage * 1.15F * LightningSpells.overchargeMultiplier(dragon.getUUID());
                 Set<UUID> pillarHits = new HashSet<>();
                 SpellEffects.dealSegmentDamage(
-                        serverLevel, dragon.getUUID(), player.getUUID(), null,
+                        serverLevel, DragonElement.LIGHTNING, dragon.getUUID(), player.getUUID(), null,
                         skyCenter, center, 2.5D + 0.85D * scale, pillarDmg, pillarSource, pillarHits,
                         target -> {
                             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 55, 2));

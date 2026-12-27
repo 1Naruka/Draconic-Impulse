@@ -79,7 +79,7 @@ public abstract class EntityAmphithereMixin extends TamableAnimal implements Lig
     @Inject(method = "switchNavigator", at = @At("TAIL"), remap = false)
     private void draconicimpulse$useSmoothFlyMoveControl(int navigatorType, CallbackInfo ci) {
         if (this.navigatorType == 1) {
-            this.moveControl = new SmoothFlyMoveControl((EntityAmphithere) (Object) this);
+            this.moveControl = new SmoothFlyMoveControl(this, this.draconicimpulse$flightGoal);
         }
     }
 

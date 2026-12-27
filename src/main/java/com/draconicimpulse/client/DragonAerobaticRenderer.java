@@ -11,6 +11,7 @@ import com.draconicimpulse.entity.DragonRollAccess;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.TamableAnimal;
@@ -36,25 +37,18 @@ public final class DragonAerobaticRenderer {
             return;
         }
 
-        boolean hasFreeFlight = entity instanceof DragonFlightOrientationAccess orientation
-                && orientation.draconicimpulse$isFreeFlightOrientationActive()
-                && orientation.draconicimpulse$getInterpolatedFreeFlightBlend(partialTickTime) > 0.002F;
-
-        float pivotY = -0.73F;
+        float pivotY = -(float) DragonMath.SPINE_PIVOT_UP;
         float pivotZ = -0.10F;
 
-        if (hasFreeFlight) {
-            float bodyYaw = Mth.rotLerp(partialTickTime, entity.yBodyRotO, entity.yBodyRot);
-            float dragonPitch = Mth.lerp(partialTickTime, dragon.iaf$getPrevDragonPitch(), dragon.iaf$getDragonPitch());
-            Quaternionf existing = new Quaternionf()
-                    .rotationY(-bodyYaw * Mth.DEG_TO_RAD)
-                    .rotateX(Mth.PI)
-                    .rotateX(dragonPitch * Mth.DEG_TO_RAD);
+        if (entity instanceof DragonFlightOrientationAccess orientation && orientation.draconicimpulse$isFreeFlightOrientationActive()) {
+            float blend = orientation.draconicimpulse$getInterpolatedFreeFlightBlend(partialTickTime);
+            pivotZ *= 1.0F - blend;
+            Quaternionf inverse = DragonMath.computeBaseBodyQuaternion(entity, partialTickTime).rotateX(Mth.PI).conjugate();
+            Vector3f pivot = inverse.transform(DragonMath.computeSpinePivotOffset(entity, partialTickTime));
             Quaternionf desired = DragonMath.computeDragonBodyQuaternion(entity, partialTickTime, 1.0F, 1.0F)
                     .rotateX(Mth.PI);
-            Quaternionf delta = existing.conjugate().mul(desired).normalize();
-            matrixStackIn.translate(0.0F, pivotY, pivotZ);
-            matrixStackIn.mulPose(delta);
+            matrixStackIn.translate(pivot.x(), pivot.y(), pivot.z() + pivotZ);
+            matrixStackIn.mulPose(inverse.mul(desired).normalize());
             matrixStackIn.translate(0.0F, -pivotY, -pivotZ);
             return;
         }

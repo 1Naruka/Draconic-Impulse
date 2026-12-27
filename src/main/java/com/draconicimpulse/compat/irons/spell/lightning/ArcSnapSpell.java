@@ -4,11 +4,9 @@ import com.draconicimpulse.DraconicImpulse;
 import com.draconicimpulse.compat.irons.DragonElement;
 import com.draconicimpulse.compat.irons.DragonMagic;
 import com.draconicimpulse.compat.irons.PrimitiveSchoolRegistry;
-import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.compat.irons.spell.AbstractPrimitiveDragonSpell;
 import com.draconicimpulse.compat.irons.spell.SpellEffects;
 import com.draconicimpulse.compat.irons.spell.SpellVfx;
-import com.draconicimpulse.entity.DragonMagicCircleEntity;
 
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
@@ -17,7 +15,13 @@ import io.redspace.ironsspellbooks.api.spells.CastSource;
 import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
-import io.redspace.ironsspellbooks.util.ParticleHelper;
+
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -38,13 +42,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
 
 @AutoSpellConfig
 public class ArcSnapSpell extends AbstractPrimitiveDragonSpell {
@@ -150,25 +147,17 @@ public class ArcSnapSpell extends AbstractPrimitiveDragonSpell {
                         float snapThickness = hop == 0 ? (0.22F + 0.08F * scale) : (0.14F + 0.05F * scale);
                         double arcRadius = hop == 0 ? (1.35D + 0.35D * scale) : (0.95D + 0.25D * scale);
                         spawnLightningBolt(serverLevel, arcFrom, tc, snapThickness, hop == 0 ? 10 : 8, hop == 0 ? 3 : 2);
-                        if (hop == 0) {
-                            spawnExpandingRing(serverLevel, tc, DragonMagicCircleEntity.ELEMENT_LIGHTNING, (float) (2.2D + 0.55D * scale), 10, -1);
-                            spawnSphereDome(serverLevel, tc, DragonWaveEntity.ELEMENT_LIGHTNING, 1.1F + 0.25F * scale, 8, false);
-                        }
                         if (hitSet.add(current.getUUID())) {
                             current.hurt(source, currentDamage);
                             current.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 18, 2));
                         }
                         SpellEffects.dealSegmentDamage(
-                                serverLevel, dragon.getUUID(), player.getUUID(), null,
+                                serverLevel, DragonElement.LIGHTNING, dragon.getUUID(), player.getUUID(), null,
                                 arcFrom, tc, arcRadius, currentDamage * 0.85F, source, hitSet,
                                 mid -> {
                                     mid.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 16, 1));
-                                    Vec3 mc = mid.getBoundingBox().getCenter();
-                                    sendDraconicParticles(serverLevel, ParticleHelper.ELECTRIC_SPARKS, mc.x, mc.y, mc.z, 6, 0.3D, 0.35D, 0.3D, 0.16D);
                                 }
                         );
-                        sendDraconicParticles(serverLevel, ParticleHelper.ELECTRICITY, tc.x, tc.y, tc.z, 8, 0.35D, 0.4D, 0.35D, 0.16D);
-                        sendDraconicParticles(serverLevel, SpellVfx.VIOLET_SPARKS, tc.x, tc.y, tc.z, 6, 0.35D, 0.4D, 0.35D, 0.18D);
 
                         arcFrom = tc;
                         currentDamage *= 0.86F;

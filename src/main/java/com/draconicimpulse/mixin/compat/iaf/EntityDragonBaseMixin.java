@@ -77,6 +77,9 @@ public abstract class EntityDragonBaseMixin
     @Unique
     private static final EntityDataAccessor<Byte> DRACONICIMPULSE_AIR_STATE =
             SynchedEntityData.defineId(EntityDragonBase.class, EntityDataSerializers.BYTE);
+    @Unique
+    private static final EntityDataAccessor<Quaternionf> DRACONICIMPULSE_FLIGHT =
+            SynchedEntityData.defineId(EntityDragonBase.class, EntityDataSerializers.QUATERNION);
 
     @Unique
     private static final byte DRACONICIMPULSE_FLAG_AIRBORNE_HOVERING = 1;
@@ -125,6 +128,7 @@ public abstract class EntityDragonBaseMixin
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
     private void draconicimpulse$defineSyncedAirState(CallbackInfo ci) {
         ((EntityDragonBase) (Object) this).getEntityData().define(DRACONICIMPULSE_AIR_STATE, (byte) 0);
+        ((EntityDragonBase) (Object) this).getEntityData().define(DRACONICIMPULSE_FLIGHT, new Quaternionf(0.0F, 0.0F, 0.0F, 0.0F));
     }
 
     @Inject(method = "canAddPassenger(Lnet/minecraft/world/entity/Entity;)Z", at = @At("HEAD"), cancellable = true)
@@ -573,13 +577,15 @@ public abstract class EntityDragonBaseMixin
         this.draconicimpulse$flightPhysics.updateRealVelocity(self);
         this.draconicimpulse$waterPhysics.postTickGuard(self, this.draconicimpulse$flightPhysics);
         this.draconicimpulse$rescueHandler.updateRescueCatchAnimation(self);
-        this.draconicimpulse$flightPhysics.updateFreeFlightOrientation(self, this.draconicimpulse$rescueHandler);
+        this.draconicimpulse$flightPhysics.updateFreeFlightOrientation(
+                self, this.draconicimpulse$rescueHandler, self.getEntityData().get(DRACONICIMPULSE_FLIGHT));
         this.draconicimpulse$flightPhysics.updateAerialSprint(self);
         this.draconicimpulse$flightPhysics.updateDiveMomentum(self);
         this.draconicimpulse$flightAnimator.updateTouchdownAndGroundWalk(
                 self, this.draconicimpulse$flightPhysics, this.draconicimpulse$hoverRecall, this.draconicimpulse$rescueHandler);
 
         this.draconicimpulse$hoverRecall.updateHoverPlatformMode(self, this.draconicimpulse$rescueHandler);
+        this.draconicimpulse$flightPhysics.updateBarrelRoll(self, self.getEntityData().get(DRACONICIMPULSE_AIR_STATE));
 
         if (!self.level().isClientSide) {
             this.draconicimpulse$rescueHandler.updateAerialRescueDive(self);
@@ -606,7 +612,6 @@ public abstract class EntityDragonBaseMixin
             this.draconicimpulse$flightPhysics.updateClientSpeedIntensity(self);
             this.draconicimpulse$flightAnimator.updateFlightAnimationState(
                     self, this.draconicimpulse$flightPhysics, this.draconicimpulse$rescueHandler);
-            this.draconicimpulse$flightPhysics.updateBarrelRoll(self);
             ElementalFlight.tickClientLightningWingSparks(self);
             boolean syncedCrash = (self.getEntityData().get(DRACONICIMPULSE_AIR_STATE) & DRACONICIMPULSE_FLAG_FALLING_CRASH) != 0;
             this.draconicimpulse$deathCrash.tickClient(self, syncedCrash);
@@ -747,6 +752,11 @@ public abstract class EntityDragonBaseMixin
     @Override
     public void draconicimpulse$getRawFlightOrientation(Quaternionf out) {
         this.draconicimpulse$flightPhysics.getRawFlightOrientation(out);
+    }
+
+    @Override
+    public void draconicimpulse$setSyncedFlightOrientation(Quaternionf orientation) {
+        ((EntityDragonBase) (Object) this).getEntityData().set(DRACONICIMPULSE_FLIGHT, orientation);
     }
 
     @Override
@@ -1083,7 +1093,11 @@ public abstract class EntityDragonBaseMixin
                 }
             }
         }
-        byte mask = 0;
+        byte mask = this.draconicimpulse$flightPhysics.getRollFlags();
+        if ((!airborneHovering || orbit || !(self.getControllingPassenger() instanceof Player))
+                && self.getEntityData().get(DRACONICIMPULSE_FLIGHT).lengthSquared() > 0.0F) {
+            this.draconicimpulse$setSyncedFlightOrientation(new Quaternionf(0.0F, 0.0F, 0.0F, 0.0F));
+        }
         if (airborneHovering) mask |= DRACONICIMPULSE_FLAG_AIRBORNE_HOVERING;
         if (hoverPlatform) mask |= DRACONICIMPULSE_FLAG_HOVER_PLATFORM;
         if (orbit) mask |= DRACONICIMPULSE_FLAG_ORBIT;
@@ -1371,6 +1385,7 @@ public abstract class EntityDragonBaseMixin
     @Override public void iaf$setSleepProgress(float v) { ((EntityDragonBase) (Object) this).sleepProgress = v; }
     @Override public float iaf$getModelDeadProgress() { return ((EntityDragonBase) (Object) this).modelDeadProgress; }
     @Override public float iaf$getFireBreathProgress() { return ((EntityDragonBase) (Object) this).fireBreathProgress; }
+    @Override public float iaf$getPrevFireBreathProgress() { return ((EntityDragonBase) (Object) this).prevFireBreathProgress; }
     @Override public int iaf$getBurnProgress() { return ((EntityDragonBase) (Object) this).burnProgress; }
 
     @Override
@@ -1490,6 +1505,13 @@ public abstract class EntityDragonBaseMixin
                 || anim == EntityDragonBase.ANIMATION_TAILWHACK
                 || anim == EntityDragonBase.ANIMATION_ROAR
                 || anim == EntityDragonBase.ANIMATION_EPIC_ROAR;
+    }
+
+    @Override
+    public int iaf$getRoarDuration() {
+        Animation anim = ((EntityDragonBase) (Object) this).getAnimation();
+        return anim == EntityDragonBase.ANIMATION_ROAR || anim == EntityDragonBase.ANIMATION_EPIC_ROAR
+                ? anim.getDuration() : 0;
     }
 
     @Override

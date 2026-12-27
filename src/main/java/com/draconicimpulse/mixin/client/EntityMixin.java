@@ -1,9 +1,13 @@
 package com.draconicimpulse.mixin.client;
 
 import com.draconicimpulse.DraconicImpulseConfig;
+import com.draconicimpulse.client.ShoulderSurfingCompat;
 import com.draconicimpulse.compat.iaf.IafCompat;
 import com.draconicimpulse.entity.DragonFlightOrientationAccess;
+import com.draconicimpulse.entity.DragonMath;
 
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -13,7 +17,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.phys.Vec3;
 
 @Mixin(Entity.class)
 public abstract class EntityMixin {
@@ -39,7 +42,7 @@ public abstract class EntityMixin {
                 && !dragon.isInWater()
                 && !dragon.isInLava()
                 && !IafCompat.dragon(dragon).iaf$isModelDead();
-        if (!airborne) {
+        if (!airborne || ShoulderSurfingCompat.isActive()) {
             return;
         }
 
@@ -48,19 +51,18 @@ public abstract class EntityMixin {
 
         orientation.draconicimpulse$applyMouseTurn(deltaYawDeg, deltaPitchDeg);
 
-        // Keep vanilla yaw/pitch fields synchronized with the quaternion's forward vector
-        // so server packets, audio orientation, compasses, and Ice and Fire stay coherent.
-        Vec3 fwd = orientation.draconicimpulse$getFlightForward(1.0F);
-        double horiz = Math.sqrt(fwd.x * fwd.x + fwd.z * fwd.z);
-        if (horiz > 0.08D) {
-            float targetYaw = (float) (Mth.atan2(-fwd.x, fwd.z) * Mth.RAD_TO_DEG);
-            float yawDiff = Mth.wrapDegrees(targetYaw - self.getYRot());
-            self.setYRot(self.getYRot() + yawDiff);
-            self.yRotO += yawDiff;
-        }
+        // Keep vanilla yaw/pitch fields synchronized with the quaternion orientation
+        // without 180-degree flips near vertical pitch.
+        Quaternionf flightQ = new Quaternionf();
+        orientation.draconicimpulse$getRawFlightOrientation(flightQ);
+        float targetYaw = DragonMath.deriveContinuousYawDeg(flightQ, self.getYRot());
+        float yawDiff = Mth.wrapDegrees(targetYaw - self.getYRot());
+        self.setYRot(self.getYRot() + yawDiff);
+        self.yRotO += yawDiff;
 
+        Vector3f fwd = new Vector3f(0.0F, 0.0F, 1.0F).rotate(flightQ);
         float targetPitch = Mth.clamp(
-                (float) (-Math.asin(Mth.clamp(fwd.y, -1.0D, 1.0D)) * Mth.RAD_TO_DEG),
+                (float) (-Math.asin(Mth.clamp(fwd.y(), -1.0F, 1.0F)) * Mth.RAD_TO_DEG),
                 -89.9F,
                 89.9F
         );

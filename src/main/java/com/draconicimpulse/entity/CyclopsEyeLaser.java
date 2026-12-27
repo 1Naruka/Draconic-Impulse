@@ -153,7 +153,7 @@ public final class CyclopsEyeLaser {
             Vec3 desiredTarget = target.getBoundingBox().getCenter();
 
             if (state == STATE_CHARGING) {
-                aimPos = lerpVec(aimPos, desiredTarget, 0.35D);
+                aimPos = aimPos.lerp(desiredTarget, 0.35D);
                 Vec3 clipped = clipBeam(cyclops, origin, aimPos);
                 access.draconicimpulse$setLaserSync(STATE_CHARGING, clipped.x, clipped.y, clipped.z);
 
@@ -174,7 +174,7 @@ public final class CyclopsEyeLaser {
             }
 
             if (state == STATE_FIRING) {
-                aimPos = lerpVec(aimPos, desiredTarget, 0.14D);
+                aimPos = aimPos.lerp(desiredTarget, 0.14D);
                 Vec3 beamEnd = clipBeam(cyclops, origin, aimPos);
                 access.draconicimpulse$setLaserSync(STATE_FIRING, beamEnd.x, beamEnd.y, beamEnd.z);
 
@@ -288,13 +288,5 @@ public final class CyclopsEyeLaser {
                 victim.hurtMarked = true;
             }
         }
-    }
-
-    private static Vec3 lerpVec(Vec3 a, Vec3 b, double t) {
-        return new Vec3(
-                Mth.lerp(t, a.x, b.x),
-                Mth.lerp(t, a.y, b.y),
-                Mth.lerp(t, a.z, b.z)
-        );
     }
 }

@@ -8,6 +8,7 @@ import com.draconicimpulse.compat.irons.PrimitiveSchoolRegistry;
 import com.draconicimpulse.compat.irons.entity.DragonVortexEntity;
 import com.draconicimpulse.compat.irons.entity.DragonWaveEntity;
 import com.draconicimpulse.compat.irons.spell.AbstractPrimitiveDragonSpell;
+import com.draconicimpulse.compat.irons.spell.SpellVfx;
 import com.draconicimpulse.entity.DragonMagicCircleEntity;
 
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
@@ -19,6 +20,10 @@ import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.util.ParticleHelper;
 
+import java.util.List;
+import java.util.Optional;
+
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -26,16 +31,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.List;
-import java.util.Optional;
 
 @AutoSpellConfig
 public class ThermalUpdraftSpell extends AbstractPrimitiveDragonSpell {
@@ -121,8 +122,9 @@ public class ThermalUpdraftSpell extends AbstractPrimitiveDragonSpell {
                 serverLevel.playSound(null, center.x, center.y, center.z, SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 2.4F, 0.65F);
 
                 for (Vec3 wingPos : wings) {
-                    sendDraconicParticles(serverLevel, ParticleHelper.FIRE, wingPos.x, wingPos.y, wingPos.z, (int) (10 + 4 * scale), 0.65D * scale, 0.35D * scale, 0.65D * scale, 0.14D);
-                    sendDraconicParticles(serverLevel, ParticleHelper.FIERY_SPARKS, wingPos.x, wingPos.y, wingPos.z, (int) (8 + 3 * scale), 0.65D * scale, 0.35D * scale, 0.65D * scale, 0.18D);
+                    sendDraconicParticles(serverLevel, ParticleTypes.FLAME, wingPos.x, wingPos.y, wingPos.z, (int) (7 + 3 * scale), 0.65D * scale, 0.35D * scale, 0.65D * scale, 0.14D);
+                    sendDraconicParticles(serverLevel, ParticleHelper.EMBERS, wingPos.x, wingPos.y, wingPos.z, (int) (6 + 2 * scale), 0.65D * scale, 0.35D * scale, 0.65D * scale, 0.16D);
+                    sendDraconicParticles(serverLevel, ParticleTypes.SMOKE, wingPos.x, wingPos.y, wingPos.z, 4, 0.55D * scale, 0.30D * scale, 0.55D * scale, 0.05D);
                 }
 
                 double radius = 4.6D + 1.6D * scale;
@@ -134,24 +136,20 @@ public class ThermalUpdraftSpell extends AbstractPrimitiveDragonSpell {
                         (float) (radius * 0.85D), (float) (radius * 0.62D), (float) (depth * 0.78D),
                         34, -1, 0.0F
                 );
-                spawnExpandingRing(serverLevel, center.subtract(0.0D, 0.6D * scale, 0.0D),
-                        DragonMagicCircleEntity.ELEMENT_FIRE, (float) (radius * 1.15D), 16, -1);
+                SpellVfx.impact(serverLevel, DragonElement.FIRE, center, radius);
                 spawnMultiRingPillar(serverLevel, columnBase, DragonMagicCircleEntity.ELEMENT_FIRE,
                         (float) (radius * 0.72D), (float) (depth * 0.72D), 26, -1);
                 spawnDragonCocoon(serverLevel, center, DragonWaveEntity.ELEMENT_FIRE,
                         1.75F * scale, 3.8F * scale, 22, dragon.getId());
 
                 for (int layer = 0; layer < 4; layer++) {
-                    double y = center.y - (depth * layer) / 4.0D;
-                    double r = radius * (0.45D + 0.50D * (layer / 4.0D));
-                    int pts = 8;
-                    for (int p = 0; p < pts; p++) {
-                        double angle = (Mth.TWO_PI * p) / pts + layer * 0.45D;
-                        double px = center.x + Math.cos(angle) * r;
-                        double pz = center.z + Math.sin(angle) * r;
-                        sendDraconicParticles(serverLevel, (p & 1) == 0 ? ParticleHelper.FIRE : ParticleHelper.EMBERS, px, y, pz, 2, 0.22D, 0.30D, 0.22D, 0.10D);
-                    }
+                    double y = center.y - (depth * (layer + 0.35D)) / 4.0D;
+                    double r = radius * (0.42D + 0.45D * (layer / 4.0D));
+                    sendDraconicParticles(serverLevel, (layer & 1) == 0 ? ParticleTypes.FLAME : ParticleHelper.EMBERS,
+                            center.x, y, center.z, 7, r * 0.65D, 0.45D, r * 0.65D, 0.10D);
                 }
+                sendDraconicParticles(serverLevel, ParticleTypes.LARGE_SMOKE,
+                        center.x, center.y - depth * 0.35D, center.z, 6, radius * 0.52D, depth * 0.25D, radius * 0.52D, 0.04D);
 
                 AABB belowBox = new AABB(
                         center.x - radius, center.y - depth, center.z - radius,

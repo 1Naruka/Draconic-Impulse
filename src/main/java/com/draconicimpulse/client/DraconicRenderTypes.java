@@ -1,10 +1,11 @@
 package com.draconicimpulse.client;
 
+import com.draconicimpulse.entity.DragonSpellEntity;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
+
+import java.util.function.Function;
 
 import net.minecraft.Util;
 import net.minecraft.client.renderer.LightTexture;
@@ -14,7 +15,8 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-import java.util.function.Function;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 
 public final class DraconicRenderTypes extends RenderType {
     private static final Function<ResourceLocation, RenderType> VANILLA_TRANSLUCENT_NO_DEPTH =
@@ -45,14 +47,16 @@ public final class DraconicRenderTypes extends RenderType {
                 : VANILLA_EMISSIVE_NO_DEPTH.apply(texture);
     }
 
-    public static RenderType magicEmissive(ResourceLocation texture) {
-        return ShaderCompat.isShaderPackActive()
-                ? SHADER_ADDITIVE_NO_DEPTH.apply(texture)
-                : VANILLA_EMISSIVE_NO_DEPTH.apply(texture);
+    public static RenderType magicTranslucent(ResourceLocation texture, int element) {
+        return element == DragonSpellEntity.ELEMENT_ICE ? RenderType.entityTranslucent(texture) : magicEmissive(texture);
     }
 
-    public static RenderType solidCutout(ResourceLocation texture) {
-        return RenderType.entityCutoutNoCull(texture);
+    public static RenderType magicEmissive(ResourceLocation texture) {
+        return RenderType.entityTranslucentEmissive(texture, false);
+    }
+
+    public static RenderType magicCircle(ResourceLocation texture) {
+        return VANILLA_EMISSIVE_NO_DEPTH.apply(texture);
     }
 
     public static RenderType sacrificeBody(ResourceLocation texture) {
@@ -75,18 +79,6 @@ public final class DraconicRenderTypes extends RenderType {
             float nx, float ny, float nz,
             float shaderBloomScale
     ) {
-        float nLenSq = nx * nx + ny * ny + nz * nz;
-        if (!Float.isFinite(nLenSq) || nLenSq < 1.0E-8F) {
-            nx = 0.0F;
-            ny = 1.0F;
-            nz = 0.0F;
-        } else if (Math.abs(nLenSq - 1.0F) > 1.0E-3F) {
-            float inv = 1.0F / Mth.sqrt(nLenSq);
-            nx *= inv;
-            ny *= inv;
-            nz *= inv;
-        }
-
         float cr = Mth.clamp(r, 0.0F, 1.0F);
         float cg = Mth.clamp(g, 0.0F, 1.0F);
         float cb = Mth.clamp(b, 0.0F, 1.0F);
@@ -102,16 +94,27 @@ public final class DraconicRenderTypes extends RenderType {
             ca = 1.0F;
         }
 
-        buf.vertex(matrix, x, y, z)
-                .color(cr, cg, cb, ca)
-                .uv(u, v)
-                .overlayCoords(OverlayTexture.NO_OVERLAY)
-                .uv2(LightTexture.FULL_BRIGHT)
-                .normal(normalMatrix, nx, ny, nz)
-                .endVertex();
+        emitEntityVertex(buf, matrix, normalMatrix, x, y, z, cr, cg, cb, ca, u, v, nx, ny, nz, LightTexture.FULL_BRIGHT);
     }
 
     public static void emitSolidVertex(
+            VertexConsumer buf,
+            Matrix4f matrix,
+            Matrix3f normalMatrix,
+            float x, float y, float z,
+            float r, float g, float b, float a,
+            float u, float v,
+            float nx, float ny, float nz,
+            int packedLight
+    ) {
+        emitEntityVertex(
+                buf, matrix, normalMatrix, x, y, z,
+                Mth.clamp(r, 0.0F, 1.0F), Mth.clamp(g, 0.0F, 1.0F), Mth.clamp(b, 0.0F, 1.0F), Mth.clamp(a, 0.0F, 1.0F),
+                u, v, nx, ny, nz, packedLight
+        );
+    }
+
+    private static void emitEntityVertex(
             VertexConsumer buf,
             Matrix4f matrix,
             Matrix3f normalMatrix,
@@ -134,7 +137,7 @@ public final class DraconicRenderTypes extends RenderType {
         }
 
         buf.vertex(matrix, x, y, z)
-                .color(Mth.clamp(r, 0.0F, 1.0F), Mth.clamp(g, 0.0F, 1.0F), Mth.clamp(b, 0.0F, 1.0F), Mth.clamp(a, 0.0F, 1.0F))
+                .color(r, g, b, a)
                 .uv(u, v)
                 .overlayCoords(OverlayTexture.NO_OVERLAY)
                 .uv2(packedLight)

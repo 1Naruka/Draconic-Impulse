@@ -17,6 +17,9 @@ import io.redspace.ironsspellbooks.api.spells.CastType;
 import io.redspace.ironsspellbooks.api.spells.SpellRarity;
 import io.redspace.ironsspellbooks.api.util.Utils;
 
+import java.util.List;
+import java.util.Optional;
+
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -28,9 +31,6 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-
-import java.util.List;
-import java.util.Optional;
 
 @AutoSpellConfig
 public class FlameVortexSpell extends AbstractPrimitiveDragonSpell {
@@ -108,7 +108,7 @@ public class FlameVortexSpell extends AbstractPrimitiveDragonSpell {
                 SpellVfx.castFlash(serverLevel, getDragonMouthOrigin(dragon, player), DragonElement.FIRE, scale);
                 float vortexR = (float) (5.0D + 1.6D * scale);
                 float vortexH = (float) (9.5D + 2.8D * scale);
-                spawnGroundSeal(serverLevel, groundTarget, DragonMagicCircleEntity.ELEMENT_FIRE, vortexR * 0.72F, 26, -1);
+                spawnGroundSeal(serverLevel, groundTarget, DragonMagicCircleEntity.ELEMENT_FIRE, vortexR, 26, -1);
                 spawnVortex(
                         serverLevel, groundTarget,
                         DragonVortexEntity.ELEMENT_FIRE, DragonVortexEntity.STYLE_FLAME_VORTEX,
